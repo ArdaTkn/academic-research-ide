@@ -4,14 +4,19 @@ import type {
   AuditParagraphRequest,
   AuditResult,
   BackendDiagnostics,
+  BibliographyResponse,
+  CitationImportResult,
+  CitationSuggestion,
   ConfigPatchRequest,
   ConfigResponse,
   ContradictionCluster,
   DeleteDraftResponse,
   DeletePaperResponse,
+  DeleteReferenceResponse,
   Draft,
   DraftCreateRequest,
   DraftUpdateRequest,
+  ExternalReference,
   GraphResponse,
   HealthResponse,
   IngestionJob,
@@ -454,6 +459,81 @@ export const apiClient = {
   activateStyleProfile(profile_id: string): Promise<StyleProfile> {
     return requestJson<StyleProfile>(`/style-profiles/${encodeURIComponent(profile_id)}/activate`, {
       method: "PATCH",
+    });
+  },
+
+  searchCitations(query: string, limit = 10): Promise<CitationSuggestion[]> {
+    const qs = new URLSearchParams();
+    if (query.trim()) qs.set("q", query.trim());
+    qs.set("limit", String(limit));
+    return requestJson<CitationSuggestion[]>(`/citations/search?${qs.toString()}`);
+  },
+
+  async downloadCitationExport(format: "bibtex" | "ris", paperIds?: string[]): Promise<void> {
+    const baseUrl = await resolveApiBaseUrl();
+    const locale = useWorkspaceStore.getState().locale;
+    const params = new URLSearchParams();
+    params.set("format", format);
+    if (paperIds) {
+      for (const id of paperIds) params.append("paper_ids", id);
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/citations/export?${params.toString()}`, {
+        headers: { "Accept-Language": locale },
+      });
+    } catch (err) {
+      throw new ApiClientError(0, {
+        error_code: "BACKEND_UNREACHABLE",
+        message: translate(locale, "err.exportUnreachable"),
+        details: { cause: err instanceof Error ? err.message : String(err) },
+        request_id: null,
+      });
+    }
+
+    if (!response.ok) {
+      throw await parseErrorResponse(response);
+    }
+
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = format === "ris" ? "references.ris" : "references.bib";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  },
+
+  importCitations(file: File): Promise<CitationImportResult> {
+    const formData = new FormData();
+    formData.append("file", file, file.name);
+    return requestJson<CitationImportResult>("/citations/import", {
+      method: "POST",
+      body: formData,
+    });
+  },
+
+  getReferences(): Promise<ExternalReference[]> {
+    return requestJson<ExternalReference[]>("/references");
+  },
+
+  deleteReference(reference_id: string): Promise<DeleteReferenceResponse> {
+    return requestJson<DeleteReferenceResponse>(`/references/${encodeURIComponent(reference_id)}`, {
+      method: "DELETE",
+    });
+  },
+
+  generateBibliography(draft_id: string, citation_style?: string | null): Promise<BibliographyResponse> {
+    return requestJson<BibliographyResponse>(`/drafts/${encodeURIComponent(draft_id)}/bibliography`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ citation_style: citation_style ?? null }),
     });
   },
 };

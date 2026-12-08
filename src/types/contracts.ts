@@ -63,6 +63,7 @@ export interface Paper {
   year: number | null;
   journal: string | null;
   doi: string | null;
+  citation_key: string | null;
   abstract: string | null;
   language: string;
   file_path: string;
@@ -469,6 +470,69 @@ export interface DeleteDraftResponse {
 
 export interface DismissFindingRequest {
   is_dismissed: boolean;
+}
+
+export interface ExternalReference {
+  id: string;
+  citation_key: string;
+  entry_type: string;
+  title: string;
+  authors: string[];
+  year: number | null;
+  journal: string | null;
+  doi: string | null;
+  url: string | null;
+  source_format: "bibtex" | "ris" | "manual";
+  raw_entry: string | null;
+  matched_paper_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CitationSuggestion {
+  paper_id: string;
+  citation_key: string;
+  title: string;
+  authors: string[];
+  year: number | null;
+  journal: string | null;
+  doi: string | null;
+  inline_label: string;
+}
+
+export interface CitationImportItem {
+  citation_key: string;
+  title: string;
+  status: "imported" | "matched" | "skipped";
+  matched_paper_id: string | null;
+}
+
+export interface CitationImportResult {
+  total_entries: number;
+  imported: number;
+  matched: number;
+  skipped: number;
+  items: CitationImportItem[];
+}
+
+export interface BibliographyEntry {
+  citation_key: string;
+  formatted_reference: string;
+  source: "paper" | "external_reference";
+  paper_id: string | null;
+  external_reference_id: string | null;
+}
+
+export interface BibliographyResponse {
+  draft_id: string;
+  citation_style: string;
+  entries: BibliographyEntry[];
+  unresolved_keys: string[];
+}
+
+export interface DeleteReferenceResponse {
+  deleted: boolean;
+  reference_id: string;
 }
 
 export type BackendSidecarMode = "bundled_sidecar" | "dev_python" | "external";

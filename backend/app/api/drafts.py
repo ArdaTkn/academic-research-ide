@@ -2,13 +2,21 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, status
 
-from app.api.deps import get_critic_service, get_repo, get_request_locale, get_style_service
+from app.api.deps import (
+    get_citation_service,
+    get_critic_service,
+    get_repo,
+    get_request_locale,
+    get_style_service,
+)
 from app.core.i18n import Locale
 from app.db.sqlite import ResearchRepository
 from app.models.schemas import (
     AuditFinding,
     AuditParagraphRequest,
     AuditResult,
+    BibliographyRequest,
+    BibliographyResponse,
     DeleteDraftResponse,
     DismissFindingRequest,
     Draft,
@@ -17,6 +25,7 @@ from app.models.schemas import (
     StyleExtractRequest,
     StyleProfile,
 )
+from app.services.citation_service import CitationService
 from app.services.critic_service import CriticService
 from app.services.style_service import StyleService
 
@@ -93,6 +102,15 @@ def list_draft_audits(
     repo: ResearchRepository = Depends(get_repo),
 ) -> list[AuditResult]:
     return repo.list_draft_audits(draft_id)
+
+
+@router.post("/drafts/{draft_id}/bibliography", response_model=BibliographyResponse)
+def generate_draft_bibliography(
+    draft_id: str,
+    body: BibliographyRequest,
+    citation_service: CitationService = Depends(get_citation_service),
+) -> BibliographyResponse:
+    return citation_service.build_bibliography(draft_id, body.citation_style)
 
 
 @router.post("/drafts/{draft_id}/audit", response_model=AuditResult)

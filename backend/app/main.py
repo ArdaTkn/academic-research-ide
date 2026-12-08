@@ -6,13 +6,14 @@ from typing import AsyncIterator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import drafts, graph, matrix, papers, system
+from app.api import citations, drafts, graph, matrix, papers, system
 from app.core.config import Settings
 from app.core.errors import RequestIDMiddleware, register_exception_handlers
 from app.db.sqlite import ResearchRepository, SQLiteDatabase
 from app.db.vector_store import EmbeddingProvider, LocalHashEmbedder, OpenAICompatibleEmbedder, VectorStore
 from app.pipeline.llm_extractor import LLMExtractor, OpenAICompatibleLLMExtractor
 from app.pipeline.worker import IngestionManager
+from app.services.citation_service import CitationService
 from app.services.critic_service import CriticService
 from app.services.graph_service import GraphService
 from app.services.style_service import StyleService
@@ -65,6 +66,7 @@ def create_app(
         active_settings.ensure_data_dirs()
         active_settings.load_persisted_overrides()
         db.initialize()
+        repo.backfill_citation_keys()
         vector_store.initialize()
         yield
 
@@ -83,6 +85,7 @@ def create_app(
     application.state.graph_service = GraphService(repo)
     application.state.style_service = StyleService(repo, vector_store, active_embedder)
     application.state.critic_service = CriticService(repo, vector_store, active_embedder)
+    application.state.citation_service = CitationService(repo)
     application.state.preserve_custom_providers = (llm_extractor is not None or embedder is not None)
 
     application.add_middleware(RequestIDMiddleware)
@@ -109,6 +112,7 @@ def create_app(
     application.include_router(graph.router, prefix=api_prefix)
     application.include_router(matrix.router, prefix=api_prefix)
     application.include_router(drafts.router, prefix=api_prefix)
+    application.include_router(citations.router, prefix=api_prefix)
 
     return application
 

@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  BookMarked,
   Check,
   Eye,
+  FileDown,
   FilePlus2,
   FileText,
+  FileUp,
   Loader2,
   Pencil,
   ShieldCheck,
@@ -13,6 +16,12 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
 import { AuditDrawer } from "@/features/draft-critic/AuditDrawer";
+import {
+  buildBibliographyMarkdown,
+  findCitationTrigger,
+  insertCitationToken,
+  type CitationTrigger,
+} from "@/features/draft-critic/citations";
 import {
   findParagraphIndexAtOffset,
   splitMarkdownParagraphs,
@@ -52,9 +61,14 @@ export function DraftCriticTab() {
   const [auditError, setAuditError] = useState<string | null>(null);
   const [newDraftTitle, setNewDraftTitle] = useState("");
   const [showNewDraftForm, setShowNewDraftForm] = useState(false);
+  const [citeTrigger, setCiteTrigger] = useState<CitationTrigger | null>(null);
+  const [citeIndex, setCiteIndex] = useState(0);
+  const [citeNotice, setCiteNotice] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const loadedDraftIdRef = useRef<string | null>(null);
+  const importFileRef = useRef<HTMLInputElement | null>(null);
+  const pendingCursorRef = useRef<number | null>(null);
 
   const draftsQuery = useQuery({
     queryKey: ["drafts"],
@@ -193,6 +207,86 @@ export function DraftCriticTab() {
     },
   });
 
+  const citeSuggestionsQuery = useQuery({
+    queryKey: ["citation-suggestions", citeTrigger?.query ?? ""],
+    queryFn: () => apiClient.searchCitations(citeTrigger?.query ?? ""),
+    enabled: citeTrigger !== null,
+  });
+  const citeSuggestions = citeSuggestionsQuery.data ?? [];
+
+  useEffect(() => {
+    setCiteIndex(0);
+  }, [citeTrigger?.query]);
+
+  useEffect(() => {
+    if (pendingCursorRef.current !== null && textareaRef.current) {
+      const pos = pendingCursorRef.current;
+      pendingCursorRef.current = null;
+      textareaRef.current.focus();
+      textareaRef.current.setSelectionRange(pos, pos);
+    }
+  }, [markdown]);
+
+  const applyCitation = (citationKey: string) => {
+    if (!citeTrigger) return;
+    const result = insertCitationToken(markdown, citeTrigger, citationKey);
+    pendingCursorRef.current = result.cursor;
+    setMarkdown(result.text);
+    setIsDirty(true);
+    setCiteTrigger(null);
+  };
+
+  const bibliographyMutation = useMutation({
+    mutationFn: (draftId: string) => apiClient.generateBibliography(draftId),
+    onSuccess: (res) => {
+      if (res.entries.length === 0) {
+        setCiteNotice(t("cite.bibliographyEmpty"));
+        return;
+      }
+      const block = buildBibliographyMarkdown(
+        t("cite.bibliographyHeading"),
+        res.entries.map((e) => e.formatted_reference),
+      );
+      setMarkdown((prev) => prev.replace(/\s*$/, "") + block);
+      setIsDirty(true);
+      const base = t("cite.bibliographyInserted", { count: res.entries.length });
+      setCiteNotice(
+        res.unresolved_keys.length > 0
+          ? `${base} ${t("cite.unresolvedKeys", { keys: res.unresolved_keys.join(", ") })}`
+          : base,
+      );
+    },
+    onError: (err) => {
+      setCiteNotice(
+        err instanceof ApiClientError ? `${err.error_code}: ${err.message}` : t("cite.bibliographyFailed"),
+      );
+    },
+  });
+
+  const exportMutation = useMutation({
+    mutationFn: (format: "bibtex" | "ris") => apiClient.downloadCitationExport(format),
+    onError: (err) => {
+      setCiteNotice(err instanceof ApiClientError ? `${err.error_code}: ${err.message}` : t("cite.bibliographyFailed"));
+    },
+  });
+
+  const importMutation = useMutation({
+    mutationFn: (file: File) => apiClient.importCitations(file),
+    onSuccess: (res) => {
+      setCiteNotice(
+        t("cite.importSummary", {
+          imported: res.imported,
+          matched: res.matched,
+          skipped: res.skipped,
+        }),
+      );
+    },
+    onError: (err) => {
+      setCiteNotice(err instanceof ApiClientError ? `${err.error_code}: ${err.message}` : t("cite.importFailed"));
+    },
+  });
+
+
   const paragraphs = useMemo(() => splitMarkdownParagraphs(markdown), [markdown]);
   const activeParagraph = paragraphs[activeParagraphIndex] ?? paragraphs[0] ?? null;
   const resolvedParagraphIndex = activeParagraph?.index ?? 0;
@@ -277,6 +371,65 @@ export function DraftCriticTab() {
             <Sparkles className="h-3.5 w-3.5" />
             <span>{t("draft.styleBtn", { name: activeProfile ? activeProfile.name : t("draft.styleDefine") })}</span>
           </button>
+
+          {selectedDraftId && (
+            <button
+              type="button"
+              onClick={() => bibliographyMutation.mutate(selectedDraftId)}
+              disabled={bibliographyMutation.isPending}
+              title={t("cite.insertHint")}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100/70 disabled:opacity-50"
+            >
+              {bibliographyMutation.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <BookMarked className="h-3.5 w-3.5" />
+              )}
+              <span>{t("cite.bibliographyBtn")}</span>
+            </button>
+          )}
+
+          <span className="mx-1 hidden h-5 w-px bg-slate-200 sm:inline-block" />
+
+          {(["bibtex", "ris"] as const).map((format) => (
+            <button
+              key={format}
+              type="button"
+              onClick={() => exportMutation.mutate(format)}
+              disabled={exportMutation.isPending}
+              title={t("cite.exportTooltip", { format: format.toUpperCase() })}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <FileDown className="h-3.5 w-3.5 text-slate-500" />
+              <span>{format === "bibtex" ? t("cite.exportBibtex") : t("cite.exportRis")}</span>
+            </button>
+          ))}
+
+          <button
+            type="button"
+            onClick={() => importFileRef.current?.click()}
+            disabled={importMutation.isPending}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            {importMutation.isPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-500" />
+            ) : (
+              <FileUp className="h-3.5 w-3.5 text-slate-500" />
+            )}
+            <span>{t("cite.importBtn")}</span>
+          </button>
+          <input
+            ref={importFileRef}
+            type="file"
+            accept=".bib,.ris"
+            aria-label={t("cite.importAria")}
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) importMutation.mutate(file);
+              e.target.value = "";
+            }}
+          />
         </div>
 
         <div className="flex items-center gap-2">
@@ -344,6 +497,19 @@ export function DraftCriticTab() {
             className="rounded-lg px-2.5 py-1.5 text-slate-600 hover:bg-slate-200"
           >
             {t("common.cancel")}
+          </button>
+        </div>
+      )}
+
+      {citeNotice && (
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-emerald-50/60 px-5 py-2 text-xs text-emerald-900">
+          <span className="min-w-0 truncate">{citeNotice}</span>
+          <button
+            type="button"
+            onClick={() => setCiteNotice(null)}
+            className="shrink-0 rounded px-2 py-0.5 text-emerald-700 hover:bg-emerald-100"
+          >
+            ✕
           </button>
         </div>
       )}
@@ -445,10 +611,39 @@ export function DraftCriticTab() {
                     const nextParagraphs = splitMarkdownParagraphs(e.target.value);
                     const nextIdx = findParagraphIndexAtOffset(nextParagraphs, e.target.selectionStart ?? 0);
                     setActiveParagraphIndex(nextIdx);
+                    setCiteTrigger(findCitationTrigger(e.target.value, e.target.selectionStart ?? 0));
                   }}
-                  onClick={syncCursorParagraph}
+                  onClick={(e) => {
+                    syncCursorParagraph();
+                    const el = e.currentTarget;
+                    setCiteTrigger(findCitationTrigger(el.value, el.selectionStart ?? 0));
+                  }}
                   onKeyUp={syncCursorParagraph}
                   onKeyDown={(e) => {
+                    if (citeTrigger) {
+                      if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setCiteIndex((i) => Math.min(i + 1, citeSuggestions.length - 1));
+                        return;
+                      }
+                      if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        setCiteIndex((i) => Math.max(i - 1, 0));
+                        return;
+                      }
+                      if ((e.key === "Enter" || e.key === "Tab") && !(e.metaKey || e.ctrlKey)) {
+                        if (citeSuggestions.length > 0) {
+                          e.preventDefault();
+                          const pick = citeSuggestions[Math.min(citeIndex, citeSuggestions.length - 1)];
+                          applyCitation(pick.citation_key);
+                        }
+                        return;
+                      }
+                      if (e.key === "Escape") {
+                        setCiteTrigger(null);
+                        return;
+                      }
+                    }
                     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                       e.preventDefault();
                       handleTriggerAudit(false);
@@ -457,6 +652,44 @@ export function DraftCriticTab() {
                   placeholder={t("draft.editorPlaceholder")}
                   className="min-h-[460px] flex-1 resize-none rounded-xl border border-slate-200 bg-white p-5 font-sans text-sm leading-relaxed text-slate-900 shadow-2xs focus:border-indigo-500 focus:outline-none"
                 />
+              )}
+
+              {!isPreviewMode && citeTrigger && (
+                <div
+                  role="listbox"
+                  aria-label={t("cite.suggestionsAria")}
+                  className="max-h-56 overflow-y-auto rounded-xl border border-indigo-200 bg-white shadow-lg"
+                >
+                  {citeSuggestionsQuery.isLoading ? (
+                    <div className="flex items-center gap-2 px-3 py-2 text-xs text-slate-500">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
+                      {t("draft.loading")}
+                    </div>
+                  ) : citeSuggestions.length === 0 ? (
+                    <div className="px-3 py-2 text-xs text-slate-500">{t("cite.noResults")}</div>
+                  ) : (
+                    citeSuggestions.map((s, i) => (
+                      <button
+                        key={s.paper_id}
+                        type="button"
+                        role="option"
+                        aria-selected={i === citeIndex}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          applyCitation(s.citation_key);
+                        }}
+                        className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs transition ${
+                          i === citeIndex ? "bg-indigo-50" : "hover:bg-slate-50"
+                        }`}
+                      >
+                        <span className="min-w-0 truncate font-medium text-slate-800">{s.title}</span>
+                        <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10px] text-indigo-800">
+                          {s.inline_label}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
               )}
             </div>
           )}

@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS papers (
     year INTEGER CHECK (year IS NULL OR (year >= 1800 AND year <= 2100)),
     journal TEXT,
     doi TEXT,
+    citation_key TEXT,
     abstract TEXT,
     language TEXT NOT NULL DEFAULT 'en',
     file_path TEXT NOT NULL,
@@ -203,7 +204,29 @@ CREATE TABLE IF NOT EXISTS ingestion_jobs (
     created_at TEXT NOT NULL
 );
 
+-- 12. İçe Aktarılan Kaynakça Referansları (External References — Faz 7)
+CREATE TABLE IF NOT EXISTS external_references (
+    id TEXT PRIMARY KEY,
+    citation_key TEXT NOT NULL UNIQUE,
+    entry_type TEXT NOT NULL DEFAULT 'article'
+        CHECK (entry_type IN ('article', 'book', 'chapter', 'proceedings', 'thesis', 'report', 'webpage')),
+    title TEXT NOT NULL,
+    authors_json TEXT NOT NULL DEFAULT '[]',
+    year INTEGER CHECK (year IS NULL OR (year >= 1800 AND year <= 2100)),
+    journal TEXT,
+    doi TEXT,
+    url TEXT,
+    source_format TEXT NOT NULL CHECK (source_format IN ('bibtex', 'ris', 'manual')),
+    raw_entry TEXT,
+    matched_paper_id TEXT REFERENCES papers(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 -- İndeksler
+CREATE UNIQUE INDEX IF NOT EXISTS idx_papers_citation_key ON papers(citation_key) WHERE citation_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_external_references_doi ON external_references(doi);
+CREATE INDEX IF NOT EXISTS idx_external_references_matched ON external_references(matched_paper_id);
 CREATE INDEX IF NOT EXISTS idx_papers_status ON papers(ingestion_status);
 CREATE INDEX IF NOT EXISTS idx_papers_year ON papers(year);
 CREATE INDEX IF NOT EXISTS idx_claims_paper ON claims(paper_id);

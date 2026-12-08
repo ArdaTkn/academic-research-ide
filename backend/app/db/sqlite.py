@@ -20,6 +20,7 @@ from app.models.schemas import (
     ContradictionCluster,
     ContradictionPaperSide,
     Draft,
+    ExternalReference,
     GraphEdge,
     GraphNode,
     GraphResponse,
@@ -44,6 +45,7 @@ from app.models.schemas import (
     Variable,
     VariableRole,
 )
+from app.pipeline.citation_utils import base_citation_key, disambiguate_citation_key, normalize_doi, normalize_title
 from app.pipeline.normalizer import clean_display_label, normalize_variable_key
 
 
@@ -81,8 +83,22 @@ class SQLiteDatabase:
     def initialize(self) -> None:
         ddl = self._schema_path.read_text(encoding="utf-8")
         with self.connect() as conn:
+            self._ensure_citation_columns(conn)
             conn.executescript(ddl)
             self._ensure_grounding_columns(conn)
+
+    @staticmethod
+    def _ensure_citation_columns(conn: sqlite3.Connection) -> None:
+        """Idempotently add the Phase 7 citation_key column before DDL runs (existing DBs)."""
+        tables = {
+            str(r["name"])
+            for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+        }
+        if "papers" not in tables:
+            return
+        existing = {str(r["name"]) for r in conn.execute("PRAGMA table_info(papers)").fetchall()}
+        if "citation_key" not in existing:
+            conn.execute("ALTER TABLE papers ADD COLUMN citation_key TEXT")
 
     @staticmethod
     def _ensure_grounding_columns(conn: sqlite3.Connection) -> None:
@@ -152,6 +168,7 @@ class ResearchRepository:
             year=row["year"],
             journal=row["journal"],
             doi=row["doi"],
+            citation_key=row["citation_key"] if "citation_key" in row.keys() else None,
             abstract=row["abstract"],
             language=row["language"],
             file_path=row["file_path"],
@@ -488,9 +505,43 @@ class ResearchRepository:
                 (now, paper_id),
             )
             row = conn.execute("SELECT * FROM papers WHERE id = ?", (paper_id,)).fetchone()
+            if row is not None and not row["citation_key"]:
+                taken = {
+                    str(r["citation_key"])
+                    for r in conn.execute(
+                        "SELECT citation_key FROM papers WHERE citation_key IS NOT NULL AND id != ?",
+                        (paper_id,),
+                    ).fetchall()
+                }
+                base = base_citation_key(
+                    json.loads(row["authors_json"] or "[]"), row["year"], row["title"]
+                )
+                key = disambiguate_citation_key(base, taken)
+                conn.execute(
+                    "UPDATE papers SET citation_key = ? WHERE id = ?", (key, paper_id)
+                )
+                row = conn.execute("SELECT * FROM papers WHERE id = ?", (paper_id,)).fetchone()
         if row is None:
             raise NotFoundError(error_code="PAPER_NOT_FOUND", message="Makale bulunamadı.", details={"paper_id": paper_id})
         return self._row_to_paper(row)
+
+    def backfill_citation_keys(self) -> int:
+        """Deterministically assign citation keys to papers that lack one (Faz 7 migration)."""
+        assigned = 0
+        with self.db.connect() as conn:
+            rows = conn.execute(
+                "SELECT id, title, authors_json, year, citation_key FROM papers ORDER BY created_at, id"
+            ).fetchall()
+            taken = {str(r["citation_key"]) for r in rows if r["citation_key"]}
+            for r in rows:
+                if r["citation_key"]:
+                    continue
+                base = base_citation_key(json.loads(r["authors_json"] or "[]"), r["year"], r["title"])
+                key = disambiguate_citation_key(base, taken)
+                taken.add(key)
+                conn.execute("UPDATE papers SET citation_key = ? WHERE id = ?", (key, r["id"]))
+                assigned += 1
+        return assigned
 
     def _get_or_create_variable_conn(
         self,
@@ -851,6 +902,216 @@ class ResearchRepository:
             conn.execute("DELETE FROM claims_fts WHERE paper_id = ?", (paper_id,))
             conn.execute("DELETE FROM papers_fts WHERE paper_id = ?", (paper_id,))
             conn.execute("DELETE FROM papers WHERE id = ?", (paper_id,))
+
+    # --- Faz 7: Citations & External References ---
+
+    def search_papers_for_citations(self, query: str | None, limit: int = 10) -> list[Paper]:
+        """Search pool papers for @-autocomplete suggestions (title/author/doi/key/year)."""
+        with self.db.connect() as conn:
+            if query and query.strip():
+                term = f"%{query.strip()}%"
+                rows = conn.execute(
+                    """
+                    SELECT * FROM papers
+                    WHERE title LIKE ? OR authors_json LIKE ? OR doi LIKE ?
+                       OR citation_key LIKE ? OR CAST(COALESCE(year, '') AS TEXT) LIKE ?
+                    ORDER BY year DESC, title COLLATE NOCASE
+                    LIMIT ?
+                    """,
+                    (term, term, term, term, term, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM papers ORDER BY year DESC, title COLLATE NOCASE LIMIT ?",
+                    (limit,),
+                ).fetchall()
+        return [self._row_to_paper(r) for r in rows]
+
+    def get_paper_by_citation_key(self, citation_key: str) -> Paper | None:
+        with self.db.connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM papers WHERE citation_key = ?", (citation_key,)
+            ).fetchone()
+        return self._row_to_paper(row) if row else None
+
+    def get_paper_by_doi(self, doi: str) -> Paper | None:
+        normalized = normalize_doi(doi)
+        if not normalized:
+            return None
+        with self.db.connect() as conn:
+            rows = conn.execute("SELECT * FROM papers WHERE doi IS NOT NULL").fetchall()
+        for row in rows:
+            if normalize_doi(row["doi"]) == normalized:
+                return self._row_to_paper(row)
+        return None
+
+    def find_paper_by_title(self, title: str) -> Paper | None:
+        normalized = normalize_title(title)
+        if not normalized:
+            return None
+        with self.db.connect() as conn:
+            rows = conn.execute("SELECT * FROM papers").fetchall()
+        for row in rows:
+            if normalize_title(row["title"]) == normalized:
+                return self._row_to_paper(row)
+        return None
+
+    def list_all_papers(self) -> list[Paper]:
+        with self.db.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM papers ORDER BY citation_key COLLATE NOCASE, created_at, id"
+            ).fetchall()
+        return [self._row_to_paper(r) for r in rows]
+
+    def enrich_paper_metadata(
+        self,
+        paper_id: str,
+        *,
+        doi: str | None = None,
+        year: int | None = None,
+        journal: str | None = None,
+    ) -> None:
+        """Fill only NULL metadata fields on a paper from an imported reference."""
+        with self.db.connect() as conn:
+            conn.execute(
+                """
+                UPDATE papers
+                SET doi = COALESCE(doi, ?),
+                    year = COALESCE(year, ?),
+                    journal = COALESCE(journal, ?),
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (doi, year, journal, utc_now_iso(), paper_id),
+            )
+
+    @staticmethod
+    def _row_to_external_reference(row: sqlite3.Row) -> ExternalReference:
+        return ExternalReference(
+            id=row["id"],
+            citation_key=row["citation_key"],
+            entry_type=row["entry_type"],
+            title=row["title"],
+            authors=json.loads(row["authors_json"] or "[]"),
+            year=row["year"],
+            journal=row["journal"],
+            doi=row["doi"],
+            url=row["url"],
+            source_format=row["source_format"],
+            raw_entry=row["raw_entry"],
+            matched_paper_id=row["matched_paper_id"],
+            created_at=row["created_at"],
+            updated_at=row["updated_at"],
+        )
+
+    def list_external_references(self) -> list[ExternalReference]:
+        with self.db.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM external_references ORDER BY citation_key COLLATE NOCASE"
+            ).fetchall()
+        return [self._row_to_external_reference(r) for r in rows]
+
+    def find_external_reference(self, *, doi: str | None, title: str) -> ExternalReference | None:
+        normalized_doi = normalize_doi(doi)
+        normalized_title = normalize_title(title)
+        with self.db.connect() as conn:
+            rows = conn.execute("SELECT * FROM external_references").fetchall()
+        for row in rows:
+            if normalized_doi and normalize_doi(row["doi"]) == normalized_doi:
+                return self._row_to_external_reference(row)
+            if normalized_title and normalize_title(row["title"]) == normalized_title:
+                return self._row_to_external_reference(row)
+        return None
+
+    def get_external_reference_by_key(self, citation_key: str) -> ExternalReference | None:
+        with self.db.connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM external_references WHERE citation_key = ?", (citation_key,)
+            ).fetchone()
+        return self._row_to_external_reference(row) if row else None
+
+    def upsert_external_reference(
+        self,
+        *,
+        citation_key: str,
+        entry_type: str,
+        title: str,
+        authors: list[str],
+        year: int | None,
+        journal: str | None,
+        doi: str | None,
+        url: str | None,
+        source_format: str,
+        raw_entry: str | None,
+        matched_paper_id: str | None,
+    ) -> ExternalReference:
+        now = utc_now_iso()
+        with self.db.connect() as conn:
+            existing = conn.execute(
+                "SELECT * FROM external_references WHERE citation_key = ?", (citation_key,)
+            ).fetchone()
+            if existing is None:
+                conn.execute(
+                    """
+                    INSERT INTO external_references (
+                        id, citation_key, entry_type, title, authors_json, year, journal,
+                        doi, url, source_format, raw_entry, matched_paper_id, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        str(uuid.uuid4()), citation_key, entry_type, title,
+                        json.dumps(authors, ensure_ascii=False), year, journal, doi, url,
+                        source_format, raw_entry, matched_paper_id, now, now,
+                    ),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE external_references
+                    SET entry_type = ?, title = ?, authors_json = ?, year = ?, journal = ?,
+                        doi = ?, url = ?, source_format = ?, raw_entry = ?,
+                        matched_paper_id = ?, updated_at = ?
+                    WHERE citation_key = ?
+                    """,
+                    (
+                        entry_type, title, json.dumps(authors, ensure_ascii=False), year,
+                        journal, doi, url, source_format, raw_entry, matched_paper_id, now,
+                        citation_key,
+                    ),
+                )
+            row = conn.execute(
+                "SELECT * FROM external_references WHERE citation_key = ?", (citation_key,)
+            ).fetchone()
+        assert row is not None
+        return self._row_to_external_reference(row)
+
+    def delete_external_reference(self, reference_id: str) -> None:
+        with self.db.connect() as conn:
+            existing = conn.execute(
+                "SELECT id FROM external_references WHERE id = ?", (reference_id,)
+            ).fetchone()
+            if existing is None:
+                raise NotFoundError(
+                    error_code="REFERENCE_NOT_FOUND",
+                    message="Referans bulunamadı.",
+                    details={"reference_id": reference_id},
+                )
+            conn.execute("DELETE FROM external_references WHERE id = ?", (reference_id,))
+
+    def taken_citation_keys(self) -> set[str]:
+        """All citation keys reserved by pool papers and imported references."""
+        with self.db.connect() as conn:
+            paper_keys = {
+                str(r["citation_key"])
+                for r in conn.execute(
+                    "SELECT citation_key FROM papers WHERE citation_key IS NOT NULL"
+                ).fetchall()
+            }
+            ref_keys = {
+                str(r["citation_key"])
+                for r in conn.execute("SELECT citation_key FROM external_references").fetchall()
+            }
+        return paper_keys | ref_keys
 
     # --- Variables & Merge ---
 

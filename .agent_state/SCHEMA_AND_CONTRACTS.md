@@ -1,7 +1,7 @@
 # SCHEMA_AND_CONTRACTS.md — Tek Hakikat Kaynağı (Single Source of Truth)
 
 > **Proje:** Academic Research IDE (Tauri v2 + React/TypeScript + Python FastAPI + SQLite/LanceDB)  
-> **Son Güncelleme:** 2026-11-24 | **Faz:** Faz 0 (İskelet ve Sözleşme) | **Sorumlu:** `[Agent-Architect]`  
+> **Son Güncelleme:** 2026-11-24 | **Faz:** Faz 7 (Atıf Tamamlama + BibTeX/RIS + Kaynakça) | **Sorumlu:** `[Agent-Architect]`  
 > **Kural:** Tüm ajanlar ve LLM oturumları veritabanı, Pydantic v2, FastAPI HTTP/SSE ve TypeScript tiplerini yalnızca bu dosyadaki tanımlara birebir sadık kalarak üretir. Şema değişikliği gerektiğinde önce bu dosya güncellenir, ardından `DECISION_LOG.md` içine kayıt düşülür.
 
 ---
@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS papers (
     year INTEGER CHECK (year IS NULL OR (year >= 1800 AND year <= 2100)),
     journal TEXT,
     doi TEXT,
+    citation_key TEXT,
     abstract TEXT,
     language TEXT NOT NULL DEFAULT 'en',
     file_path TEXT NOT NULL,
@@ -231,7 +232,29 @@ CREATE TABLE IF NOT EXISTS ingestion_jobs (
     created_at TEXT NOT NULL
 );
 
+-- 12. İçe Aktarılan Kaynakça Referansları (External References — Faz 7)
+CREATE TABLE IF NOT EXISTS external_references (
+    id TEXT PRIMARY KEY,
+    citation_key TEXT NOT NULL UNIQUE,
+    entry_type TEXT NOT NULL DEFAULT 'article'
+        CHECK (entry_type IN ('article', 'book', 'chapter', 'proceedings', 'thesis', 'report', 'webpage')),
+    title TEXT NOT NULL,
+    authors_json TEXT NOT NULL DEFAULT '[]',
+    year INTEGER CHECK (year IS NULL OR (year >= 1800 AND year <= 2100)),
+    journal TEXT,
+    doi TEXT,
+    url TEXT,
+    source_format TEXT NOT NULL CHECK (source_format IN ('bibtex', 'ris', 'manual')),
+    raw_entry TEXT,
+    matched_paper_id TEXT REFERENCES papers(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 -- İndeksler
+CREATE UNIQUE INDEX IF NOT EXISTS idx_papers_citation_key ON papers(citation_key) WHERE citation_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_external_references_doi ON external_references(doi);
+CREATE INDEX IF NOT EXISTS idx_external_references_matched ON external_references(matched_paper_id);
 CREATE INDEX IF NOT EXISTS idx_papers_status ON papers(ingestion_status);
 CREATE INDEX IF NOT EXISTS idx_papers_year ON papers(year);
 CREATE INDEX IF NOT EXISTS idx_claims_paper ON claims(paper_id);
@@ -385,6 +408,7 @@ class Paper(ContractModel):
     year: int | None = None
     journal: str | None = None
     doi: str | None = None
+    citation_key: str | None = None
     abstract: str | None = None
     language: str = "en"
     file_path: str
@@ -760,6 +784,76 @@ class StyleExtractRequest(ContractModel):
     locale: Literal["en", "tr"] | None = None
 
 
+# --- Faz 7: Atıf / Kaynakça Modelleri ---
+
+
+class ExternalReference(ContractModel):
+    id: str
+    citation_key: str
+    entry_type: str = "article"
+    title: str
+    authors: list[str] = Field(default_factory=list)
+    year: int | None = None
+    journal: str | None = None
+    doi: str | None = None
+    url: str | None = None
+    source_format: str
+    raw_entry: str | None = None
+    matched_paper_id: str | None = None
+    created_at: str
+    updated_at: str
+
+
+class CitationSuggestion(ContractModel):
+    paper_id: str
+    citation_key: str
+    title: str
+    authors: list[str] = Field(default_factory=list)
+    year: int | None = None
+    journal: str | None = None
+    doi: str | None = None
+    inline_label: str
+
+
+class CitationImportItem(ContractModel):
+    citation_key: str
+    title: str
+    status: str  # "imported" | "matched" | "skipped"
+    matched_paper_id: str | None = None
+
+
+class CitationImportResult(ContractModel):
+    total_entries: int
+    imported: int
+    matched: int
+    skipped: int
+    items: list[CitationImportItem] = Field(default_factory=list)
+
+
+class CitationImportRequest(ContractModel):
+    content: str = Field(min_length=1)
+    format: Literal["bibtex", "ris"] | None = None
+
+
+class BibliographyRequest(ContractModel):
+    citation_style: str | None = None
+
+
+class BibliographyEntry(ContractModel):
+    citation_key: str
+    formatted_reference: str
+    source: str  # "paper" | "external_reference"
+    paper_id: str | None = None
+    external_reference_id: str | None = None
+
+
+class BibliographyResponse(ContractModel):
+    draft_id: str
+    citation_style: str
+    entries: list[BibliographyEntry] = Field(default_factory=list)
+    unresolved_keys: list[str] = Field(default_factory=list)
+
+
 class ApiError(ContractModel):
     error_code: str
     message: str
@@ -853,6 +947,7 @@ export interface Paper {
   year: number | null;
   journal: string | null;
   doi: string | null;
+  citation_key: string | null;
   abstract: string | null;
   language: string;
   file_path: string;
@@ -1241,6 +1336,73 @@ export interface DeleteDraftResponse {
 export interface DismissFindingRequest {
   is_dismissed: boolean;
 }
+
+export interface ExternalReference {
+  id: string;
+  citation_key: string;
+  entry_type: string;
+  title: string;
+  authors: string[];
+  year: number | null;
+  journal: string | null;
+  doi: string | null;
+  url: string | null;
+  source_format: "bibtex" | "ris" | "manual";
+  raw_entry: string | null;
+  matched_paper_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CitationSuggestion {
+  paper_id: string;
+  citation_key: string;
+  title: string;
+  authors: string[];
+  year: number | null;
+  journal: string | null;
+  doi: string | null;
+  inline_label: string;
+}
+
+export interface CitationImportItem {
+  citation_key: string;
+  title: string;
+  status: "imported" | "matched" | "skipped";
+  matched_paper_id: string | null;
+}
+
+export interface CitationImportResult {
+  total_entries: number;
+  imported: number;
+  matched: number;
+  skipped: number;
+  items: CitationImportItem[];
+}
+
+export interface CitationImportRequest {
+  content: string;
+  format?: "bibtex" | "ris" | null;
+}
+
+export interface BibliographyRequest {
+  citation_style?: string | null;
+}
+
+export interface BibliographyEntry {
+  citation_key: string;
+  formatted_reference: string;
+  source: "paper" | "external_reference";
+  paper_id: string | null;
+  external_reference_id: string | null;
+}
+
+export interface BibliographyResponse {
+  draft_id: string;
+  citation_style: string;
+  entries: BibliographyEntry[];
+  unresolved_keys: string[];
+}
 ```
 
 ---
@@ -1308,6 +1470,16 @@ Tüm `400`, `404`, `409`, `422`, `500`, `501`, `503` yanıtları şu zarfla dön
 }
 ```
 
+### 6.7 Faz 7 — Atıf, BibTeX/RIS İçe-Dışa Aktarım & Kaynakça
+| Metot | Yol | İstek / Query | Yanıt | Açıklama |
+|---|---|---|---|---|
+| `GET` | `/api/v1/citations/search` | `q` (boş = tümü), `limit` (1–50, vars. 10) | `CitationSuggestion[]` | `@` otomatik tamamlama için makale havuzu atıf önerileri (`citation_key` + APA satır içi etiket) |
+| `GET` | `/api/v1/citations/export` | `format=bibtex\|ris`, `paper_ids` (opsiyonel, çoklu) | İndirilebilir `application/x-bibtex` veya `application/x-research-info-systems` | Makale havuzunu BibTeX/RIS olarak dışa aktarır |
+| `POST` | `/api/v1/citations/import` | multipart `file` (.bib/.ris) veya JSON `CitationImportRequest` | `CitationImportResult` | BibTeX/RIS kayıtlarını `external_references` tablosuna aktarır; DOI → normalize başlık eşleşmesiyle mevcut makalelere bağlar |
+| `GET` | `/api/v1/references` | — | `ExternalReference[]` | İçe aktarılmış referans listesi |
+| `DELETE` | `/api/v1/references/{reference_id}` | — | `{ deleted: true, reference_id: string }` | İçe aktarılmış referansı siler |
+| `POST` | `/api/v1/drafts/{draft_id}/bibliography` | `BibliographyRequest` (`citation_style` opsiyonel; varsayılan aktif stil profili veya `"APA 7"`) | `BibliographyResponse` | Taslak markdown'ındaki `[@key]` işaretlerini tarar, makale havuzu + `external_references` üzerinden alfabetik sıralı biçimlendirilmiş kaynakça üretir |
+
 ---
 
 ## 7. Bölüm F — Tauri v2 IPC ve Standalone Sidecar Sözleşmesi
@@ -1372,3 +1544,12 @@ export interface PdfPageRenderResponse {
 }
 ```
 - `Claim`, `Relationship`, `Scale`, `ContradictionPaperSide` ve `ScaleMatrixRow` modelleri `grounding_status`, `grounding_score` (`0.0–1.0`) ve `grounding_note` (`exact_quote_match`, `high_similarity_quote_match`, `partial_quote_match`, `quote_found_on_other_page:<N>`, `quote_not_found_on_page`, `missing_quote_snippet`, `no_quote_anchor_matched`, `scale_name_matched_on_page`, `partial_scale_match`, `scale_not_found_on_page`, `page_out_of_range`) alanlarını taşır; `Scale`, `ExtractedScale` ve `ScaleMatrixRow` ek olarak opsiyonel `quote_snippet` alanı destekler.
+
+---
+
+## 9. Bölüm H — Atıf Anahtarı, Satır İçi İşaret ve Kaynakça Sözleşmesi (Faz 7)
+
+1. **`citation_key` formatı:** ASCII-katlanmış, küçük harf, boşluksuz: ilk yazar soyadı + yıl (`smith2020`). Çakışmada alfabetik sonek (`smith2020a`, `smith2020b`). Yıl yoksa `nd` (`smithnd`); yazar yoksa başlığın ilk anlamlı sözcüğü (`transform2020`). Anahtar ingestion tamamlanırken `papers.citation_key` sütununa kalıcı yazılır; eski veritabanları idempotent göçle geri doldurulur.
+2. **Satır içi atıf işareti (inline token):** Taslak markdown içinde `[@citation_key]`, çoklu `[@key1; @key2]`, opsiyonel sayfa `[@key, p. 45]`. `@` otomatik tamamlama yalnızca bu biçimi ekler; serbest metin `@` kullanımı bozulmaz.
+3. **Kaynakça üretimi:** `BibliographyResponse.entries` alfabetik (yazar soyadı, ardından yıl) sıralıdır; `unresolved_keys` hiçbir makale veya referansla eşleşmeyen anahtarları aynen raporlar — asla uydurma kaynakça girdisi üretilmez.
+4. **BibTeX/RIS içe aktarım eşleşme sırası:** (1) normalize DOI, (2) normalize başlık. Eşleşen kayıt `matched_paper_id` ile bağlanır; eşleşmeyen kayıt `external_references` satırı olarak saklanır ve kaynakça üretiminde `source="external_reference"` olarak yer alır.

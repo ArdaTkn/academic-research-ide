@@ -149,6 +149,10 @@ _ERROR_CODE_I18N_KEYS: dict[str, str] = {
     "PDF_FILE_MISSING": "err.pdf_file_missing",
     "PDF_PAGE_OUT_OF_RANGE": "err.pdf_page_out_of_range",
     "PDF_RENDER_FAILED": "err.pdf_render_failed",
+    "CITATION_IMPORT_EMPTY": "err.citation_import_empty",
+    "CITATION_IMPORT_TOO_LARGE": "err.citation_import_too_large",
+    "CITATION_IMPORT_INVALID": "err.citation_import_invalid",
+    "REFERENCE_NOT_FOUND": "err.reference_not_found",
 }
 
 

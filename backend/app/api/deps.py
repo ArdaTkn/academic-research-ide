@@ -7,6 +7,7 @@ from app.core.i18n import Locale, resolve_locale
 from app.db.sqlite import ResearchRepository, SQLiteDatabase
 from app.db.vector_store import EmbeddingProvider, VectorStore
 from app.pipeline.worker import IngestionManager
+from app.services.citation_service import CitationService
 from app.services.critic_service import CriticService
 from app.services.graph_service import GraphService
 from app.services.style_service import StyleService
@@ -46,6 +47,10 @@ def get_style_service(request: Request) -> StyleService:
 
 def get_critic_service(request: Request) -> CriticService:
     return request.app.state.critic_service  # type: ignore[no-any-return]
+
+
+def get_citation_service(request: Request) -> CitationService:
+    return request.app.state.citation_service  # type: ignore[no-any-return]
 
 
 def get_request_locale(request: Request) -> Locale:

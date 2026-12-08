@@ -252,6 +252,24 @@ export const en = {
   "draft.editorPlaceholder": "Write your academic draft in Markdown here. Separate paragraphs with a blank line; press Cmd/Ctrl + Enter to audit the active paragraph.",
   "draft.auditFailed": "Paragraph audit failed.",
 
+  // Citations & Bibliography (Phase 7)
+  "cite.insertHint": "Type @ to cite a paper from your pool",
+  "cite.suggestionsAria": "Citation suggestions",
+  "cite.noResults": "No matching papers in your pool",
+  "cite.bibliographyBtn": "Bibliography",
+  "cite.bibliographyHeading": "References",
+  "cite.bibliographyInserted": "Bibliography appended ({count} entries).",
+  "cite.bibliographyEmpty": "No [@key] citations found in this draft yet.",
+  "cite.bibliographyFailed": "Bibliography generation failed.",
+  "cite.unresolvedKeys": "Unresolved citation keys: {keys}",
+  "cite.exportBibtex": "BibTeX",
+  "cite.exportRis": "RIS",
+  "cite.exportTooltip": "Export paper pool as {format}",
+  "cite.importBtn": "Import .bib/.ris",
+  "cite.importAria": "Import BibTeX or RIS file",
+  "cite.importSummary": "{imported} imported, {matched} matched to pool, {skipped} duplicates skipped.",
+  "cite.importFailed": "Citation import failed.",
+
   // Audit Drawer
   "audit.title": "Evidence & Contradiction Critic",
   "audit.selectedParagraph": "Selected Paragraph: P{index}",

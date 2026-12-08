@@ -254,6 +254,24 @@ export const tr: Record<TranslationKey, string> = {
   "draft.editorPlaceholder": "Akademik metninizi Markdown biçiminde buraya yazın. Paragrafları boş satırla ayırın; seçili paragrafı Cmd/Ctrl + Enter ile denetleyebilirsiniz.",
   "draft.auditFailed": "Paragraf denetimi yürütülemedi.",
 
+  // Atıf & Kaynakça (Faz 7)
+  "cite.insertHint": "Havuzunuzdan atıf eklemek için @ yazın",
+  "cite.suggestionsAria": "Atıf önerileri",
+  "cite.noResults": "Havuzunuzda eşleşen makale bulunamadı",
+  "cite.bibliographyBtn": "Kaynakça",
+  "cite.bibliographyHeading": "Kaynakça",
+  "cite.bibliographyInserted": "Kaynakça eklendi ({count} kayıt).",
+  "cite.bibliographyEmpty": "Bu taslakta henüz [@anahtar] atfı bulunamadı.",
+  "cite.bibliographyFailed": "Kaynakça üretimi başarısız oldu.",
+  "cite.unresolvedKeys": "Çözümlenemeyen atıf anahtarları: {keys}",
+  "cite.exportBibtex": "BibTeX",
+  "cite.exportRis": "RIS",
+  "cite.exportTooltip": "Makale havuzunu {format} olarak dışa aktar",
+  "cite.importBtn": ".bib/.ris İçe Aktar",
+  "cite.importAria": "BibTeX veya RIS dosyası içe aktar",
+  "cite.importSummary": "{imported} içe aktarıldı, {matched} havuzla eşleşti, {skipped} yinelenen atlandı.",
+  "cite.importFailed": "Atıf içe aktarımı başarısız oldu.",
+
   // Audit Drawer
   "audit.title": "Kanıt & Çelişki Denetçisi",
   "audit.selectedParagraph": "Seçili Paragraf: P{index}",

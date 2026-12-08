@@ -95,6 +95,7 @@ class Paper(ContractModel):
     year: int | None = Field(default=None, ge=1800, le=2100)
     journal: str | None = None
     doi: str | None = None
+    citation_key: str | None = None
     abstract: str | None = None
     language: str = "en"
     file_path: str
@@ -639,3 +640,78 @@ class DeleteDraftResponse(ContractModel):
 
 class DismissFindingRequest(ContractModel):
     is_dismissed: bool
+
+
+# --- Faz 7: Atıf / Kaynakça Modelleri (Bölüm E 6.7) ---
+
+
+class ExternalReference(ContractModel):
+    id: str
+    citation_key: str
+    entry_type: str = "article"
+    title: str = Field(min_length=1)
+    authors: list[str] = Field(default_factory=list)
+    year: int | None = Field(default=None, ge=1800, le=2100)
+    journal: str | None = None
+    doi: str | None = None
+    url: str | None = None
+    source_format: Literal["bibtex", "ris", "manual"] = "manual"
+    raw_entry: str | None = None
+    matched_paper_id: str | None = None
+    created_at: str
+    updated_at: str
+
+
+class CitationSuggestion(ContractModel):
+    paper_id: str
+    citation_key: str
+    title: str
+    authors: list[str] = Field(default_factory=list)
+    year: int | None = None
+    journal: str | None = None
+    doi: str | None = None
+    inline_label: str
+
+
+class CitationImportItem(ContractModel):
+    citation_key: str
+    title: str
+    status: Literal["imported", "matched", "skipped"]
+    matched_paper_id: str | None = None
+
+
+class CitationImportResult(ContractModel):
+    total_entries: int
+    imported: int
+    matched: int
+    skipped: int
+    items: list[CitationImportItem] = Field(default_factory=list)
+
+
+class CitationImportRequest(ContractModel):
+    content: str = Field(min_length=1)
+    format: Literal["bibtex", "ris"] | None = None
+
+
+class BibliographyRequest(ContractModel):
+    citation_style: str | None = None
+
+
+class BibliographyEntry(ContractModel):
+    citation_key: str
+    formatted_reference: str
+    source: Literal["paper", "external_reference"]
+    paper_id: str | None = None
+    external_reference_id: str | None = None
+
+
+class BibliographyResponse(ContractModel):
+    draft_id: str
+    citation_style: str
+    entries: list[BibliographyEntry] = Field(default_factory=list)
+    unresolved_keys: list[str] = Field(default_factory=list)
+
+
+class DeleteReferenceResponse(ContractModel):
+    deleted: bool
+    reference_id: str
