@@ -41,6 +41,8 @@ import type {
   AuditFinding,
   AuditOverallStatus,
   AuditResult,
+  CitationStyle,
+  DraftExportFormat,
   RewriteGoal,
   RewriteParagraphResponse,
 } from "@/types/contracts";
@@ -87,6 +89,7 @@ export function DraftCriticTab() {
   const [auditAllProgress, setAuditAllProgress] = useState<{ current: number; total: number } | null>(null);
   const [auditMode, setAuditMode] = useState<"fast" | "deep">("fast");
   const [rewriteResult, setRewriteResult] = useState<RewriteParagraphResponse | null>(null);
+  const [citationStyle, setCitationStyle] = useState<CitationStyle>("apa7");
 
   useEffect(() => {
     setRewriteResult(null);
@@ -306,7 +309,8 @@ export function DraftCriticTab() {
   };
 
   const bibliographyMutation = useMutation({
-    mutationFn: (draftId: string) => apiClient.generateBibliography(draftId),
+    mutationFn: (draftId: string) =>
+      apiClient.generateBibliography(draftId, citationStyle),
     onSuccess: (res) => {
       if (res.entries.length === 0) {
         setCiteNotice(t("cite.bibliographyEmpty"));
@@ -336,6 +340,25 @@ export function DraftCriticTab() {
     mutationFn: (format: "bibtex" | "ris") => apiClient.downloadCitationExport(format),
     onError: (err) => {
       setCiteNotice(err instanceof ApiClientError ? `${err.error_code}: ${err.message}` : t("cite.bibliographyFailed"));
+    },
+  });
+
+  const manuscriptExportMutation = useMutation({
+    mutationFn: (format: DraftExportFormat) =>
+      apiClient.downloadDraftExport(selectedDraftId!, format, citationStyle),
+    onSuccess: (_res, format) => {
+      const label =
+        format === "docx"
+          ? t("draft.exportDocx")
+          : format === "latex"
+            ? t("draft.exportLatex")
+            : t("draft.exportLatexZip");
+      setCiteNotice(t("draft.exportDone", { format: label }));
+    },
+    onError: (err) => {
+      setCiteNotice(
+        err instanceof ApiClientError ? `${err.error_code}: ${err.message}` : t("draft.exportFailed"),
+      );
     },
   });
 
@@ -674,20 +697,54 @@ export function DraftCriticTab() {
             </button>
 
             {selectedDraftId && (
-              <button
-                type="button"
-                onClick={() => bibliographyMutation.mutate(selectedDraftId)}
-                disabled={bibliographyMutation.isPending}
-                title={t("cite.insertHint")}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100/70 disabled:opacity-50"
-              >
-                {bibliographyMutation.isPending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <BookMarked className="h-3.5 w-3.5" />
-                )}
-                <span>{t("cite.bibliographyBtn")}</span>
-              </button>
+              <>
+                <select
+                  aria-label={t("cite.styleLabel")}
+                  value={citationStyle}
+                  onChange={(e) => setCitationStyle(e.target.value as CitationStyle)}
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-800 focus:border-indigo-500 focus:outline-none"
+                >
+                  <option value="apa7">{t("cite.style.apa7")}</option>
+                  <option value="ieee">{t("cite.style.ieee")}</option>
+                  <option value="chicago">{t("cite.style.chicago")}</option>
+                  <option value="mla">{t("cite.style.mla")}</option>
+                  <option value="vancouver">{t("cite.style.vancouver")}</option>
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => bibliographyMutation.mutate(selectedDraftId)}
+                  disabled={bibliographyMutation.isPending}
+                  title={t("cite.insertHint")}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100/70 disabled:opacity-50"
+                >
+                  {bibliographyMutation.isPending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <BookMarked className="h-3.5 w-3.5" />
+                  )}
+                  <span>{t("cite.bibliographyBtn")}</span>
+                </button>
+
+                {(["docx", "latex", "latex_zip"] as const).map((fmt) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    disabled={manuscriptExportMutation.isPending}
+                    onClick={() => manuscriptExportMutation.mutate(fmt)}
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    <FileDown className="h-3.5 w-3.5 text-indigo-600" />
+                    <span>
+                      {fmt === "docx"
+                        ? t("draft.exportDocx")
+                        : fmt === "latex"
+                          ? t("draft.exportLatex")
+                          : t("draft.exportLatexZip")}
+                    </span>
+                  </button>
+                ))}
+              </>
             )}
 
             <span className="mx-1 hidden h-4 w-px bg-slate-200 sm:inline-block" />

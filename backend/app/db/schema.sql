@@ -246,6 +246,19 @@ CREATE TABLE IF NOT EXISTS project_papers (
     PRIMARY KEY (project_id, paper_id)
 );
 
+-- 15. PDF Sayfa Notları ve Vurgular (Paper Notes — Faz 12)
+CREATE TABLE IF NOT EXISTS paper_notes (
+    id TEXT PRIMARY KEY,
+    paper_id TEXT NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+    page_number INTEGER NOT NULL CHECK (page_number >= 1),
+    quote_text TEXT,
+    note_text TEXT NOT NULL,
+    color TEXT NOT NULL DEFAULT 'amber'
+        CHECK (color IN ('amber', 'sage', 'sky', 'rose')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 -- İndeksler
 CREATE UNIQUE INDEX IF NOT EXISTS idx_papers_citation_key ON papers(citation_key) WHERE citation_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_external_references_doi ON external_references(doi);
@@ -253,6 +266,7 @@ CREATE INDEX IF NOT EXISTS idx_external_references_matched ON external_reference
 CREATE INDEX IF NOT EXISTS idx_project_papers_project ON project_papers(project_id);
 CREATE INDEX IF NOT EXISTS idx_project_papers_paper ON project_papers(paper_id);
 CREATE INDEX IF NOT EXISTS idx_project_papers_screening ON project_papers(project_id, screening_status);
+CREATE INDEX IF NOT EXISTS idx_paper_notes_paper_page ON paper_notes(paper_id, page_number);
 CREATE INDEX IF NOT EXISTS idx_drafts_project ON drafts(project_id);
 CREATE INDEX IF NOT EXISTS idx_papers_status ON papers(ingestion_status);
 CREATE INDEX IF NOT EXISTS idx_papers_year ON papers(year);

@@ -415,6 +415,8 @@ export interface ConfigResponse {
   embedding_model: string;
   embedding_dim: number;
   ui_locale: UiLocale;
+  watch_folder_path: string | null;
+  watch_folder_enabled: boolean;
   has_api_key: boolean;
   llm_api_key_masked: string;
 }
@@ -429,6 +431,8 @@ export interface ConfigPatchRequest {
   embedding_model?: string | null;
   embedding_dim?: number | null;
   ui_locale?: UiLocale | null;
+  watch_folder_path?: string | null;
+  watch_folder_enabled?: boolean | null;
 }
 
 export interface ConnectionTestRequest {
@@ -933,4 +937,67 @@ export interface OverviewAnalyticsResponse {
   top_variables: TopVariableItem[];
   top_gaps: ResearchGap[];
   prisma_summary: ProjectPrismaSummary | null;
+}
+
+// --- Faz 12: Multi-Style Citations, Publication Export, PDF Search/Notes & Watch Folder ---
+
+export type CitationStyle = "apa7" | "ieee" | "chicago" | "mla" | "vancouver";
+export type DraftExportFormat = "docx" | "latex" | "latex_zip";
+export type NoteColor = "amber" | "sage" | "sky" | "rose";
+
+export interface PaperNote {
+  id: string;
+  paper_id: string;
+  page_number: number;
+  quote_text: string | null;
+  note_text: string;
+  color: NoteColor;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PaperNoteCreateRequest {
+  page_number: number;
+  note_text: string;
+  quote_text?: string | null;
+  color?: NoteColor;
+}
+
+export interface PaperNoteUpdateRequest {
+  note_text?: string | null;
+  quote_text?: string | null;
+  color?: NoteColor | null;
+  page_number?: number | null;
+}
+
+export interface PaperNoteDeleteResponse {
+  deleted: boolean;
+  note_id: string;
+}
+
+export interface PdfSearchMatch {
+  page_number: number;
+  snippet: string;
+  match_count: number;
+  highlights: PdfHighlightBox[];
+}
+
+export interface PdfSearchResponse {
+  paper_id: string;
+  query: string;
+  total_matches: number;
+  matches: PdfSearchMatch[];
+}
+
+export interface WatchFolderScanRequest {
+  project_id?: string | null;
+  folder_path?: string | null;
+}
+
+export interface WatchFolderScanResponse {
+  folder_path: string;
+  scanned_files: number;
+  enqueued_count: number;
+  skipped_existing_count: number;
+  jobs: IngestionJob[];
 }

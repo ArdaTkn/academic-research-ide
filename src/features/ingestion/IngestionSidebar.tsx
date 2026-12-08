@@ -5,6 +5,7 @@ import {
   FileUp,
   FolderKanban,
   FolderPlus,
+  FolderSearch,
   GitMerge,
   Globe,
   Loader2,
@@ -128,6 +129,32 @@ export function IngestionSidebar() {
           activeProjectId && screeningFilter !== "all" ? screeningFilter : undefined,
         limit: 100,
       }),
+  });
+
+  const configQuery = useQuery({
+    queryKey: ["config"],
+    queryFn: () => apiClient.getConfig(),
+    staleTime: 60_000,
+  });
+
+  const watchScanMutation = useMutation({
+    mutationFn: () => apiClient.scanWatchFolder({ project_id: activeProjectId }),
+    onSuccess: (res) => {
+      trackJobs(res.jobs);
+      setDoiNotice(
+        t("settings.watchFolderScanResult", {
+          scanned: res.scanned_files,
+          enqueued: res.enqueued_count,
+          skipped: res.skipped_existing_count,
+        }),
+      );
+      void queryClient.invalidateQueries({ queryKey: ["papers"] });
+    },
+    onError: (err) => {
+      setUploadError(
+        err instanceof ApiClientError ? `${err.error_code}: ${err.message}` : t("sidebar.uploadStartFailed"),
+      );
+    },
   });
 
   const trackJobs = (jobs: IngestionJob[]) => {
@@ -337,6 +364,21 @@ export function IngestionSidebar() {
         <div className="mb-2.5 flex items-center justify-between gap-1.5">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">{t("sidebar.title")}</h2>
           <div className="flex items-center gap-1">
+            {configQuery.data?.watch_folder_enabled && configQuery.data?.watch_folder_path && (
+              <button
+                type="button"
+                disabled={watchScanMutation.isPending}
+                onClick={() => watchScanMutation.mutate()}
+                title={t("sidebar.scanWatchFolder")}
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+              >
+                {watchScanMutation.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <FolderSearch className="h-3.5 w-3.5" />
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

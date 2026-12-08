@@ -10,8 +10,10 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   FileSpreadsheet,
   FilterX,
@@ -21,6 +23,11 @@ import {
 import { useState } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
 import { GroundingBadge } from "@/components/GroundingBadge";
+import {
+  buildApaScaleTableHtml,
+  buildApaScaleTableLatex,
+  buildApaScaleTableMarkdown,
+} from "@/features/scale-matrix/apaTable";
 import { useI18n } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import type { GroundingStatus, ScaleMatrixRow } from "@/types/contracts";
@@ -50,6 +57,7 @@ export function ScaleMatrixTab() {
 
   const [exportError, setExportError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState<"csv" | "json" | null>(null);
+  const [apaCopiedFormat, setApaCopiedFormat] = useState<string | null>(null);
 
   const scopedFilters = { ...matrixFilters, project_id: activeProjectId };
 
@@ -304,6 +312,38 @@ export function ScaleMatrixTab() {
     }
   };
 
+  const handleCopyApaTable = async (kind: "html" | "md" | "latex") => {
+    const opts = { title: t("matrix.apaTableTitle"), note: t("matrix.apaTableNote") };
+    const textPayload =
+      kind === "html"
+        ? buildApaScaleTableHtml(rows, opts)
+        : kind === "md"
+          ? buildApaScaleTableMarkdown(rows, opts)
+          : buildApaScaleTableLatex(rows, opts);
+
+    try {
+      if (
+        kind === "html" &&
+        typeof ClipboardItem !== "undefined" &&
+        navigator.clipboard?.write
+      ) {
+        const mdFallback = buildApaScaleTableMarkdown(rows, opts);
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            "text/html": new Blob([textPayload], { type: "text/html" }),
+            "text/plain": new Blob([mdFallback], { type: "text/plain" }),
+          }),
+        ]);
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(textPayload);
+      }
+      setApaCopiedFormat(kind.toUpperCase());
+      setTimeout(() => setApaCopiedFormat(null), 2500);
+    } catch {
+      setApaCopiedFormat(null);
+    }
+  };
+
   const activeFilterCount = [
     Boolean(matrixFilters.search && matrixFilters.search.trim()),
     Boolean(matrixFilters.variable_id),
@@ -333,7 +373,51 @@ export function ScaleMatrixTab() {
             <p className="mt-0.5 text-xs text-slate-500">{t("matrix.subtitle")}</p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={rows.length === 0}
+              onClick={() => void handleCopyApaTable("html")}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {apaCopiedFormat === "HTML" ? (
+                <Check className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="h-3.5 w-3.5 text-slate-500" />
+              )}
+              <span>{t("matrix.apaCopyHtml")}</span>
+            </button>
+            <button
+              type="button"
+              disabled={rows.length === 0}
+              onClick={() => void handleCopyApaTable("md")}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {apaCopiedFormat === "MD" ? (
+                <Check className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="h-3.5 w-3.5 text-slate-500" />
+              )}
+              <span>{t("matrix.apaCopyMd")}</span>
+            </button>
+            <button
+              type="button"
+              disabled={rows.length === 0}
+              onClick={() => void handleCopyApaTable("latex")}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {apaCopiedFormat === "LATEX" ? (
+                <Check className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="h-3.5 w-3.5 text-slate-500" />
+              )}
+              <span>{t("matrix.apaCopyLatex")}</span>
+            </button>
+            {apaCopiedFormat && (
+              <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800">
+                {t("matrix.apaCopied", { format: apaCopiedFormat })}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => void handleExport("csv")}

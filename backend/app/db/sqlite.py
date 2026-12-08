@@ -29,9 +29,13 @@ from app.models.schemas import (
     IngestionStatus,
     JobStatus,
     MethodCountItem,
+    NoteColor,
     Paper,
     PaperDetailResponse,
     PaperExtractionPayload,
+    PaperNote,
+    PaperNoteCreateRequest,
+    PaperNoteUpdateRequest,
     PaperUpdateRequest,
     PaperVariable,
     PrismaExclusionReason,
@@ -2508,3 +2512,116 @@ class ResearchRepository:
             "scales": [dict(r) for r in scale_rows],
             "top_methods": top_methods,
         }
+
+    # --- PDF Sayfa Notlari (Faz 12) ---
+
+    @staticmethod
+    def _row_to_paper_note(row: sqlite3.Row) -> PaperNote:
+        return PaperNote(
+            id=str(row["id"]),
+            paper_id=str(row["paper_id"]),
+            page_number=int(row["page_number"]),
+            quote_text=row["quote_text"],
+            note_text=str(row["note_text"]),
+            color=row["color"],  # type: ignore[arg-type]
+            created_at=str(row["created_at"]),
+            updated_at=str(row["updated_at"]),
+        )
+
+    def list_paper_notes(
+        self,
+        paper_id: str,
+        *,
+        page_number: int | None = None,
+    ) -> list[PaperNote]:
+        self.get_paper(paper_id)
+        with self.db.connect() as conn:
+            if page_number is not None:
+                rows = conn.execute(
+                    """
+                    SELECT * FROM paper_notes
+                    WHERE paper_id = ? AND page_number = ?
+                    ORDER BY created_at DESC
+                    """,
+                    (paper_id, page_number),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT * FROM paper_notes
+                    WHERE paper_id = ?
+                    ORDER BY page_number ASC, created_at DESC
+                    """,
+                    (paper_id,),
+                ).fetchall()
+        return [self._row_to_paper_note(r) for r in rows]
+
+    def create_paper_note(self, paper_id: str, req: PaperNoteCreateRequest) -> PaperNote:
+        self.get_paper(paper_id)
+        now = utc_now_iso()
+        note_id = str(uuid.uuid4())
+        quote = req.quote_text.strip() if req.quote_text and req.quote_text.strip() else None
+        with self.db.connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO paper_notes (id, paper_id, page_number, quote_text, note_text, color, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    note_id,
+                    paper_id,
+                    req.page_number,
+                    quote,
+                    req.note_text.strip(),
+                    req.color,
+                    now,
+                    now,
+                ),
+            )
+            row = conn.execute("SELECT * FROM paper_notes WHERE id = ?", (note_id,)).fetchone()
+        assert row is not None
+        return self._row_to_paper_note(row)
+
+    def update_paper_note(self, note_id: str, req: PaperNoteUpdateRequest) -> PaperNote:
+        with self.db.connect() as conn:
+            row = conn.execute("SELECT * FROM paper_notes WHERE id = ?", (note_id,)).fetchone()
+            if not row:
+                raise NotFoundError(
+                    error_code="NOTE_NOT_FOUND",
+                    message=f"Sayfa notu bulunamadı: {note_id}",
+                    details={"note_id": note_id},
+                )
+            note_text = (
+                req.note_text.strip()
+                if req.note_text is not None and req.note_text.strip()
+                else str(row["note_text"])
+            )
+            quote_text = (
+                (req.quote_text.strip() or None)
+                if "quote_text" in req.model_fields_set and req.quote_text is not None
+                else (None if "quote_text" in req.model_fields_set else row["quote_text"])
+            )
+            color: NoteColor = req.color if req.color is not None else row["color"]  # type: ignore[assignment]
+            page_number = req.page_number if req.page_number is not None else int(row["page_number"])
+            now = utc_now_iso()
+            conn.execute(
+                """
+                UPDATE paper_notes
+                SET page_number = ?, quote_text = ?, note_text = ?, color = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (page_number, quote_text, note_text, color, now, note_id),
+            )
+            updated = conn.execute("SELECT * FROM paper_notes WHERE id = ?", (note_id,)).fetchone()
+        assert updated is not None
+        return self._row_to_paper_note(updated)
+
+    def delete_paper_note(self, note_id: str) -> None:
+        with self.db.connect() as conn:
+            cur = conn.execute("DELETE FROM paper_notes WHERE id = ?", (note_id,))
+            if cur.rowcount == 0:
+                raise NotFoundError(
+                    error_code="NOTE_NOT_FOUND",
+                    message=f"Sayfa notu bulunamadı: {note_id}",
+                    details={"note_id": note_id},
+                )

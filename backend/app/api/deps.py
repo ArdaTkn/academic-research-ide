@@ -10,6 +10,7 @@ from app.pipeline.worker import IngestionManager
 from app.services.analytics_service import AnalyticsService
 from app.services.citation_service import CitationService
 from app.services.critic_service import CriticService
+from app.services.export_service import ExportService
 from app.services.graph_service import GraphService
 from app.services.hypothesis_service import HypothesisService
 from app.services.metadata_service import MetadataService
@@ -71,6 +72,10 @@ def get_hypothesis_service(request: Request) -> HypothesisService:
 
 def get_analytics_service(request: Request) -> AnalyticsService:
     return request.app.state.analytics_service  # type: ignore[no-any-return]
+
+
+def get_export_service(request: Request) -> ExportService:
+    return request.app.state.export_service  # type: ignore[no-any-return]
 
 
 def get_request_locale(request: Request) -> Locale:

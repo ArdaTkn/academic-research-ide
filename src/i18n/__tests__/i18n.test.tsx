@@ -121,7 +121,7 @@ describe("i18n dictionaries & live EN/TR toggle", () => {
 
     expect(screen.getByRole("heading", { name: "Scale & Method Matrix" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Model Settings" })).toBeInTheDocument();
-    expect(screen.getByText("v0.5.0")).toBeInTheDocument();
+    expect(screen.getByText("v0.6.0")).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en");
 
     fireEvent.click(screen.getByRole("button", { name: "tr" }));

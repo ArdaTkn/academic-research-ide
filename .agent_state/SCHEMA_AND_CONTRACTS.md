@@ -1,7 +1,7 @@
 # SCHEMA_AND_CONTRACTS.md — Tek Hakikat Kaynağı (Single Source of Truth)
 
 > **Proje:** Academic Research IDE (Tauri v2 + React/TypeScript + Python FastAPI + SQLite/LanceDB)  
-> **Son Güncelleme:** 2026-12-08 | **Faz:** Faz 11 (Nöron Haritası, Grafik Keşif & Export, Forest Plot Meta-Analiz, Özet Dashboard) | **Sorumlu:** `[Agent-Architect]`  
+> **Son Güncelleme:** 2026-12-08 | **Faz:** Faz 12 (Çoklu Atıf Stilleri, Word/LaTeX Dışa Aktarım, APA Tablo, PDF Arama & Notlar, Parçalı Çıkarım & İzleme Klasörü) | **Sorumlu:** `[Agent-Architect]`  
 > **Kural:** Tüm ajanlar ve LLM oturumları veritabanı, Pydantic v2, FastAPI HTTP/SSE ve TypeScript tiplerini yalnızca bu dosyadaki tanımlara birebir sadık kalarak üretir. Şema değişikliği gerektiğinde önce bu dosya güncellenir, ardından `DECISION_LOG.md` içine kayıt düşülür.
 
 ---
@@ -274,6 +274,19 @@ CREATE TABLE IF NOT EXISTS project_papers (
     PRIMARY KEY (project_id, paper_id)
 );
 
+-- 15. PDF Sayfa Notları ve Vurgular (Paper Notes — Faz 12)
+CREATE TABLE IF NOT EXISTS paper_notes (
+    id TEXT PRIMARY KEY,
+    paper_id TEXT NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+    page_number INTEGER NOT NULL CHECK (page_number >= 1),
+    quote_text TEXT,
+    note_text TEXT NOT NULL,
+    color TEXT NOT NULL DEFAULT 'amber'
+        CHECK (color IN ('amber', 'sage', 'sky', 'rose')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 -- İndeksler
 CREATE UNIQUE INDEX IF NOT EXISTS idx_papers_citation_key ON papers(citation_key) WHERE citation_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_external_references_doi ON external_references(doi);
@@ -281,6 +294,7 @@ CREATE INDEX IF NOT EXISTS idx_external_references_matched ON external_reference
 CREATE INDEX IF NOT EXISTS idx_project_papers_project ON project_papers(project_id);
 CREATE INDEX IF NOT EXISTS idx_project_papers_paper ON project_papers(paper_id);
 CREATE INDEX IF NOT EXISTS idx_project_papers_screening ON project_papers(project_id, screening_status);
+CREATE INDEX IF NOT EXISTS idx_paper_notes_paper_page ON paper_notes(paper_id, page_number);
 CREATE INDEX IF NOT EXISTS idx_drafts_project ON drafts(project_id);
 CREATE INDEX IF NOT EXISTS idx_papers_status ON papers(ingestion_status);
 CREATE INDEX IF NOT EXISTS idx_papers_year ON papers(year);
@@ -1645,3 +1659,18 @@ export interface PdfPageRenderResponse {
   - `GET /graph/meta-analysis` (`edge_key`, `project_id`) → `EdgeMetaAnalysisResponse`: `effect_size` ve `sample_size` bulunan ampirik bulgular üzerinde Fisher/d-varyans ağırlıklı sabit-etkili birleştirilmiş etki (`pooled_effect`), `%95 CI` (`ci_low`, `ci_high`) ve heterojenlik istatistikleri (`heterogeneity_q`, `heterogeneity_i2`) hesaplar; farklı etki metrikleri bir aradaysa `mixed_metrics_warning=true` bayrağı işaretler.
 - **Genel Bakış Dashboard Analitiği:**
   - `GET /analytics/overview` (`project_id`, `locale`) → `OverviewAnalyticsResponse`: Makale/kavram/ilişki/ölçek/deneyimli kanıt sayıları, yayın yılı dağılımı, en sık kullanılan yöntemler, en yüksek dereceli kavramlar ve ilk 5 araştırma boşluğunu döner.
+
+---
+
+## 13. Bölüm L — Çoklu Atıf Stilleri, Yayın Dışa Aktarımı, PDF Arama/Notlar & İzleme Klasörü (Faz 12)
+
+- **Çoklu Atıf Stilleri (`backend/app/pipeline/citation_utils.py`, `citation_service.py`):**
+  - `POST /drafts/{draft_id}/bibliography` şimdi `apa7`, `ieee`, `chicago`, `mla` ve `vancouver` biçimlerini destekler (`ieee`/`vancouver` geçiş sırası numaralı, `apa7`/`chicago`/`mla` alfabetik).
+- **Taslak Yayın Dışa Aktarımı (`backend/app/services/export_service.py`, `api/drafts.py`):**
+  - `GET /drafts/{draft_id}/export?format=docx|latex|latex_zip&style=...`: Standart kütüphane OOXML `.docx`, derlenebilir `.tex` (`\cite{...}` + `\bibliographystyle{...}`) veya `.tex` + `references.bib` ZIP arşivi üretir.
+- **PDF Tam Metin Arama, Sayfa Notları & İzleme Klasörü (`backend/app/api/papers.py`, `db/sqlite.py`):**
+  - `GET /papers/{paper_id}/search?q=...` → `PdfSearchResponse`: Tüm sayfalarda bağlamsal snippet ve normalize kutu koordinatları döner.
+  - `GET/POST /papers/{paper_id}/notes` ve `PATCH/DELETE /notes/{note_id}` → `paper_notes` tablosunda sayfa bazlı kalıcı not/alıntı CRUD işlemleri.
+  - `POST /papers/scan-watch-folder` (`WatchFolderScanRequest` → `WatchFolderScanResponse`): Belirtilen veya ayarlardaki yerel klasördeki PDF dosyalarını tarar, SHA-256 ile mevcut olanları atlar ve yenileri kuyruğa alır.
+- **Uzun PDF Parçalı Çıkarım (`backend/app/pipeline/llm_extractor.py`):**
+  - `split_document_into_windows()` ve `merge_extraction_payloads()` karakter/sayfa eşiğini aşan uzun PDF'leri örtüşen pencere gruplarına bölüp sonuçları tekilleştirerek birleştirir.

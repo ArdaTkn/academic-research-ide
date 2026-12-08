@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, KeyRound, Loader2, Save, X } from "lucide-react";
+import { Activity, FolderSearch, KeyRound, Loader2, Save, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
 import { useI18n } from "@/i18n";
@@ -39,6 +39,9 @@ export function SettingsModal() {
   const [embeddingDim, setEmbeddingDim] = useState("384");
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<ConnectionTestResponse | null>(null);
+  const [watchFolderPath, setWatchFolderPath] = useState("");
+  const [watchFolderEnabled, setWatchFolderEnabled] = useState(false);
+  const [watchScanNotice, setWatchScanNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) {
@@ -57,8 +60,11 @@ export function SettingsModal() {
       setEmbeddingBaseUrl(configQuery.data.embedding_base_url ?? "");
       setEmbeddingModel(configQuery.data.embedding_model);
       setEmbeddingDim(String(configQuery.data.embedding_dim));
+      setWatchFolderPath(configQuery.data.watch_folder_path ?? "");
+      setWatchFolderEnabled(Boolean(configQuery.data.watch_folder_enabled));
       setSaveNotice(null);
       setTestResult(null);
+      setWatchScanNotice(null);
     }
   }, [configQuery.data, currentLocale]);
 
@@ -88,6 +94,23 @@ export function SettingsModal() {
     },
   });
 
+  const watchScanMutation = useMutation({
+    mutationFn: () =>
+      apiClient.scanWatchFolder({
+        folder_path: watchFolderPath.trim() ? watchFolderPath.trim() : null,
+      }),
+    onSuccess: (res) => {
+      setWatchScanNotice(
+        t("settings.watchFolderScanResult", {
+          scanned: res.scanned_files,
+          enqueued: res.enqueued_count,
+          skipped: res.skipped_existing_count,
+        }),
+      );
+      void queryClient.invalidateQueries({ queryKey: ["papers"] });
+    },
+  });
+
   const mutation = useMutation({
     mutationFn: () => {
       const parsedDim = Number.parseInt(embeddingDim, 10);
@@ -101,6 +124,8 @@ export function SettingsModal() {
         embedding_model: embeddingModel.trim(),
         embedding_dim: Number.isFinite(parsedDim) && parsedDim > 0 ? parsedDim : null,
         ui_locale: uiLocale,
+        watch_folder_path: watchFolderPath.trim(),
+        watch_folder_enabled: watchFolderEnabled,
       });
     },
     onSuccess: (updated) => {
@@ -277,6 +302,57 @@ export function SettingsModal() {
                     className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
                   />
                 </label>
+              </div>
+
+              <div className="border-t border-slate-200 pt-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <div className="text-xs font-semibold text-slate-800">
+                    {t("settings.watchFolderTitle")}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWatchScanNotice(null);
+                      watchScanMutation.mutate();
+                    }}
+                    disabled={!watchFolderPath.trim() || watchScanMutation.isPending}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    {watchScanMutation.isPending ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <FolderSearch className="h-3 w-3 text-indigo-600" />
+                    )}
+                    <span>{t("settings.watchFolderScanBtn")}</span>
+                  </button>
+                </div>
+
+                <label className="block text-xs font-medium text-slate-700">
+                  {t("settings.watchFolderPathLabel")}
+                  <input
+                    type="text"
+                    value={watchFolderPath}
+                    onChange={(e) => setWatchFolderPath(e.target.value)}
+                    placeholder={t("settings.watchFolderPathPlaceholder")}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  />
+                </label>
+
+                <label className="mt-2 flex items-center gap-2 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={watchFolderEnabled}
+                    onChange={(e) => setWatchFolderEnabled(e.target.checked)}
+                    className="rounded border-slate-300 accent-amber-700"
+                  />
+                  <span>{t("settings.watchFolderEnabled")}</span>
+                </label>
+
+                {watchScanNotice && (
+                  <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] text-emerald-800">
+                    {watchScanNotice}
+                  </div>
+                )}
               </div>
             </>
           )}

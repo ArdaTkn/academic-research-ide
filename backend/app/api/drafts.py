@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api.deps import (
     get_citation_service,
     get_critic_service,
+    get_export_service,
     get_repo,
     get_request_locale,
     get_style_service,
@@ -21,6 +22,7 @@ from app.models.schemas import (
     DismissFindingRequest,
     Draft,
     DraftCreateRequest,
+    DraftExportFormat,
     DraftUpdateRequest,
     RewriteParagraphRequest,
     RewriteParagraphResponse,
@@ -29,6 +31,7 @@ from app.models.schemas import (
 )
 from app.services.citation_service import CitationService
 from app.services.critic_service import CriticService
+from app.services.export_service import ExportService
 from app.services.style_service import StyleService
 
 router = APIRouter(tags=["drafts"])
@@ -148,3 +151,30 @@ def dismiss_audit_finding(
     repo: ResearchRepository = Depends(get_repo),
 ) -> AuditFinding:
     return repo.dismiss_audit_finding(finding_id, body.is_dismissed)
+
+
+@router.get("/drafts/{draft_id}/export")
+def export_draft_manuscript(
+    draft_id: str,
+    format: DraftExportFormat = Query(default="docx"),
+    style: str = Query(default="apa7"),
+    export_service: ExportService = Depends(get_export_service),
+) -> Response:
+    if format == "docx":
+        data, filename = export_service.export_docx(draft_id, style=style)
+        media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        content: bytes | str = data
+    elif format == "latex":
+        tex, filename = export_service.export_latex(draft_id, style=style)
+        media_type = "application/x-tex"
+        content = tex
+    else:
+        bundle, filename = export_service.export_latex_zip(draft_id, style=style)
+        media_type = "application/zip"
+        content = bundle
+
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

@@ -141,3 +141,15 @@
 ### [2026-12-08] [Faz 11] [ADR-033] Proje Bazlı Genel Bakış (Overview) Araştırma Dashboard'u
 - **Karar:** `TopNavBar`, `App` (`Cmd/Ctrl+4`) ve `CommandPalette` üzerine `overview` sekmesi eklendi (`DashboardTab.tsx` → `GET /api/v1/analytics/overview`). Varsayılan açılış sekmesi mevcut çalışma akışını bozmamak için `"matrix"` olarak korunmuştur.
 - **Gerekçe:** Aktif araştırma projesinin büyüklüğünü, kanıt dayanak oranını, yıllık yayın dağılımını, yöntem yoğunluğunu ve en öncelikli araştırma boşluklarını tek ekranda özetlemek.
+
+### [2026-12-08] [Faz 12] [ADR-034] Çoklu Atıf Stilleri & Saf-Stdlib OOXML `.docx` / LaTeX Dışa Aktarım
+- **Karar:** `citation_utils.py` ve `CitationService` üzerinde `APA 7`, `IEEE`, `Chicago`, `MLA` ve `Vancouver` satır içi + kaynakça biçimlendirmesi eklendi. `ExportService` harici ağır bağımlılık (`python-docx`, `pandoc` vb.) eklemeden Python standart kütüphanesi (`zipfile` + `xml.sax.saxutils`) ile geçerli OOXML `.docx`, derlenebilir `.tex` ve `.tex` + `references.bib` ZIP paketi üretir.
+- **Gerekçe:** PyInstaller sidecar paket boyutunu ve kurulum karmaşıklığını artırmadan dergiye/teze doğrudan gönderilebilir yayın çıktısı sağlamak.
+
+### [2026-12-08] [Faz 12] [ADR-035] PDF Tam Metin Arama & Kalıcı Sayfa Notları (`paper_notes`)
+- **Karar:** SQLite `paper_notes` tablosu ve `GET /papers/{id}/search` ucu eklendi. Okuyucu panelinde yapılan arama eşleşmeleri sayfaya tıklayınca `openPdfAtPage(..., query)` üzerinden görüntü üzerinde dikdörtgen vurguyla açılır; sayfa notları renk etiketi (`amber`, `sage`, `sky`, `rose`) ve kaynak atıfıyla kopyalama desteği sunar.
+- **Gerekçe:** Akademisyenlerin makale içinde anahtar kavram arayıp sayfaya bağlı kalıcı araştırma notları tutabilmesini sağlamak.
+
+### [2026-12-08] [Faz 12] [ADR-036] Örtüşen Pencereli Uzun PDF Çıkarımı & Yerel İzleme Klasörü
+- **Karar:** `OpenAICompatibleLLMExtractor` karakter/sayfa eşiğini aşan uzun PDF'leri `split_document_into_windows(..., overlap_pages=1)` ile örtüşen pencerelere ayırır ve `merge_extraction_payloads()` ile değişken, ilişki, ölçek ve iddiaları tekilleştirerek birleştirir. Ayrıca `POST /papers/scan-watch-folder` ucu SHA-256 özetiyle önceden indekslenmiş PDF'leri otomatik atlar.
+- **Gerekçe:** Uzun monografi/rapor PDF'lerinde bağlam kesilmesini önlemek ve yerel makale klasöründen tek tıkla artımlı içe aktarım sağlamak.

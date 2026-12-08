@@ -17,6 +17,7 @@ from app.services.analytics_service import AnalyticsService
 from app.services.chat_client import ChatLLMClient
 from app.services.citation_service import CitationService
 from app.services.critic_service import CriticService
+from app.services.export_service import ExportService
 from app.services.graph_service import GraphService
 from app.services.hypothesis_service import HypothesisService
 from app.services.metadata_service import MetadataService
@@ -82,6 +83,7 @@ def create_app(
     application.state.style_service = StyleService(repo, vector_store, active_embedder)
     application.state.critic_service = CriticService(repo, vector_store, active_embedder, active_chat)
     application.state.citation_service = CitationService(repo)
+    application.state.export_service = ExportService(repo, application.state.citation_service)
     application.state.metadata_service = MetadataService(repo)
     application.state.qa_service = QAService(repo, vector_store, active_embedder, active_chat)
     application.state.hypothesis_service = HypothesisService(repo, active_chat)

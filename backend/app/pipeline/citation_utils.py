@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from typing import Any
 
 _TITLE_STOPWORDS = {
     "a", "an", "the", "of", "in", "on", "for", "and", "or", "to", "with",
@@ -175,3 +176,277 @@ def format_apa_reference(
     elif url:
         parts.append(url.strip())
     return " ".join(parts)
+
+
+_STYLE_CANONICAL_LABELS: dict[str, str] = {
+    "apa7": "APA 7",
+    "ieee": "IEEE",
+    "chicago": "Chicago",
+    "mla": "MLA",
+    "vancouver": "Vancouver",
+}
+
+
+def normalize_citation_style(style: str | None) -> str:
+    """Normalize arbitrary style strings ('APA 7', 'ieee', ...) into canonical keys."""
+    if not style:
+        return "apa7"
+    compact = re.sub(r"[\s\-_]+", "", style.strip().lower())
+    if compact.startswith("ieee"):
+        return "ieee"
+    if compact.startswith("chicago"):
+        return "chicago"
+    if compact.startswith("mla"):
+        return "mla"
+    if compact.startswith("vancouver"):
+        return "vancouver"
+    return "apa7"
+
+
+def canonical_style_label(style: str | None) -> str:
+    return _STYLE_CANONICAL_LABELS[normalize_citation_style(style)]
+
+
+def _split_author_name(author: str) -> tuple[str, str]:
+    """Return (surname, given_names) from either 'Last, First' or 'First Last'."""
+    cleaned = author.strip()
+    if not cleaned:
+        return ("", "")
+    if "," in cleaned:
+        last, given = cleaned.split(",", 1)
+        return (last.strip(), given.strip())
+    parts = cleaned.split()
+    if len(parts) == 1:
+        return (parts[0], "")
+    return (parts[-1], " ".join(parts[:-1]))
+
+
+def _strip_doi_prefix(doi: str) -> str:
+    cleaned = doi.strip()
+    for prefix in ("https://doi.org/", "http://doi.org/", "doi.org/", "doi:"):
+        if cleaned.lower().startswith(prefix):
+            return cleaned[len(prefix):].strip()
+    return cleaned
+
+
+def _format_authors_ieee(authors: list[str]) -> str:
+    formatted: list[str] = []
+    for author in authors:
+        last, given = _split_author_name(author)
+        if not last:
+            continue
+        initials = _author_initials(given) if given else ""
+        formatted.append(f"{initials} {last}".strip())
+    if not formatted:
+        return ""
+    if len(formatted) == 1:
+        return formatted[0]
+    if len(formatted) == 2:
+        return f"{formatted[0]} and {formatted[1]}"
+    return ", ".join(formatted[:-1]) + f", and {formatted[-1]}"
+
+
+def _format_authors_chicago_or_mla(authors: list[str]) -> str:
+    parsed = [_split_author_name(a) for a in authors if a.strip()]
+    if not parsed:
+        return ""
+    first_last, first_given = parsed[0]
+    first_str = f"{first_last}, {first_given}".strip(", ") if first_given else first_last
+    if len(parsed) == 1:
+        return first_str
+    others = [f"{g} {l}".strip() if g else l for l, g in parsed[1:]]
+    if len(others) == 1:
+        return f"{first_str}, and {others[0]}"
+    return first_str + ", " + ", ".join(others[:-1]) + f", and {others[-1]}"
+
+
+def _format_authors_vancouver(authors: list[str]) -> str:
+    formatted: list[str] = []
+    for author in authors:
+        last, given = _split_author_name(author)
+        if not last:
+            continue
+        compact_init = "".join(tok[0].upper() for tok in re.split(r"[\s\-]+", given) if tok.strip(". "))
+        formatted.append(f"{last} {compact_init}".strip())
+    if len(formatted) <= 6:
+        return ", ".join(formatted)
+    return ", ".join(formatted[:6]) + ", et al."
+
+
+def format_reference(
+    style: str | None,
+    *,
+    authors: list[str],
+    year: int | None,
+    title: str,
+    journal: str | None,
+    doi: str | None,
+    url: str | None,
+    entry_type: str,
+    index: int | None = None,
+) -> str:
+    """Format a bibliographic reference in APA 7, IEEE, Chicago, MLA, or Vancouver style."""
+    norm = normalize_citation_style(style)
+    if norm == "apa7":
+        return format_apa_reference(
+            authors=authors,
+            year=year,
+            title=title,
+            journal=journal,
+            doi=doi,
+            url=url,
+            entry_type=entry_type,
+        )
+
+    title_clean = title.strip().rstrip(".")
+    year_str = str(year) if year is not None else "n.d."
+    doi_bare = _strip_doi_prefix(doi) if doi else None
+    doi_url = f"https://doi.org/{doi_bare}" if doi_bare else (url.strip() if url else None)
+    idx = index if index is not None else 1
+
+    if norm == "ieee":
+        auth = _format_authors_ieee(authors)
+        segs: list[str] = [f"[{idx}]"]
+        if auth:
+            segs.append(f"{auth},")
+        segs.append(f'"{title_clean},"')
+        if journal:
+            segs.append(f"{journal.strip()},")
+        segs.append(f"{year_str}" + (f", doi: {doi_bare}." if doi_bare else "."))
+        return " ".join(segs)
+
+    if norm == "chicago":
+        auth = _format_authors_chicago_or_mla(authors)
+        segs = []
+        if auth:
+            segs.append(f"{auth}.")
+        segs.append(f"{year_str}.")
+        segs.append(f'"{title_clean}."')
+        if journal:
+            segs.append(f"{journal.strip()}.")
+        if doi_url:
+            segs.append(doi_url)
+        return " ".join(segs)
+
+    if norm == "mla":
+        auth = _format_authors_chicago_or_mla(authors)
+        segs = []
+        if auth:
+            segs.append(f"{auth}.")
+        segs.append(f'"{title_clean}."')
+        if journal:
+            segs.append(f"{journal.strip()}, {year_str}" + (f", {doi_url}." if doi_url else "."))
+        else:
+            segs.append(f"{year_str}" + (f", {doi_url}." if doi_url else "."))
+        return " ".join(segs)
+
+    # vancouver
+    auth = _format_authors_vancouver(authors)
+    segs = [f"{idx}."]
+    if auth:
+        segs.append(f"{auth}.")
+    segs.append(f"{title_clean}.")
+    if journal:
+        segs.append(f"{journal.strip()}.")
+    segs.append(f"{year_str}.")
+    if doi_bare:
+        segs.append(f"doi:{doi_bare}.")
+    elif url:
+        segs.append(url.strip())
+    return " ".join(segs)
+
+
+def format_inline_citation(
+    style: str | None,
+    *,
+    authors: list[str],
+    year: int | None,
+    page: str | None = None,
+    index: int | None = None,
+) -> str:
+    """Format an inline citation token for APA 7, IEEE, Chicago, MLA, or Vancouver."""
+    norm = normalize_citation_style(style)
+    if norm in ("ieee", "vancouver"):
+        idx = index if index is not None else 1
+        return f"[{idx}, p. {page}]" if page else f"[{idx}]"
+
+    year_part = str(year) if year is not None else "n.d."
+    surnames = [s for s in (author_surname(a) for a in authors) if s]
+
+    if norm == "chicago":
+        if not surnames:
+            core = year_part
+        elif len(surnames) == 1:
+            core = f"{surnames[0]} {year_part}"
+        elif len(surnames) == 2:
+            core = f"{surnames[0]} and {surnames[1]} {year_part}"
+        else:
+            core = f"{surnames[0]} et al. {year_part}"
+        return f"({core}, {page})" if page else f"({core})"
+
+    if norm == "mla":
+        if not surnames:
+            core = "Anon."
+        elif len(surnames) == 1:
+            core = surnames[0]
+        elif len(surnames) == 2:
+            core = f"{surnames[0]} and {surnames[1]}"
+        else:
+            core = f"{surnames[0]} et al."
+        return f"({core} {page})" if page else f"({core})"
+
+    # apa7
+    if not surnames:
+        core = year_part
+    elif len(surnames) == 1:
+        core = f"{surnames[0]}, {year_part}"
+    elif len(surnames) == 2:
+        core = f"{surnames[0]} & {surnames[1]}, {year_part}"
+    else:
+        core = f"{surnames[0]} et al., {year_part}"
+    return f"({core}, p. {page})" if page else f"({core})"
+
+
+def replace_inline_citations(
+    markdown: str,
+    style: str | None,
+    metadata_by_key: dict[str, dict[str, Any]],
+) -> str:
+    """Replace [@key], [@k1; @k2], and [@key, p. 45] markdown tokens with styled text."""
+    norm = normalize_citation_style(style)
+
+    def _sub(match: re.Match[str]) -> str:
+        inner = match.group(1)
+        parts = [p.strip() for p in re.split(r"[;]", inner) if p.strip()]
+        rendered_items: list[str] = []
+        all_resolved = True
+
+        for part in parts:
+            split_page = re.split(r",\s*(?:p{1,2}\.?|s\.)\s*", part, maxsplit=1)
+            key = split_page[0].strip().lstrip("@").strip()
+            page = split_page[1].strip() if len(split_page) > 1 and split_page[1].strip() else None
+            meta = metadata_by_key.get(key)
+            if not meta:
+                all_resolved = False
+                rendered_items.append(f"@{key}")
+                continue
+            rendered = format_inline_citation(
+                norm,
+                authors=list(meta.get("authors") or []),
+                year=meta.get("year"),
+                page=page,
+                index=meta.get("index"),
+            )
+            rendered_items.append(rendered)
+
+        if not all_resolved and len(rendered_items) == 1:
+            return match.group(0)
+        if norm in ("ieee", "vancouver"):
+            return ", ".join(rendered_items)
+        if len(rendered_items) == 1:
+            return rendered_items[0]
+        # Combine parenthetical lists like (Smith, 2020; Jones, 2021)
+        stripped = [item.strip("()") for item in rendered_items]
+        return "(" + "; ".join(stripped) + ")"
+
+    return _CITATION_TOKEN_RE.sub(_sub, markdown)

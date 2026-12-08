@@ -46,7 +46,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="RESEARCH_IDE_", extra="ignore")
 
-    app_version: str = "0.5.0"
+    app_version: str = "0.6.0"
     api_host: str = "127.0.0.1"
     api_port: int = 8765
 
@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dim: int = 384
     ui_locale: Literal["en", "tr"] = "en"
+    watch_folder_path: str | None = None
+    watch_folder_enabled: bool = False
 
     @property
     def sqlite_path(self) -> Path:
@@ -104,10 +106,15 @@ class Settings(BaseSettings):
             "embedding_model",
             "embedding_dim",
             "ui_locale",
+            "watch_folder_path",
+            "watch_folder_enabled",
         }
         for key, value in raw.items():
             if key in allowed and value is not None:
-                setattr(self, key, value)
+                if key == "watch_folder_path" and isinstance(value, str):
+                    setattr(self, key, value.strip() or None)
+                else:
+                    setattr(self, key, value)
 
     def save_persisted_overrides(self, patch: dict[str, Any]) -> None:
         self.ensure_data_dirs()
@@ -121,6 +128,8 @@ class Settings(BaseSettings):
             "embedding_model",
             "embedding_dim",
             "ui_locale",
+            "watch_folder_path",
+            "watch_folder_enabled",
         }
         existing: dict[str, Any] = {}
         if self.config_file.exists():
@@ -132,8 +141,13 @@ class Settings(BaseSettings):
                 existing = {}
         for key, value in patch.items():
             if key in allowed and value is not None:
-                setattr(self, key, value)
-                existing[key] = value
+                if key == "watch_folder_path" and isinstance(value, str):
+                    cleaned = value.strip() or None
+                    setattr(self, key, cleaned)
+                    existing[key] = cleaned
+                else:
+                    setattr(self, key, value)
+                    existing[key] = value
         self.config_file.write_text(json.dumps(existing, indent=2), encoding="utf-8")
 
     def public_dict(self) -> dict[str, Any]:
@@ -153,6 +167,8 @@ class Settings(BaseSettings):
             "embedding_model": self.embedding_model,
             "embedding_dim": self.embedding_dim,
             "ui_locale": self.ui_locale,
+            "watch_folder_path": self.watch_folder_path,
+            "watch_folder_enabled": self.watch_folder_enabled,
             "has_api_key": bool(self.llm_api_key),
             "llm_api_key_masked": masked_key,
         }

@@ -31,16 +31,25 @@ from app.models.schemas import (
     PaginatedResponse,
     Paper,
     PaperDetailResponse,
+    PaperNote,
+    PaperNoteCreateRequest,
+    PaperNoteDeleteResponse,
+    PaperNoteUpdateRequest,
     PaperUpdateRequest,
     PdfHighlightBox,
     PdfPageRenderResponse,
+    PdfSearchMatch,
+    PdfSearchResponse,
     Relationship,
     RelationshipUpdateRequest,
     Scale,
     ScaleUpdateRequest,
     ScreeningStatus,
+    WatchFolderScanRequest,
+    WatchFolderScanResponse,
 )
 from app.pipeline.grounding import normalize_for_matching
+from app.pipeline.pdf_extractor import compute_sha256
 from app.pipeline.worker import IngestionManager
 from app.services.metadata_service import MetadataService
 
@@ -329,3 +338,174 @@ def reprocess_paper(
 ) -> IngestionJob:
     paper = repo.get_paper(paper_id)
     return manager.enqueue_path(Path(paper.file_path), reprocess_paper_id=paper.id, locale=locale)
+
+
+def _extract_search_snippet(page_text: str, query: str, radius: int = 75) -> str:
+    clean_text = " ".join(page_text.split())
+    if not clean_text:
+        return ""
+    idx = clean_text.lower().find(query.lower())
+    if idx == -1:
+        return clean_text[: radius * 2]
+    start = max(0, idx - radius)
+    end = min(len(clean_text), idx + len(query) + radius)
+    prefix = "…" if start > 0 else ""
+    suffix = "…" if end < len(clean_text) else ""
+    return f"{prefix}{clean_text[start:end]}{suffix}"
+
+
+@router.get("/papers/{paper_id}/search", response_model=PdfSearchResponse)
+def search_paper_pdf(
+    paper_id: str,
+    q: str = Query(min_length=1),
+    max_pages: int = Query(default=40, ge=1, le=200),
+    locale: Locale = Depends(get_request_locale),
+    repo: ResearchRepository = Depends(get_repo),
+) -> PdfSearchResponse:
+    query = q.strip()
+    if not query:
+        raise BadRequestError(
+            error_code="PDF_SEARCH_EMPTY",
+            message=t(locale, "err.pdf_search_empty"),
+        )
+    paper = repo.get_paper(paper_id)
+    pdf_path = Path(paper.file_path)
+    if not pdf_path.exists() or not pdf_path.is_file():
+        raise NotFoundError(
+            error_code="PDF_FILE_MISSING",
+            message=t(locale, "err.pdf_file_missing"),
+            details={"paper_id": paper_id, "file_path": paper.file_path},
+        )
+
+    try:
+        pdf_doc = pymupdf.open(str(pdf_path))
+    except Exception as exc:
+        raise PDFExtractionError(
+            error_code="PDF_RENDER_FAILED",
+            message=t(locale, "err.pdf_render_failed"),
+            details={"paper_id": paper_id, "error": str(exc)},
+        ) from exc
+
+    matches: list[PdfSearchMatch] = []
+    total_matches = 0
+    try:
+        for page_idx in range(min(int(pdf_doc.page_count), max_pages)):
+            page_obj = pdf_doc[page_idx]
+            rects = page_obj.search_for(query)
+            if not rects:
+                continue
+            rect = page_obj.rect
+            page_w = max(1.0, float(rect.width))
+            page_h = max(1.0, float(rect.height))
+            boxes: list[PdfHighlightBox] = []
+            for r in rects[:12]:
+                x = max(0.0, min(1.0, float(r.x0) / page_w))
+                y = max(0.0, min(1.0, float(r.y0) / page_h))
+                w = max(0.0, min(1.0 - x, float(r.x1 - r.x0) / page_w))
+                h = max(0.0, min(1.0 - y, float(r.y1 - r.y0) / page_h))
+                if w > 0.0 and h > 0.0:
+                    boxes.append(PdfHighlightBox(x=round(x, 5), y=round(y, 5), w=round(w, 5), h=round(h, 5)))
+            page_text = page_obj.get_text("text") or ""
+            snippet = _extract_search_snippet(page_text, query)
+            cnt = len(rects)
+            total_matches += cnt
+            matches.append(
+                PdfSearchMatch(
+                    page_number=page_idx + 1,
+                    snippet=snippet or query,
+                    match_count=cnt,
+                    highlights=boxes,
+                )
+            )
+    finally:
+        pdf_doc.close()
+
+    return PdfSearchResponse(
+        paper_id=paper_id,
+        query=query,
+        total_matches=total_matches,
+        matches=matches,
+    )
+
+
+@router.get("/papers/{paper_id}/notes", response_model=list[PaperNote])
+def list_paper_notes(
+    paper_id: str,
+    page_number: int | None = Query(default=None, ge=1),
+    repo: ResearchRepository = Depends(get_repo),
+) -> list[PaperNote]:
+    return repo.list_paper_notes(paper_id, page_number=page_number)
+
+
+@router.post("/papers/{paper_id}/notes", response_model=PaperNote, status_code=status.HTTP_201_CREATED)
+def create_paper_note(
+    paper_id: str,
+    body: PaperNoteCreateRequest,
+    repo: ResearchRepository = Depends(get_repo),
+) -> PaperNote:
+    return repo.create_paper_note(paper_id, body)
+
+
+@router.patch("/notes/{note_id}", response_model=PaperNote)
+def update_paper_note(
+    note_id: str,
+    body: PaperNoteUpdateRequest,
+    repo: ResearchRepository = Depends(get_repo),
+) -> PaperNote:
+    return repo.update_paper_note(note_id, body)
+
+
+@router.delete("/notes/{note_id}", response_model=PaperNoteDeleteResponse)
+def delete_paper_note(
+    note_id: str,
+    repo: ResearchRepository = Depends(get_repo),
+) -> PaperNoteDeleteResponse:
+    repo.delete_paper_note(note_id)
+    return PaperNoteDeleteResponse(deleted=True, note_id=note_id)
+
+
+@router.post("/papers/scan-watch-folder", response_model=WatchFolderScanResponse)
+async def scan_watch_folder(
+    body: WatchFolderScanRequest | None = None,
+    locale: Locale = Depends(get_request_locale),
+    settings: Settings = Depends(get_settings),
+    repo: ResearchRepository = Depends(get_repo),
+    manager: IngestionManager = Depends(get_ingestion_manager),
+) -> WatchFolderScanResponse:
+    raw_folder = (body.folder_path if body and body.folder_path else settings.watch_folder_path) or ""
+    cleaned_folder = raw_folder.strip()
+    if not cleaned_folder:
+        raise BadRequestError(
+            error_code="WATCH_FOLDER_NOT_CONFIGURED",
+            message=t(locale, "err.watch_folder_not_configured"),
+        )
+    folder = Path(cleaned_folder).expanduser()
+    if not folder.exists() or not folder.is_dir():
+        raise BadRequestError(
+            error_code="WATCH_FOLDER_NOT_FOUND",
+            message=t(locale, "err.watch_folder_not_found"),
+            details={"folder_path": str(folder)},
+        )
+
+    pdf_files = sorted(
+        p for p in folder.iterdir() if p.is_file() and p.suffix.lower() == ".pdf"
+    )
+    jobs: list[IngestionJob] = []
+    skipped_existing = 0
+    target_project_id = body.project_id if body else None
+
+    for pdf_path in pdf_files:
+        sha = compute_sha256(pdf_path)
+        if repo.get_paper_by_hash(sha) is not None:
+            skipped_existing += 1
+            continue
+        job = manager.enqueue_path(pdf_path, project_id=target_project_id, locale=locale)
+        jobs.append(job)
+
+    return WatchFolderScanResponse(
+        folder_path=str(folder),
+        scanned_files=len(pdf_files),
+        enqueued_count=len(jobs),
+        skipped_existing_count=skipped_existing,
+        jobs=jobs,
+    )

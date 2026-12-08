@@ -591,6 +591,8 @@ class ConfigResponse(ContractModel):
     embedding_model: str
     embedding_dim: int
     ui_locale: Literal["en", "tr"] = "en"
+    watch_folder_path: str | None = None
+    watch_folder_enabled: bool = False
     has_api_key: bool
     llm_api_key_masked: str = ""
 
@@ -605,6 +607,8 @@ class ConfigPatchRequest(ContractModel):
     embedding_model: str | None = None
     embedding_dim: int | None = Field(default=None, gt=0)
     ui_locale: Literal["en", "tr"] | None = None
+    watch_folder_path: str | None = None
+    watch_folder_enabled: bool | None = None
 
 
 class ConnectionTestRequest(ContractModel):
@@ -1094,3 +1098,68 @@ class OverviewAnalyticsResponse(ContractModel):
     top_variables: list[TopVariableItem] = Field(default_factory=list)
     top_gaps: list[ResearchGap] = Field(default_factory=list)
     prisma_summary: ProjectPrismaSummary | None = None
+
+
+# --- Faz 12: Coklu Atif Stilleri, Yayin Disa Aktarim, PDF Arama/Notlar & Izleme Klasoru ---
+
+
+CitationStyle = Literal["apa7", "ieee", "chicago", "mla", "vancouver"]
+DraftExportFormat = Literal["docx", "latex", "latex_zip"]
+NoteColor = Literal["amber", "sage", "sky", "rose"]
+
+
+class PaperNote(ContractModel):
+    id: str
+    paper_id: str
+    page_number: int = Field(ge=1)
+    quote_text: str | None = None
+    note_text: str
+    color: NoteColor = "amber"
+    created_at: str
+    updated_at: str
+
+
+class PaperNoteCreateRequest(ContractModel):
+    page_number: int = Field(ge=1)
+    note_text: str = Field(min_length=1)
+    quote_text: str | None = None
+    color: NoteColor = "amber"
+
+
+class PaperNoteUpdateRequest(ContractModel):
+    note_text: str | None = None
+    quote_text: str | None = None
+    color: NoteColor | None = None
+    page_number: int | None = Field(default=None, ge=1)
+
+
+class PaperNoteDeleteResponse(ContractModel):
+    deleted: bool
+    note_id: str
+
+
+class PdfSearchMatch(ContractModel):
+    page_number: int = Field(ge=1)
+    snippet: str
+    match_count: int = Field(ge=1)
+    highlights: list[PdfHighlightBox] = Field(default_factory=list)
+
+
+class PdfSearchResponse(ContractModel):
+    paper_id: str
+    query: str
+    total_matches: int
+    matches: list[PdfSearchMatch] = Field(default_factory=list)
+
+
+class WatchFolderScanRequest(ContractModel):
+    project_id: str | None = None
+    folder_path: str | None = None
+
+
+class WatchFolderScanResponse(ContractModel):
+    folder_path: str
+    scanned_files: int
+    enqueued_count: int
+    skipped_existing_count: int
+    jobs: list[IngestionJob] = Field(default_factory=list)

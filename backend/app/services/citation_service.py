@@ -15,11 +15,13 @@ from app.models.schemas import (
 from app.pipeline.citation_utils import (
     author_surname,
     base_citation_key,
+    canonical_style_label,
     disambiguate_citation_key,
     extract_citation_keys,
     fold_ascii,
-    format_apa_reference,
+    format_reference,
     inline_label,
+    normalize_citation_style,
 )
 
 _BIBTEX_ENTRY_TYPES = {
@@ -529,82 +531,119 @@ class CitationService:
 
     # --- Bibliography Generator ---
 
+    def resolve_citation_metadata(self, keys: list[str]) -> dict[str, dict[str, object]]:
+        """Resolve citation metadata + 1-based order-of-appearance index for known keys."""
+        resolved: dict[str, dict[str, object]] = {}
+        idx = 1
+        for key in keys:
+            paper = self.repo.get_paper_by_citation_key(key)
+            if paper is not None:
+                resolved[key] = {
+                    "source": "paper",
+                    "paper_id": paper.id,
+                    "external_reference_id": None,
+                    "authors": paper.authors,
+                    "year": paper.year,
+                    "title": paper.title,
+                    "journal": paper.journal,
+                    "doi": paper.doi,
+                    "url": None,
+                    "entry_type": "article",
+                    "index": idx,
+                }
+                idx += 1
+                continue
+            ref = self.repo.get_external_reference_by_key(key)
+            if ref is not None:
+                paper_id: str | None = None
+                if ref.matched_paper_id:
+                    try:
+                        paper_id = self.repo.get_paper(ref.matched_paper_id).id
+                    except Exception:
+                        paper_id = None
+                resolved[key] = {
+                    "source": "external_reference",
+                    "paper_id": paper_id,
+                    "external_reference_id": ref.id,
+                    "authors": ref.authors,
+                    "year": ref.year,
+                    "title": ref.title,
+                    "journal": ref.journal,
+                    "doi": ref.doi,
+                    "url": ref.url,
+                    "entry_type": ref.entry_type,
+                    "index": idx,
+                }
+                idx += 1
+        return resolved
+
     def build_bibliography(self, draft_id: str, citation_style: str | None) -> BibliographyResponse:
         draft = self.repo.get_draft(draft_id)
         keys = extract_citation_keys(draft.content_markdown)
 
-        style = citation_style
-        if not style:
+        raw_style = citation_style
+        if not raw_style:
             active_profile = self.repo.get_active_style_profile()
-            style = active_profile.citation_style if active_profile else "APA 7"
+            raw_style = active_profile.citation_style if active_profile else "APA 7"
+        norm_style = normalize_citation_style(raw_style)
+        style_label = canonical_style_label(norm_style)
+        numeric_style = norm_style in ("ieee", "vancouver")
+
+        resolved_records: list[tuple[tuple[str, int, str], int, str, dict[str, object]]] = []
+        unresolved: list[str] = []
+        order_idx = 1
+
+        meta_map = self.resolve_citation_metadata(keys)
+        for key in keys:
+            meta = meta_map.get(key)
+            if meta is None:
+                unresolved.append(key)
+                continue
+            authors = list(meta["authors"])  # type: ignore[arg-type]
+            year = meta["year"]  # type: ignore[assignment]
+            title = str(meta["title"])
+            resolved_records.append(
+                (
+                    _reference_sort_key(authors, year, title),
+                    order_idx,
+                    key,
+                    meta,
+                )
+            )
+            order_idx += 1
+
+        ordered = (
+            resolved_records
+            if numeric_style
+            else sorted(resolved_records, key=lambda item: item[0])
+        )
 
         entries: list[BibliographyEntry] = []
-        unresolved: list[str] = []
-        sortable: list[tuple[tuple[str, int, str], BibliographyEntry]] = []
-
-        for key in keys:
-            paper = self.repo.get_paper_by_citation_key(key)
-            if paper is not None:
-                formatted = format_apa_reference(
-                    authors=paper.authors,
-                    year=paper.year,
-                    title=paper.title,
-                    journal=paper.journal,
-                    doi=paper.doi,
-                    url=None,
-                    entry_type="article",
+        for display_idx, (_sort_k, _app_idx, key, meta) in enumerate(ordered, start=1):
+            formatted = format_reference(
+                norm_style,
+                authors=list(meta["authors"]),  # type: ignore[arg-type]
+                year=meta["year"],  # type: ignore[arg-type]
+                title=str(meta["title"]),
+                journal=meta["journal"],  # type: ignore[arg-type]
+                doi=meta["doi"],  # type: ignore[arg-type]
+                url=meta["url"],  # type: ignore[arg-type]
+                entry_type=str(meta["entry_type"]),
+                index=display_idx,
+            )
+            entries.append(
+                BibliographyEntry(
+                    citation_key=key,
+                    formatted_reference=formatted,
+                    source=str(meta["source"]),  # type: ignore[arg-type]
+                    paper_id=meta["paper_id"],  # type: ignore[arg-type]
+                    external_reference_id=meta["external_reference_id"],  # type: ignore[arg-type]
                 )
-                sortable.append(
-                    (
-                        _reference_sort_key(paper.authors, paper.year, paper.title),
-                        BibliographyEntry(
-                            citation_key=key,
-                            formatted_reference=formatted,
-                            source="paper",
-                            paper_id=paper.id,
-                            external_reference_id=None,
-                        ),
-                    )
-                )
-                continue
-            ref = self.repo.get_external_reference_by_key(key)
-            if ref is not None:
-                target: Paper | None = None
-                if ref.matched_paper_id:
-                    try:
-                        target = self.repo.get_paper(ref.matched_paper_id)
-                    except Exception:
-                        target = None
-                formatted = format_apa_reference(
-                    authors=ref.authors,
-                    year=ref.year,
-                    title=ref.title,
-                    journal=ref.journal,
-                    doi=ref.doi,
-                    url=ref.url,
-                    entry_type=ref.entry_type,
-                )
-                sortable.append(
-                    (
-                        _reference_sort_key(ref.authors, ref.year, ref.title),
-                        BibliographyEntry(
-                            citation_key=key,
-                            formatted_reference=formatted,
-                            source="external_reference",
-                            paper_id=target.id if target else None,
-                            external_reference_id=ref.id,
-                        ),
-                    )
-                )
-                continue
-            unresolved.append(key)
-
-        for _, entry in sorted(sortable, key=lambda item: item[0]):
-            entries.append(entry)
+            )
 
         return BibliographyResponse(
             draft_id=draft_id,
-            citation_style=style,
+            citation_style=style_label,
             entries=entries,
             unresolved_keys=unresolved,
         )

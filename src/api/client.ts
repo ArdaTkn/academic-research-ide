@@ -6,6 +6,7 @@ import type {
   BackendDiagnostics,
   BibliographyResponse,
   CitationImportResult,
+  CitationStyle,
   CitationSuggestion,
   ConfigPatchRequest,
   ConfigResponse,
@@ -18,6 +19,7 @@ import type {
   DoiLookupResponse,
   Draft,
   DraftCreateRequest,
+  DraftExportFormat,
   DraftUpdateRequest,
   EdgeMetaAnalysisResponse,
   ExternalReference,
@@ -34,8 +36,13 @@ import type {
   PaginatedResponse,
   Paper,
   PaperDetailResponse,
+  PaperNote,
+  PaperNoteCreateRequest,
+  PaperNoteDeleteResponse,
+  PaperNoteUpdateRequest,
   PaperUpdateRequest,
   PdfPageRenderResponse,
+  PdfSearchResponse,
   Project,
   ProjectCreateRequest,
   ProjectDeleteResponse,
@@ -61,6 +68,8 @@ import type {
   StyleProfile,
   Variable,
   VariableMergeRequest,
+  WatchFolderScanRequest,
+  WatchFolderScanResponse,
 } from "@/types/contracts";
 import { translate } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
@@ -779,5 +788,99 @@ export const apiClient = {
     qs.set("locale", locale);
     if (project_id) qs.set("project_id", project_id);
     return requestJson<OverviewAnalyticsResponse>(`/analytics/overview?${qs.toString()}`);
+  },
+
+  // --- Faz 12: Publication Export, PDF Search/Notes & Watch Folder ---
+
+  async downloadDraftExport(
+    draft_id: string,
+    format: DraftExportFormat,
+    style: CitationStyle = "apa7",
+  ): Promise<void> {
+    const baseUrl = await resolveApiBaseUrl();
+    const locale = useWorkspaceStore.getState().locale;
+    const qs = new URLSearchParams();
+    qs.set("format", format);
+    qs.set("style", style);
+
+    let response: Response;
+    try {
+      response = await fetch(
+        `${baseUrl}/drafts/${encodeURIComponent(draft_id)}/export?${qs.toString()}`,
+        { headers: { "Accept-Language": locale } },
+      );
+    } catch (err) {
+      throw new ApiClientError(0, {
+        error_code: "BACKEND_UNREACHABLE",
+        message: translate(locale, "err.exportUnreachable"),
+        details: { cause: err instanceof Error ? err.message : String(err) },
+        request_id: null,
+      });
+    }
+
+    if (!response.ok) {
+      throw await parseErrorResponse(response);
+    }
+
+    const blob = await response.blob();
+    const ext = format === "docx" ? "docx" : format === "latex" ? "tex" : "zip";
+    const filename =
+      format === "latex_zip" ? `manuscript_${style}_latex.zip` : `manuscript_${style}.${ext}`;
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  },
+
+  searchPaperPdf(paper_id: string, q: string): Promise<PdfSearchResponse> {
+    const qs = new URLSearchParams();
+    qs.set("q", q);
+    return requestJson<PdfSearchResponse>(
+      `/papers/${encodeURIComponent(paper_id)}/search?${qs.toString()}`,
+    );
+  },
+
+  getPaperNotes(paper_id: string, page_number?: number): Promise<PaperNote[]> {
+    const qs = new URLSearchParams();
+    if (page_number !== undefined) qs.set("page_number", String(page_number));
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return requestJson<PaperNote[]>(`/papers/${encodeURIComponent(paper_id)}/notes${suffix}`);
+  },
+
+  createPaperNote(paper_id: string, body: PaperNoteCreateRequest): Promise<PaperNote> {
+    return requestJson<PaperNote>(`/papers/${encodeURIComponent(paper_id)}/notes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  },
+
+  updatePaperNote(note_id: string, body: PaperNoteUpdateRequest): Promise<PaperNote> {
+    return requestJson<PaperNote>(`/notes/${encodeURIComponent(note_id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  },
+
+  deletePaperNote(note_id: string): Promise<PaperNoteDeleteResponse> {
+    return requestJson<PaperNoteDeleteResponse>(`/notes/${encodeURIComponent(note_id)}`, {
+      method: "DELETE",
+    });
+  },
+
+  scanWatchFolder(body?: WatchFolderScanRequest): Promise<WatchFolderScanResponse> {
+    return requestJson<WatchFolderScanResponse>("/papers/scan-watch-folder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body ?? {}),
+    });
   },
 };
