@@ -26,6 +26,7 @@ import {
   PanelRightOpen,
   Search,
   Share2,
+  SlidersHorizontal,
   Sparkles,
   Table2,
 } from "lucide-react";
@@ -92,6 +93,7 @@ export function GraphMapTab() {
   const [nodeSearch, setNodeSearch] = useState("");
   const [egoDepth, setEgoDepth] = useState<0 | 1 | 2>(0);
   const [mermaidCopiedNotice, setMermaidCopiedNotice] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
 
   const proposalMutation = useMutation({
     mutationFn: (pair: [string, string]) =>
@@ -395,52 +397,64 @@ export function GraphMapTab() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-slate-50">
-      <div className="border-b border-slate-200 bg-white px-6 py-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-academic text-lg font-semibold tracking-tight text-slate-900">
+      <div className="border-b border-slate-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
+          <div className="flex min-w-0 items-center gap-3">
+            <h1 className="truncate font-academic text-sm font-semibold tracking-tight text-slate-900">
               {t("graph.title")}
             </h1>
-            <p className="mt-0.5 text-xs text-slate-500">{t("graph.subtitle")}</p>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs">
+            <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px]">
               <button
                 type="button"
                 onClick={() => setGraphViewMode("causal")}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition ${
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium transition ${
                   graphViewMode === "causal"
                     ? "bg-white text-indigo-700 shadow-2xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <GitFork className="h-3.5 w-3.5" />
+                <GitFork className="h-3 w-3" />
                 <span>{t("graph.mode.causal")}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setGraphViewMode("neural")}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition ${
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium transition ${
                   graphViewMode === "neural"
                     ? "bg-white text-indigo-700 shadow-2xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <Network className="h-3.5 w-3.5" />
+                <Network className="h-3 w-3" />
                 <span>{t("graph.mode.neural")}</span>
               </button>
             </div>
+          </div>
 
+          <div className="flex flex-wrap items-center gap-1.5">
             {graphViewMode === "causal" && (
               <>
                 <button
                   type="button"
+                  onClick={() => setShowFilters((v) => !v)}
+                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                    showFilters
+                      ? "border-indigo-300 bg-indigo-50 text-indigo-800"
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3 w-3" />
+                  <span>{t("graph.filtersToggle")}</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setMergeOpen(true)}
                   disabled={!data || data.nodes.length < 2}
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
                 >
-                  <Merge className="h-3.5 w-3.5 text-indigo-600" />
+                  <Merge className="h-3 w-3 text-indigo-600" />
                   <span>{t("graph.mergeVariables")}</span>
                 </button>
 
@@ -449,11 +463,10 @@ export function GraphMapTab() {
                   onClick={() =>
                     setGraphFilters({ layoutDirection: graphFilters.layoutDirection === "LR" ? "TB" : "LR" })
                   }
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
                 >
-                  <Compass className="h-3.5 w-3.5 text-slate-500" />
+                  <Compass className="h-3 w-3 text-slate-500" />
                   <span>
-                    {t("graph.layoutLabel")}{" "}
                     {graphFilters.layoutDirection === "LR"
                       ? t("graph.layoutHorizontal")
                       : t("graph.layoutVertical")}
@@ -464,9 +477,9 @@ export function GraphMapTab() {
                   type="button"
                   onClick={handleExportSvg}
                   disabled={!data || visibleNodes.length === 0}
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
                 >
-                  <Download className="h-3.5 w-3.5 text-slate-500" />
+                  <Download className="h-3 w-3 text-slate-500" />
                   <span>{t("graph.exportSvg")}</span>
                 </button>
 
@@ -474,9 +487,9 @@ export function GraphMapTab() {
                   type="button"
                   onClick={handleExportMermaid}
                   disabled={!data || visibleNodes.length === 0}
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
                 >
-                  <Share2 className="h-3.5 w-3.5 text-slate-500" />
+                  <Share2 className="h-3 w-3 text-slate-500" />
                   <span>{mermaidCopiedNotice ? t("graph.mermaidCopied") : t("graph.exportMermaid")}</span>
                 </button>
               </>
@@ -485,21 +498,21 @@ export function GraphMapTab() {
             <button
               type="button"
               onClick={() => setGraphInspectorCollapsed(!isGraphInspectorCollapsed)}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
               title={t("layout.toggleInspector")}
+              aria-label={t("layout.toggleInspector")}
             >
               {isGraphInspectorCollapsed ? (
                 <PanelRightOpen className="h-3.5 w-3.5 text-slate-500" />
               ) : (
                 <PanelRightClose className="h-3.5 w-3.5 text-slate-500" />
               )}
-              <span>{t("layout.toggleInspector")}</span>
             </button>
           </div>
         </div>
 
-        {graphViewMode === "causal" && (
-          <div className="mt-3.5 flex flex-wrap items-center gap-3 text-xs">
+        {graphViewMode === "causal" && showFilters && (
+          <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-200/70 bg-slate-50/70 px-4 py-2 text-xs">
             <div className="relative flex items-center">
               <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-slate-400" />
               <input
@@ -748,11 +761,11 @@ export function GraphMapTab() {
               side="right"
               ariaLabel={t("layout.resizeInspector")}
               onResize={(dx) => setGraphInspectorWidth(graphInspectorWidth + dx)}
-              onReset={() => setGraphInspectorWidth(420)}
+              onReset={() => setGraphInspectorWidth(330)}
             />
             <aside
               style={{ width: graphInspectorWidth }}
-              className="flex shrink-0 flex-col border-l border-slate-200 bg-white"
+              className="flex min-w-[260px] max-w-[34vw] shrink-0 flex-col border-l border-slate-200 bg-white"
             >
           <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-50 p-1 text-xs font-medium">
             <button

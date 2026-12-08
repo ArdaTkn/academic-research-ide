@@ -364,26 +364,26 @@ export function ScaleMatrixTab() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-slate-50">
-      <div className="border-b border-slate-200 bg-white px-6 py-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="border-b border-slate-200 bg-white px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="font-academic text-lg font-semibold tracking-tight text-slate-900">
+            <h1 className="font-academic text-base font-semibold tracking-tight text-slate-900">
               {t("matrix.title")}
             </h1>
-            <p className="mt-0.5 text-xs text-slate-500">{t("matrix.subtitle")}</p>
+            <p className="mt-0.5 hidden text-[11px] text-slate-500 lg:block">{t("matrix.subtitle")}</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               disabled={rows.length === 0}
               onClick={() => void handleCopyApaTable("html")}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               {apaCopiedFormat === "HTML" ? (
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                <Check className="h-3 w-3 text-emerald-600" />
               ) : (
-                <Copy className="h-3.5 w-3.5 text-slate-500" />
+                <Copy className="h-3 w-3 text-slate-500" />
               )}
               <span>{t("matrix.apaCopyHtml")}</span>
             </button>
@@ -391,12 +391,12 @@ export function ScaleMatrixTab() {
               type="button"
               disabled={rows.length === 0}
               onClick={() => void handleCopyApaTable("md")}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               {apaCopiedFormat === "MD" ? (
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                <Check className="h-3 w-3 text-emerald-600" />
               ) : (
-                <Copy className="h-3.5 w-3.5 text-slate-500" />
+                <Copy className="h-3 w-3 text-slate-500" />
               )}
               <span>{t("matrix.apaCopyMd")}</span>
             </button>
@@ -404,17 +404,17 @@ export function ScaleMatrixTab() {
               type="button"
               disabled={rows.length === 0}
               onClick={() => void handleCopyApaTable("latex")}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               {apaCopiedFormat === "LATEX" ? (
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                <Check className="h-3 w-3 text-emerald-600" />
               ) : (
-                <Copy className="h-3.5 w-3.5 text-slate-500" />
+                <Copy className="h-3 w-3 text-slate-500" />
               )}
               <span>{t("matrix.apaCopyLatex")}</span>
             </button>
             {apaCopiedFormat && (
-              <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800">
+              <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
                 {t("matrix.apaCopied", { format: apaCopiedFormat })}
               </span>
             )}
@@ -422,33 +422,33 @@ export function ScaleMatrixTab() {
               type="button"
               onClick={() => void handleExport("csv")}
               disabled={isExporting !== null}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
             >
-              {isExporting === "csv" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+              {isExporting === "csv" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
               <span>{t("matrix.exportCsv")}</span>
             </button>
             <button
               type="button"
               onClick={() => void handleExport("json")}
               disabled={isExporting !== null}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
             >
-              {isExporting === "json" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+              {isExporting === "json" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
               <span>{t("matrix.exportJson")}</span>
             </button>
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-6">
+        <div className="mt-2.5 grid grid-cols-1 gap-2 md:grid-cols-6">
           <div className="relative md:col-span-2">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
             <input
               type="text"
               aria-label={t("matrix.searchAria")}
               value={matrixFilters.search ?? ""}
               onChange={(e) => setMatrixFilters({ search: e.target.value })}
               placeholder={t("matrix.searchPlaceholder")}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-8 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -456,7 +456,7 @@ export function ScaleMatrixTab() {
             aria-label={t("matrix.variableAria")}
             value={matrixFilters.variable_id ?? ""}
             onChange={(e) => setMatrixFilters({ variable_id: e.target.value || null })}
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
+            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
           >
             <option value="">{t("matrix.allVariables")}</option>
             {(graphQuery.data?.nodes ?? []).map((node) => (
@@ -470,7 +470,7 @@ export function ScaleMatrixTab() {
             aria-label={t("matrix.methodAria")}
             value={matrixFilters.statistical_method ?? ""}
             onChange={(e) => setMatrixFilters({ statistical_method: e.target.value || null })}
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
+            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
           >
             <option value="">{t("matrix.allMethods")}</option>
             {(methodsQuery.data ?? []).map((m) => (
@@ -492,7 +492,7 @@ export function ScaleMatrixTab() {
               setMatrixFilters({ min_alpha: v === "" ? null : Number.parseFloat(v) });
             }}
             placeholder={t("matrix.minAlphaPlaceholder")}
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
+            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
           />
 
           <input
@@ -505,11 +505,11 @@ export function ScaleMatrixTab() {
               setMatrixFilters({ min_sample_size: v === "" ? null : Number.parseInt(v, 10) });
             }}
             placeholder={t("matrix.minSamplePlaceholder")}
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
+            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
           />
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-medium text-slate-500">{t("matrix.quickAlphaLabel")}</span>
             {[
@@ -610,7 +610,7 @@ export function ScaleMatrixTab() {
         </div>
       )}
 
-      <div className="flex-1 overflow-auto p-6">
+      <div className="flex-1 overflow-auto p-4">
         {matrixQuery.isLoading ? (
           <div className="flex h-64 items-center justify-center rounded-2xl border border-slate-200 bg-white text-sm text-slate-500">
             <Loader2 className="mr-2 h-5 w-5 animate-spin text-indigo-600" />
@@ -625,14 +625,14 @@ export function ScaleMatrixTab() {
             </p>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-50/90 text-slate-700">
+                <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 text-slate-700 backdrop-blur-xs">
                   {table.getHeaderGroups().map((headerGroup) => (
                     <tr key={headerGroup.id}>
                       {headerGroup.headers.map((header) => (
-                        <th key={header.id} className="whitespace-nowrap px-4 py-3 font-semibold">
+                        <th key={header.id} className="whitespace-nowrap px-3 py-2 font-semibold">
                           {header.isPlaceholder
                             ? null
                             : flexRender(header.column.columnDef.header, header.getContext())}
@@ -649,7 +649,7 @@ export function ScaleMatrixTab() {
                       className="cursor-pointer transition hover:bg-indigo-50/40"
                     >
                       {row.getVisibleCells().map((cell) => (
-                        <td key={cell.id} className="px-4 py-3 align-top">
+                        <td key={cell.id} className="px-3 py-2 align-top">
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       ))}

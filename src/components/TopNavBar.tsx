@@ -95,28 +95,28 @@ export function TopNavBar() {
         : null;
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between gap-4 overflow-x-auto border-b border-slate-200 bg-white px-5 shadow-[0_1px_2px_rgba(56,47,37,0.04)]">
-      <div className="flex shrink-0 items-center gap-3.5">
+    <header className="flex h-12 shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-slate-200 bg-white px-3 shadow-[0_1px_2px_rgba(56,47,37,0.04)]">
+      <div className="flex min-w-0 items-center gap-2">
         <button
           type="button"
           onClick={() => setSidebarCollapsed(!isSidebarCollapsed)}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50/70 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50/70 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
           title={isSidebarCollapsed ? t("nav.toggleSidebarOpen") : t("nav.toggleSidebarClose")}
           aria-label={isSidebarCollapsed ? t("nav.toggleSidebarOpen") : t("nav.toggleSidebarClose")}
         >
           {isSidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
         </button>
 
-        <div className="flex shrink-0 items-center gap-2.5 pr-1">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
-            <BookOpenCheck className="h-4.5 w-4.5" />
+        <div className="flex shrink-0 items-center gap-1.5 pr-0.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
+            <BookOpenCheck className="h-4 w-4" />
           </div>
-          <div className="flex items-center gap-2 whitespace-nowrap">
-            <span className="font-academic text-[15px] font-semibold tracking-tight text-slate-900">
+          <div className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className="hidden font-academic text-sm font-semibold tracking-tight text-slate-900 xl:inline">
               {t("app.title")}
             </span>
             <span
-              className="rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-indigo-700"
+              className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-indigo-700"
               title={t("app.versionTooltip", { ui: APP_VERSION, api: health?.version ?? "—" })}
             >
               v{APP_VERSION}
@@ -125,7 +125,7 @@ export function TopNavBar() {
         </div>
 
         <nav
-          className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-100/90 p-1"
+          className="flex min-w-0 items-center gap-0.5 rounded-lg border border-slate-200/80 bg-slate-100/90 p-0.5"
           aria-label={t("nav.modulesAria")}
         >
           {TABS.map((tab) => {
@@ -136,56 +136,60 @@ export function TopNavBar() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
+                className={`inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition ${
                   active
                     ? "bg-white text-indigo-700 shadow-xs"
                     : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-900"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span>{t(tab.labelKey)}</span>
+                <span className="max-w-[135px] truncate xl:max-w-none">{t(tab.labelKey)}</span>
               </button>
             );
           })}
         </nav>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5">
         <button
           type="button"
           onClick={toggleChatDrawer}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 text-xs font-medium text-indigo-800 transition hover:bg-indigo-100"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-indigo-200 bg-indigo-50/70 px-2 text-xs font-medium text-indigo-800 transition hover:bg-indigo-100"
           title={t("qa.title")}
+          aria-label={t("qa.button")}
         >
           <MessageSquareText className="h-3.5 w-3.5 shrink-0" />
-          <span>{t("qa.button")}</span>
+          <span className="hidden lg:inline">{t("qa.button")}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setCommandPaletteOpen(true)}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 text-xs text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+          className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50/80 px-2 text-xs text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
           title={t("cmd.trigger")}
           aria-label={t("cmd.trigger")}
         >
           <Search className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-          <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
+          <kbd className="rounded border border-slate-200 bg-white px-1 py-0.5 font-mono text-[10px] leading-none text-slate-500">
             ⌘K
           </kbd>
         </button>
 
         {healthQuery.isLoading ? (
-          <span className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-3 text-xs text-slate-600">
+          <span
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2 text-xs text-slate-600"
+            title={t("nav.connecting")}
+          >
             <Activity className="h-3.5 w-3.5 animate-pulse text-slate-400" />
-            <span>{t("nav.connecting")}</span>
+            <span className="hidden 2xl:inline">{t("nav.connecting")}</span>
           </span>
         ) : isHealthy && health ? (
           <div
-            className="hidden h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-3 text-xs text-emerald-800 xl:inline-flex"
-            title={t("nav.backendHealthyTooltip", { provider: health.active_llm_provider })}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 text-xs text-emerald-800"
+            title={`${t("nav.backendHealthyTooltip", { provider: health.active_llm_provider })} · ${health.active_llm_model}`}
           >
             <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-            <span className="max-w-[140px] truncate font-mono text-[11px] font-medium">
+            <span className="hidden max-w-[120px] truncate font-mono text-[11px] font-medium 2xl:inline">
               {health.active_llm_model}
             </span>
           </div>
@@ -193,18 +197,19 @@ export function TopNavBar() {
           <button
             type="button"
             onClick={() => void healthQuery.refetch()}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-rose-200 bg-rose-50 px-3 text-xs font-medium text-rose-800 hover:bg-rose-100"
+            className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-rose-200 bg-rose-50 px-2.5 text-xs font-medium text-rose-800 hover:bg-rose-100"
             title={errorMsg ?? t("nav.retryConnection")}
+            aria-label={errorMsg ?? t("nav.backendOffline")}
           >
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-rose-600" />
-            <span className="max-w-[140px] truncate">{errorMsg ?? t("nav.backendOffline")}</span>
+            <span className="hidden max-w-[100px] truncate 2xl:inline">{errorMsg ?? t("nav.backendOffline")}</span>
             <RefreshCw className="h-3 w-3 shrink-0" />
           </button>
         )}
 
         {/* EN / TR Dil Seçici */}
         <div
-          className="inline-flex h-9 shrink-0 items-center rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-[11px] font-semibold"
+          className="inline-flex h-8 shrink-0 items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-[10px] font-semibold"
           title={t("nav.switchLanguageTooltip")}
           role="group"
           aria-label={t("settings.uiLanguage")}
@@ -216,7 +221,7 @@ export function TopNavBar() {
                 key={code}
                 type="button"
                 onClick={() => handleToggleLocale(code)}
-                className={`rounded-lg px-2 py-1 uppercase transition ${
+                className={`rounded-md px-1.5 py-0.5 uppercase transition ${
                   active ? "bg-white text-indigo-700 shadow-2xs" : "text-slate-500 hover:text-slate-900"
                 }`}
               >
@@ -229,7 +234,7 @@ export function TopNavBar() {
         <button
           type="button"
           onClick={toggleZenMode}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
           title={t("layout.zenMode")}
           aria-label={t("layout.zenMode")}
         >
@@ -239,10 +244,12 @@ export function TopNavBar() {
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
+          aria-label={t("nav.modelSettings")}
+          title={t("nav.modelSettings")}
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
         >
           <Settings className="h-3.5 w-3.5 shrink-0" />
-          <span>{t("nav.modelSettings")}</span>
+          <span className="hidden xl:inline">{t("nav.modelSettings")}</span>
         </button>
       </div>
     </header>

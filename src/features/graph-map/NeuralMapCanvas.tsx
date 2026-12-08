@@ -167,7 +167,7 @@ export function NeuralMapCanvas({ projectId, onFocusCausalNode }: NeuralMapCanva
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#f7f1e6]">
       {/* Üst sinaptik katman kontrolleri */}
-      <div className="absolute left-4 top-3 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 text-[11px] shadow-xs">
+      <div className="absolute left-3 right-28 top-2.5 z-10 flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-2.5 py-1.5 text-[11px] shadow-xs">
         <span className="font-medium text-slate-700">
           {t("neural.statsSummary", {
             concepts: data.stats.concept_count,

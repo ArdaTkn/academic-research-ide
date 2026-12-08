@@ -123,6 +123,8 @@
   body,
   #root {
     height: 100%;
+    width: 100%;
+    overflow: hidden;
   }
 
   body {
@@ -190,8 +192,8 @@
 
 /* Calm Warm Scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {

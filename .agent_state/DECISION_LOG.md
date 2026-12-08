@@ -153,3 +153,7 @@
 ### [2026-12-08] [Faz 12] [ADR-036] Örtüşen Pencereli Uzun PDF Çıkarımı & Yerel İzleme Klasörü
 - **Karar:** `OpenAICompatibleLLMExtractor` karakter/sayfa eşiğini aşan uzun PDF'leri `split_document_into_windows(..., overlap_pages=1)` ile örtüşen pencerelere ayırır ve `merge_extraction_payloads()` ile değişken, ilişki, ölçek ve iddiaları tekilleştirerek birleştirir. Ayrıca `POST /papers/scan-watch-folder` ucu SHA-256 özetiyle önceden indekslenmiş PDF'leri otomatik atlar.
 - **Gerekçe:** Uzun monografi/rapor PDF'lerinde bağlam kesilmesini önlemek ve yerel makale klasöründen tek tıkla artımlı içe aktarım sağlamak.
+
+### [2026-12-08] [Faz 12B] [ADR-037] Tam Ekran Sığdırma & Duyarlı Masaüstü Yerleşim Revizyonu (`v0.6.1`)
+- **Karar:** Uygulama kabuğu `h-dvh w-full overflow-hidden`, varsayılan masaüstü penceresi `1280×820` (`minWidth: 960`, `minHeight: 640`), yan paneller `min-w` + `vw` üst sınırlarıyla yeniden dengelendi. `TopNavBar` `h-12` tek satır esnek hizalamaya indirildi; `DraftCriticTab` araçları tek şerit + `Export & Refs` menüsünde toplandı; `GraphMapTab` filtre şeridi açılır-kapanır (`showFilters=false` varsayılan) hale getirildi; `SettingsModal`, `PrismaSummaryModal`, `VariableMergeModal` ve `ProjectManagerModal` `max-h-[88vh]` kaydırılabilir gövdeye kavuştu.
+- **Gerekçe:** Küçük dizüstü (`1280×800` / `1366×768`) ve bölünmüş pencerelerde arayüzün ekrandan taşmasını, yatay kaydırma çıkmasını ve modal alt düğmelerinin kesilmesini kalıcı olarak ortadan kaldırmak.

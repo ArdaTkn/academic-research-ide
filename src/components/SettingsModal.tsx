@@ -156,8 +156,8 @@ export function SettingsModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-      <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+      <div className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3.5">
           <div>
             <div className="flex items-center gap-2">
               <h2 className="font-academic text-base font-semibold text-slate-900">{t("settings.title")}</h2>
@@ -177,7 +177,8 @@ export function SettingsModal() {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5 p-6">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {configQuery.isLoading ? (
             <div className="flex items-center gap-2 py-8 text-sm text-slate-500">
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -417,7 +418,9 @@ export function SettingsModal() {
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-4">
+          </div>
+
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/60 px-5 py-3">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"

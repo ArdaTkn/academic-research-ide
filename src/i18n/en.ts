@@ -658,6 +658,8 @@ export const en = {
   "settings.watchFolderScanBtn": "Scan Watch Folder",
   "settings.watchFolderScanResult": "Scanned {scanned} PDF(s): {enqueued} queued, {skipped} already indexed.",
   "sidebar.scanWatchFolder": "Scan Watch Folder",
+  "draft.exportMenu": "Export & Refs",
+  "graph.filtersToggle": "Filters",
 } as const;
 
 export type TranslationKey = keyof typeof en;

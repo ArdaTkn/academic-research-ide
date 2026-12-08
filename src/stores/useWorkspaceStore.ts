@@ -24,10 +24,10 @@ interface PersistedLayoutPrefs {
 }
 
 const DEFAULT_LAYOUT_PREFS: PersistedLayoutPrefs = {
-  sidebarWidth: 310,
-  pdfPanelWidth: 440,
-  graphInspectorWidth: 420,
-  auditDrawerWidth: 400,
+  sidebarWidth: 260,
+  pdfPanelWidth: 380,
+  graphInspectorWidth: 330,
+  auditDrawerWidth: 320,
   editorFont: "serif",
   draftViewMode: "edit",
 };
@@ -44,10 +44,10 @@ function getInitialLayoutPrefs(): PersistedLayoutPrefs {
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<PersistedLayoutPrefs>;
         return {
-          sidebarWidth: clampWidth(parsed.sidebarWidth ?? DEFAULT_LAYOUT_PREFS.sidebarWidth, 220, 480),
-          pdfPanelWidth: clampWidth(parsed.pdfPanelWidth ?? DEFAULT_LAYOUT_PREFS.pdfPanelWidth, 320, 720),
-          graphInspectorWidth: clampWidth(parsed.graphInspectorWidth ?? DEFAULT_LAYOUT_PREFS.graphInspectorWidth, 300, 640),
-          auditDrawerWidth: clampWidth(parsed.auditDrawerWidth ?? DEFAULT_LAYOUT_PREFS.auditDrawerWidth, 300, 620),
+          sidebarWidth: clampWidth(parsed.sidebarWidth ?? DEFAULT_LAYOUT_PREFS.sidebarWidth, 210, 360),
+          pdfPanelWidth: clampWidth(parsed.pdfPanelWidth ?? DEFAULT_LAYOUT_PREFS.pdfPanelWidth, 300, 540),
+          graphInspectorWidth: clampWidth(parsed.graphInspectorWidth ?? DEFAULT_LAYOUT_PREFS.graphInspectorWidth, 260, 460),
+          auditDrawerWidth: clampWidth(parsed.auditDrawerWidth ?? DEFAULT_LAYOUT_PREFS.auditDrawerWidth, 260, 460),
           editorFont: parsed.editorFont === "sans" ? "sans" : "serif",
           draftViewMode:
             parsed.draftViewMode === "split" || parsed.draftViewMode === "preview"
@@ -376,14 +376,18 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     }),
 
   openPdfAtPage: (paperId, pageNumber, quote = null, paperTitle = null) =>
-    set({
+    set((state) => ({
+      isSidebarCollapsed:
+        typeof window !== "undefined" && window.innerWidth < 1440
+          ? true
+          : state.isSidebarCollapsed,
       pdfViewer: {
         paperId,
         pageNumber: Math.max(1, Math.floor(pageNumber || 1)),
         quote: quote ?? null,
         paperTitle: paperTitle ?? null,
       },
-    }),
+    })),
 
   setPdfViewerPage: (pageNumber) =>
     set((state) => {
@@ -402,7 +406,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   setSidebarCollapsed: (isSidebarCollapsed) => set({ isSidebarCollapsed }),
   setSidebarWidth: (width) =>
     set((state) => {
-      const next = clampWidth(width, 220, 480);
+      const next = clampWidth(width, 210, 360);
       persistLayoutPrefs({
         sidebarWidth: next,
         pdfPanelWidth: state.pdfPanelWidth,
@@ -415,7 +419,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     }),
   setPdfPanelWidth: (width) =>
     set((state) => {
-      const next = clampWidth(width, 320, 720);
+      const next = clampWidth(width, 300, 540);
       persistLayoutPrefs({
         sidebarWidth: state.sidebarWidth,
         pdfPanelWidth: next,
@@ -428,7 +432,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     }),
   setGraphInspectorWidth: (width) =>
     set((state) => {
-      const next = clampWidth(width, 300, 640);
+      const next = clampWidth(width, 260, 460);
       persistLayoutPrefs({
         sidebarWidth: state.sidebarWidth,
         pdfPanelWidth: state.pdfPanelWidth,
@@ -441,7 +445,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     }),
   setAuditDrawerWidth: (width) =>
     set((state) => {
-      const next = clampWidth(width, 300, 620);
+      const next = clampWidth(width, 260, 460);
       persistLayoutPrefs({
         sidebarWidth: state.sidebarWidth,
         pdfPanelWidth: state.pdfPanelWidth,

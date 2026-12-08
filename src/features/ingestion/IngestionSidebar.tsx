@@ -316,10 +316,10 @@ export function IngestionSidebar() {
   return (
     <aside
       style={{ width: sidebarWidth }}
-      className="flex shrink-0 flex-col border-r border-slate-200 bg-white"
+      className="flex min-w-[210px] max-w-[26vw] shrink-0 flex-col border-r border-slate-200 bg-white"
     >
       {/* Proje / Çalışma Alanı Seçici */}
-      <div className="border-b border-slate-200 bg-slate-50/80 px-3.5 py-2.5">
+      <div className="border-b border-slate-200 bg-slate-50/80 px-3 py-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
             {t("projects.workspaceLabel")}
@@ -360,9 +360,9 @@ export function IngestionSidebar() {
         </select>
       </div>
 
-      <div className="border-b border-slate-200 p-4">
-        <div className="mb-2.5 flex items-center justify-between gap-1.5">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">{t("sidebar.title")}</h2>
+      <div className="border-b border-slate-200 px-3 py-2.5">
+        <div className="mb-2 flex items-center justify-between gap-1">
+          <h2 className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">{t("sidebar.title")}</h2>
           <div className="flex items-center gap-1">
             {configQuery.data?.watch_folder_enabled && configQuery.data?.watch_folder_path && (
               <button
@@ -419,7 +419,7 @@ export function IngestionSidebar() {
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") fileInputRef.current?.click();
           }}
-          className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-3 py-4 text-center transition ${
+          className={`flex cursor-pointer items-center gap-2.5 rounded-lg border-2 border-dashed px-3 py-2 text-left transition ${
             isDragging
               ? "border-indigo-500 bg-indigo-50/70 text-indigo-700"
               : "border-slate-200 bg-slate-50/70 text-slate-600 hover:border-indigo-300 hover:bg-slate-50"
@@ -437,12 +437,14 @@ export function IngestionSidebar() {
             }}
           />
           {uploadMutation.isPending ? (
-            <Loader2 className="mb-1.5 h-5 w-5 animate-spin text-indigo-600" />
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600" />
           ) : (
-            <FileUp className="mb-1.5 h-5 w-5 text-indigo-600" />
+            <FileUp className="h-4 w-4 shrink-0 text-indigo-600" />
           )}
-          <span className="text-xs font-medium text-slate-800">{t("sidebar.dropTitle")}</span>
-          <span className="mt-0.5 text-[11px] text-slate-500">{t("sidebar.dropSubtitle")}</span>
+          <div className="min-w-0">
+            <div className="truncate text-xs font-medium text-slate-800">{t("sidebar.dropTitle")}</div>
+            <div className="truncate text-[10px] text-slate-500">{t("sidebar.dropSubtitle")}</div>
+          </div>
         </div>
 
         {showPathInput && (

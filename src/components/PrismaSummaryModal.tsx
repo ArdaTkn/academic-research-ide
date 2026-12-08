@@ -54,9 +54,9 @@ export function PrismaSummaryModal() {
         role="dialog"
         aria-modal="true"
         aria-label={t("prisma.title")}
-        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-slate-50/80 px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700">
               <GitMerge className="h-4 w-4" />
@@ -92,7 +92,7 @@ export function PrismaSummaryModal() {
           </div>
         </div>
 
-        <div className="p-6">
+        <div className="flex-1 overflow-y-auto p-5">
           {prismaQuery.isLoading ? (
             <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-500">
               <Loader2 className="h-4 w-4 animate-spin" />

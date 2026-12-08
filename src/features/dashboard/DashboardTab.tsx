@@ -34,20 +34,20 @@ export function DashboardTab() {
 
   return (
     <div className="flex h-full flex-col overflow-y-auto bg-slate-50">
-      <div className="border-b border-slate-200 bg-white px-6 py-4">
+      <div className="border-b border-slate-200 bg-white px-5 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="font-academic text-lg font-semibold tracking-tight text-slate-900">
+            <h1 className="font-academic text-base font-semibold tracking-tight text-slate-900">
               {t("overview.title")}
             </h1>
-            <p className="mt-0.5 text-xs text-slate-500">{t("overview.subtitle")}</p>
+            <p className="mt-0.5 text-[11px] text-slate-500">{t("overview.subtitle")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {activeProjectId && (
               <button
                 type="button"
                 onClick={() => setPrismaModalOpen(true)}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
               >
                 <GitMerge className="h-3.5 w-3.5 text-indigo-600" />
                 <span>{t("overview.openPrismaBtn")}</span>
@@ -59,7 +59,7 @@ export function DashboardTab() {
                 setGraphViewMode("neural");
                 setActiveTab("graph");
               }}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-700"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700"
             >
               <Brain className="h-3.5 w-3.5" />
               <span>{t("overview.openNeuralBtn")}</span>
@@ -68,7 +68,7 @@ export function DashboardTab() {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-6xl space-y-5 p-6">
+      <div className="mx-auto w-full max-w-6xl space-y-4 p-4">
         {overviewQuery.isLoading ? (
           <div className="flex items-center justify-center py-16 text-sm text-slate-500">
             <Loader2 className="mr-2 h-5 w-5 animate-spin text-indigo-600" />

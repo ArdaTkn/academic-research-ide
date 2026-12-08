@@ -97,7 +97,7 @@ export function AuditDrawer({
   onRewrite,
   onApplyRewrite,
   onDismissRewrite,
-  width = 400,
+  width = 320,
   isCollapsed = false,
 }: AuditDrawerProps) {
   const { t } = useI18n();
@@ -116,7 +116,7 @@ export function AuditDrawer({
   return (
     <aside
       style={{ width }}
-      className="flex shrink-0 flex-col border-l border-slate-200 bg-white"
+      className="flex min-w-[260px] max-w-[34vw] shrink-0 flex-col border-l border-slate-200 bg-white"
     >
       <div className="space-y-2.5 border-b border-slate-200 px-5 py-3.5">
         <div className="flex items-center justify-between gap-2">

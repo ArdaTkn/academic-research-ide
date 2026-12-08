@@ -68,8 +68,8 @@ export function VariableMergeModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+      <div className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Merge className="h-4 w-4 text-indigo-600" />
             <h2 className="text-sm font-semibold text-slate-900">{t("merge.title")}</h2>
@@ -84,7 +84,7 @@ export function VariableMergeModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-5 text-xs">
+        <form onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-xs">
           <p className="text-slate-600">{t("merge.description")}</p>
 
           <label className="block font-medium text-slate-700">

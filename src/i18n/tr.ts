@@ -660,4 +660,6 @@ export const tr: Record<TranslationKey, string> = {
   "settings.watchFolderScanBtn": "Klasörü Tara",
   "settings.watchFolderScanResult": "{scanned} PDF tarandı: {enqueued} kuyruğa alındı, {skipped} zaten indekslenmiş.",
   "sidebar.scanWatchFolder": "İzleme Klasörünü Tara",
+  "draft.exportMenu": "Dışa Aktar & Kaynakça",
+  "graph.filtersToggle": "Filtreler",
 };

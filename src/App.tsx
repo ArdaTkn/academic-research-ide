@@ -82,7 +82,7 @@ export default function App() {
 
   return (
     <StartupReadinessGate>
-      <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-slate-50 text-slate-900">
+      <div className="relative flex h-dvh w-full max-w-full flex-col overflow-hidden bg-slate-50 text-slate-900">
         {!isZenMode && <TopNavBar />}
 
         {isZenMode && (
@@ -103,7 +103,7 @@ export default function App() {
               side="left"
               ariaLabel={t("layout.resizeSidebar")}
               onResize={(dx) => setSidebarWidth(sidebarWidth + dx)}
-              onReset={() => setSidebarWidth(310)}
+              onReset={() => setSidebarWidth(260)}
             />
           )}
 
@@ -119,7 +119,7 @@ export default function App() {
               side="right"
               ariaLabel={t("layout.resizePdf")}
               onResize={(dx) => setPdfPanelWidth(pdfPanelWidth + dx)}
-              onReset={() => setPdfPanelWidth(440)}
+              onReset={() => setPdfPanelWidth(380)}
             />
           )}
           <PdfReaderPanel />
