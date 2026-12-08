@@ -87,6 +87,20 @@ def test_verify_quote_on_page_outcomes() -> None:
     assert missing.status == GroundingStatus.UNVERIFIED
 
 
+def test_verify_quote_on_page_handles_turkish_chars_and_ligatures() -> None:
+    pages = {
+        1: "Araştırmada \ufb01kir üretimi, örgütsel bağl\u0131lık ve \u0130ş tatmini düzeyini anlamlı biçimde güçlendirmektedir.",
+    }
+    res = verify_quote_on_page(
+        page_number=1,
+        quote_snippet="fikir üretimi, örgütsel bağlılık ve iş tatmini düzeyini anlamlı biçimde güçlendirmektedir",
+        fallback_anchors=[],
+        pages_by_num=pages,
+    )
+    assert res.status == GroundingStatus.VERIFIED
+    assert res.score == 1.0
+
+
 def test_legacy_sqlite_migration_adds_grounding_columns(tmp_path: Path) -> None:
     db_path = tmp_path / "legacy.db"
     conn = sqlite3.connect(str(db_path))

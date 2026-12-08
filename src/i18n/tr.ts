@@ -22,6 +22,7 @@ export const tr: Record<TranslationKey, string> = {
   "common.close": "Kapat",
   "common.cancel": "Vazgeç",
   "common.save": "Kaydet",
+  "common.confirm": "Onayla",
   "common.delete": "Sil",
   "common.create": "Oluştur",
   "common.reset": "Sıfırla",
@@ -55,6 +56,10 @@ export const tr: Record<TranslationKey, string> = {
   "settings.embeddingBaseUrl": "Embedding Base URL (Boşsa LLM Base URL kullanılır)",
   "settings.saved": "Yapılandırma kaydedildi.",
   "settings.saveFailed": "Ayarlar kaydedilemedi.",
+  "settings.testConnection": "Bağlantıyı Test Et",
+  "settings.testingConnection": "Test Ediliyor...",
+  "settings.availableModels": "Bulunan Modeller (seçmek için tıklayın):",
+  "settings.modelNotInList": "'{model}' modeli uç noktanın model listesinde bulunamadı.",
 
   // Ingestion Sidebar
   "sidebar.title": "Makale Havuzu",
@@ -76,6 +81,7 @@ export const tr: Record<TranslationKey, string> = {
   "sidebar.reprocess": "Yenile",
   "sidebar.reprocessTooltip": "Makaleyi Yeniden Ayrıştır",
   "sidebar.deleteTooltip": "Makaleyi Sil",
+  "sidebar.confirmDelete": "Makale silinsin mi?",
   "sidebar.status.completed": "Hazır",
   "sidebar.status.processing": "İşleniyor",
   "sidebar.status.pending": "Bekliyor",
@@ -229,6 +235,7 @@ export const tr: Record<TranslationKey, string> = {
   "draft.none": "Taslak Yok",
   "draft.newDraft": "Yeni Taslak",
   "draft.deleteTooltip": "Seçili taslağı sil",
+  "draft.confirmDelete": "Taslak silinsin mi?",
   "draft.styleBtn": "Stil: {name}",
   "draft.styleDefine": "Tanımla",
   "draft.saving": "Kaydediliyor...",
@@ -271,6 +278,7 @@ export const tr: Record<TranslationKey, string> = {
   "cite.importAria": "BibTeX veya RIS dosyası içe aktar",
   "cite.importSummary": "{imported} içe aktarıldı, {matched} havuzla eşleşti, {skipped} yinelenen atlandı.",
   "cite.importFailed": "Atıf içe aktarımı başarısız oldu.",
+  "cite.sourceExternal": "REF",
 
   // Audit Drawer
   "audit.title": "Kanıt & Çelişki Denetçisi",

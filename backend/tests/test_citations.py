@@ -211,6 +211,27 @@ def test_citation_search_export_import_bibliography_e2e(
         refs = client.get("/api/v1/references").json()
         assert len(refs) == 2
 
+        # --- Unmatched external references appear in @ search and export without duplicating matched ones ---
+        ext_search = client.get("/api/v1/citations/search", params={"q": "External"}).json()
+        assert len(ext_search) == 1
+        assert ext_search[0]["citation_key"] == "external2020"
+        assert ext_search[0]["source"] == "external_reference"
+        assert ext_search[0]["paper_id"] is None
+        assert ext_search[0]["external_reference_id"] is not None
+
+        all_search = client.get("/api/v1/citations/search").json()
+        assert [item["citation_key"] for item in all_search].count("lovelace2024") == 1
+        assert any(item["citation_key"] == "external2020" for item in all_search)
+
+        bib_all = client.get("/api/v1/citations/export", params={"format": "bibtex"}).text
+        assert "@article{lovelace2024," in bib_all
+        assert "@article{external2020," in bib_all
+        assert "@article{lovelace2024dup," not in bib_all
+
+        ris_all = client.get("/api/v1/citations/export", params={"format": "ris"}).text
+        assert "ID  - lovelace2024" in ris_all
+        assert "ID  - external2020" in ris_all
+
         # --- Bibliography generation from draft tokens ---
         draft = client.post("/api/v1/drafts", json={"title": "Lit Review"}).json()
         md = "Leadership matters [@lovelace2024]. Meta findings [@external2020]. Missing [@ghost1999]."

@@ -1011,6 +1011,38 @@ class ResearchRepository:
             ).fetchall()
         return [self._row_to_external_reference(r) for r in rows]
 
+    def search_external_references_for_citations(
+        self, query: str | None, limit: int = 10
+    ) -> list[ExternalReference]:
+        """Search unmatched external references for @-autocomplete suggestions."""
+        with self.db.connect() as conn:
+            if query and query.strip():
+                term = f"%{query.strip()}%"
+                rows = conn.execute(
+                    """
+                    SELECT * FROM external_references
+                    WHERE matched_paper_id IS NULL
+                      AND (
+                        title LIKE ? OR authors_json LIKE ? OR doi LIKE ?
+                        OR citation_key LIKE ? OR CAST(COALESCE(year, '') AS TEXT) LIKE ?
+                      )
+                    ORDER BY year DESC, title COLLATE NOCASE
+                    LIMIT ?
+                    """,
+                    (term, term, term, term, term, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT * FROM external_references
+                    WHERE matched_paper_id IS NULL
+                    ORDER BY year DESC, title COLLATE NOCASE
+                    LIMIT ?
+                    """,
+                    (limit,),
+                ).fetchall()
+        return [self._row_to_external_reference(r) for r in rows]
+
     def find_external_reference(self, *, doi: str | None, title: str) -> ExternalReference | None:
         normalized_doi = normalize_doi(doi)
         normalized_title = normalize_title(title)

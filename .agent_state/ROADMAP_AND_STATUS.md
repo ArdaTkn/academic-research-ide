@@ -15,10 +15,10 @@
 
 ## 2. Mevcut Durum Özeti
 
-- **Aktif Faz:** `Faz 0–6 Tamamlandı (Standalone Masaüstü + i18n + Grounding Check/PDF Reader); Faz 7 (Atıf & Kaynakça) tamamlandı`
+- **Aktif Faz:** `Faz 0–7.5 Tamamlandı (Standalone Masaüstü + i18n + Grounding/PDF Reader + Atıf/Kaynakça + Çekirdek Sertleştirme)`
 - **Son Güncelleyen Ajan:** `[Agent-Architect]`, `[Agent-Backend-NLP]`, `[Agent-Frontend-Core]`, `[Agent-QA-Reviewer]`
-- **Tarih:** `2026-11-24`
-- **Sıradaki İlk Adım:** Faz 7 (@ atıf tamamlama + BibTeX/RIS içe-dışa aktarım + otomatik kaynakça) tamamlandı ve tüm testlerden geçti; sıradaki faz yol haritası planına göre belirlenecek.
+- **Tarih:** `2026-12-08`
+- **Sıradaki İlk Adım:** Faz 7.5 hata düzeltmeleri ve hızlı UX iyileştirmeleri tamamlandı; Faz 8 (Editör & Yerleşim Yenilemesi) için planlamaya geçilebilir.
 
 ---
 
@@ -105,3 +105,9 @@
 - [x] Backend Servis & API (`backend/app/services/citation_service.py`, `backend/app/api/citations.py`, `backend/app/api/drafts.py`, `errors.py`, `i18n.py`): `GET /citations/search` (@ tamamlama), `GET /citations/export?format=bibtex|ris`, `POST /citations/import` (multipart veya JSON, biçim otomatik algılama, DOI→başlık eşleşmesi, yinelenen atlama, makale meta zenginleştirme), `GET/DELETE /references`, `POST /drafts/{id}/bibliography` (alfabetik APA 7 kaynakça + `unresolved_keys` şeffaf raporu); yeni i18n hata kodları (`CITATION_IMPORT_EMPTY/TOO_LARGE/INVALID`, `REFERENCE_NOT_FOUND`).
 - [x] Ön Yüz (`src/features/draft-critic/citations.ts`, `DraftCriticTab.tsx`, `src/api/client.ts`, `src/types/contracts.ts`, `src/i18n/{en,tr}.ts`): Markdown editöründe `@` tetikli otomatik tamamlama listesi (ok tuşları/Enter/Tab seçim, Esc kapatma, `[@key]` ekleme), araç çubuğunda Kaynakça üret düğmesi (taslağa `## Kaynakça/References` bloğu ekler, çözümlenemeyen anahtarları bildirir), BibTeX/RIS dışa aktarım düğmeleri ve `.bib`/`.ris` içe aktarım dosya seçici + sonuç bildirim çubuğu; tüm metinler EN/TR.
 - [x] `[Agent-QA-Reviewer]` Faz 7 Doğrulama: Backend `pytest` **29/29** (`test_citations.py`: anahtar üretimi/çakışma, token tarama, APA biçimi, BibTeX/RIS ayrıştırma, uçtan uca arama→dışa aktarım→içe aktarım→yinelenen atlama→kaynakça→çözümlenemeyen anahtar), Frontend `tsc --noEmit` (**0 hata**) + Vitest **28/28** (8 dosya; `citations.test.ts` ve i18n 1:1 anahtar eşitliği dahil) + `vite build`, Tauri `cargo check` başarıyla geçti.
+
+### Faz 7.5 — Çekirdek Hata Düzeltmeleri, Entegrasyon Kapamaları & Hızlı UX İyileştirmeleri (`[Agent-Architect]`, `[Agent-Backend-NLP]`, `[Agent-Frontend-Core]`, `[Agent-QA-Reviewer]`)
+- [x] Başlangıç Yapılandırma & Sağlayıcı Eşitlemesi (`backend/app/main.py`, `backend/app/api/system.py`, `backend/app/models/schemas.py`, `backend/app/core/i18n.py`): `create_app()` içinde `load_persisted_overrides()` ilk istemcilerden önce çağrıldı, `lifespan` içinde `refresh_runtime_providers()` eklendi, `build_embedder()` `local_hash` seçimini başlangıç ve `PATCH /config` sırasında koruyacak şekilde düzeltildi; `POST /api/v1/config/test` uç noktası eklendi.
+- [x] Atıf / Denetçi / Grounding / Worker Sertleştirmesi (`critic_service.py`, `citation_service.py`, `sqlite.py`, `grounding.py`, `worker.py`): `CITATION_INLINE_RE` Faz 7 `[@key]` / `[@key, p. N]` tokenlarını tanıyacak şekilde güncellendi; eşleşmemiş `external_references` kayıtları `@` tamamlama ve BibTeX/RIS dışa aktarımına bağlandı; `grounding.py` Türkçe harfler (`çğıöşüİ`) ve PDF ligatürleri (`\ufb00`–`\ufb04`) için düzeltildi; `IngestionManager` `max_concurrency=2` semaforu ile korundu.
+- [x] Ön Yüz Hızlı İyileştirmeleri (`SettingsModal.tsx`, `IngestionSidebar.tsx`, `DraftCriticTab.tsx`, `src/api/client.ts`, `src/types/contracts.ts`, `src/i18n/{en,tr}.ts`): Sağlayıcı URL ön ayarları + canlı bağlantı testi ve model seçici haplar; makale ve taslak silme için iki adımlı satır içi onay.
+- [x] `[Agent-QA-Reviewer]` Faz 7.5 Doğrulama: Backend `pytest`, Frontend `typecheck` + Vitest + `vite build` ve `cargo check` ile doğrulandı (`ADR-021`).

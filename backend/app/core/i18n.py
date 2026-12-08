@@ -81,6 +81,9 @@ _MESSAGES: dict[Locale, dict[str, str]] = {
         "critic.style_sentence_len": "Average sentence length ({para_avg:.1f} words) diverges noticeably from your active '{profile}' profile ({prof_avg:.1f} words).",
         "critic.style_sentence_len_suggestion": "Consider adjusting sentence pacing closer to your profile baseline.",
         "critic.summary": "Audited {empirical} empirical sentence(s): {supported} supported, {contradicted} contradiction(s), and {unsupported} unsupported claim(s).",
+        "config_test.ok": "Connected ({latency_ms} ms). Found {count} model(s).",
+        "config_test.ok_no_models": "Endpoint reachable ({latency_ms} ms), but no model list was returned.",
+        "config_test.failed": "Connection failed: {error}",
     },
     "tr": {
         "err.bad_request": "Geçersiz istek.",
@@ -136,6 +139,9 @@ _MESSAGES: dict[Locale, dict[str, str]] = {
         "critic.style_sentence_len": "Paragraf ortalama cümle uzunluğu ({para_avg:.1f} kelime), aktif '{profile}' profilinizdeki ortalamadan ({prof_avg:.1f} kelime) belirgin biçimde sapıyor.",
         "critic.style_sentence_len_suggestion": "Cümle ritmini profilinizdeki ortalama uzunluğa yaklaştırmayı değerlendirin.",
         "critic.summary": "{empirical} ampirik cümleden {supported} desteklendi, {contradicted} çelişki ve {unsupported} desteksiz iddia saptandı.",
+        "config_test.ok": "Bağlantı başarılı ({latency_ms} ms). {count} model bulundu.",
+        "config_test.ok_no_models": "Uç noktaya ulaşıldı ({latency_ms} ms), ancak model listesi dönmedi.",
+        "config_test.failed": "Bağlantı başarısız: {error}",
     },
 }
 

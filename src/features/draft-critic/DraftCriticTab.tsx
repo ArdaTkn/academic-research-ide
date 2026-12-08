@@ -64,6 +64,7 @@ export function DraftCriticTab() {
   const [citeTrigger, setCiteTrigger] = useState<CitationTrigger | null>(null);
   const [citeIndex, setCiteIndex] = useState(0);
   const [citeNotice, setCiteNotice] = useState<string | null>(null);
+  const [confirmDeleteDraft, setConfirmDeleteDraft] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const loadedDraftIdRef = useRef<string | null>(null);
@@ -93,6 +94,10 @@ export function DraftCriticTab() {
     () => drafts.find((d) => d.id === selectedDraftId) ?? null,
     [drafts, selectedDraftId]
   );
+
+  useEffect(() => {
+    setConfirmDeleteDraft(false);
+  }, [selectedDraftId]);
 
   useEffect(() => {
     if (activeDraft && loadedDraftIdRef.current !== activeDraft.id) {
@@ -273,6 +278,7 @@ export function DraftCriticTab() {
   const importMutation = useMutation({
     mutationFn: (file: File) => apiClient.importCitations(file),
     onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: ["citation-suggestions"] });
       setCiteNotice(
         t("cite.importSummary", {
           imported: res.imported,
@@ -351,17 +357,40 @@ export function DraftCriticTab() {
             <span>{t("draft.newDraft")}</span>
           </button>
 
-          {selectedDraftId && (
-            <button
-              type="button"
-              onClick={() => deleteDraftMutation.mutate(selectedDraftId)}
-              disabled={deleteDraftMutation.isPending}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
-              title={t("draft.deleteTooltip")}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          )}
+          {selectedDraftId &&
+            (confirmDeleteDraft ? (
+              <div className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px]">
+                <span className="font-medium text-rose-800">{t("draft.confirmDelete")}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDeleteDraft(false);
+                    deleteDraftMutation.mutate(selectedDraftId);
+                  }}
+                  disabled={deleteDraftMutation.isPending}
+                  className="rounded bg-rose-600 px-2 py-0.5 font-medium text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {t("common.confirm")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteDraft(false)}
+                  className="rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-200/70"
+                >
+                  {t("common.cancel")}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteDraft(true)}
+                disabled={deleteDraftMutation.isPending}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                title={t("draft.deleteTooltip")}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            ))}
 
           <button
             type="button"
@@ -670,7 +699,7 @@ export function DraftCriticTab() {
                   ) : (
                     citeSuggestions.map((s, i) => (
                       <button
-                        key={s.paper_id}
+                        key={s.paper_id ?? s.external_reference_id ?? s.citation_key}
                         type="button"
                         role="option"
                         aria-selected={i === citeIndex}
@@ -683,8 +712,15 @@ export function DraftCriticTab() {
                         }`}
                       >
                         <span className="min-w-0 truncate font-medium text-slate-800">{s.title}</span>
-                        <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10px] text-indigo-800">
-                          {s.inline_label}
+                        <span className="flex shrink-0 items-center gap-1.5">
+                          {s.source === "external_reference" && (
+                            <span className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                              {t("cite.sourceExternal")}
+                            </span>
+                          )}
+                          <span className="rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10px] text-indigo-800">
+                            {s.inline_label}
+                          </span>
                         </span>
                       </button>
                     ))

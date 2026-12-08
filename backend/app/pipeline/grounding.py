@@ -9,15 +9,17 @@ from app.pipeline.pdf_extractor import ExtractedDocument
 
 
 _WS_RE = re.compile(r"\s+")
-_WORD_RE = re.compile(r"[a-z0-9α-ω]+")
+_WORD_RE = re.compile(r"[a-z0-9çğıöşüα-ω]+")
 
 
 def normalize_for_matching(text: str | None) -> str:
-    """Normalize PDF/quote text (ligatures, smart quotes, dashes, whitespace)."""
+    """Normalize PDF/quote text (ligatures, Turkish dotted I, smart quotes, dashes, whitespace)."""
     if not text:
         return ""
     cleaned = (
         text.replace("\u00ad", "")
+        .replace("\u0130", "i")
+        .replace("\u0307", "")
         .replace("\u2018", "'")
         .replace("\u2019", "'")
         .replace("\u201c", '"')
@@ -25,7 +27,11 @@ def normalize_for_matching(text: str | None) -> str:
         .replace("\u2013", "-")
         .replace("\u2014", "-")
         .replace("\u2212", "-")
-        .replace("fi", "fi")
+        .replace("\ufb00", "ff")
+        .replace("\ufb01", "fi")
+        .replace("\ufb02", "fl")
+        .replace("\ufb03", "ffi")
+        .replace("\ufb04", "ffl")
     )
     cleaned = _WS_RE.sub(" ", cleaned).strip().lower()
     return cleaned.strip(" \"'`.,;:")

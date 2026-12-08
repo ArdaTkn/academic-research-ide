@@ -9,6 +9,8 @@ import type {
   CitationSuggestion,
   ConfigPatchRequest,
   ConfigResponse,
+  ConnectionTestRequest,
+  ConnectionTestResponse,
   ContradictionCluster,
   DeleteDraftResponse,
   DeletePaperResponse,
@@ -221,6 +223,14 @@ export const apiClient = {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch),
+    });
+  },
+
+  testConfigConnection(payload: ConnectionTestRequest = {}): Promise<ConnectionTestResponse> {
+    return requestJson<ConnectionTestResponse>("/config/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
     });
   },
 

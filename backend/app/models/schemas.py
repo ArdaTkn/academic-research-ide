@@ -594,6 +594,23 @@ class ConfigPatchRequest(ContractModel):
     ui_locale: Literal["en", "tr"] | None = None
 
 
+class ConnectionTestRequest(ContractModel):
+    llm_provider: str | None = None
+    llm_base_url: str | None = None
+    llm_model: str | None = None
+    llm_api_key: str | None = None
+
+
+class ConnectionTestResponse(ContractModel):
+    ok: bool
+    provider: str
+    base_url: str
+    latency_ms: int
+    available_models: list[str] = Field(default_factory=list)
+    model_found: bool | None = None
+    message: str
+
+
 class IngestPathsRequest(ContractModel):
     file_paths: list[str] = Field(min_length=1)
 
@@ -663,7 +680,9 @@ class ExternalReference(ContractModel):
 
 
 class CitationSuggestion(ContractModel):
-    paper_id: str
+    paper_id: str | None = None
+    external_reference_id: str | None = None
+    source: Literal["paper", "external_reference"] = "paper"
     citation_key: str
     title: str
     authors: list[str] = Field(default_factory=list)

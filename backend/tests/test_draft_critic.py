@@ -247,3 +247,16 @@ def test_critic_contradiction_support_missing_citation_and_no_fabricated_sources
         )
         assert cached_res.status_code == 200
         assert cached_res.json()["id"] == u_data["id"]
+
+        # 6. Faz 7 [@key] ve [@key, p. N] atıf tokenları missing_citation üretmemeli
+        bracket_res = client.post(
+            f"/api/v1/drafts/{draft_id}/audit",
+            json={
+                "paragraph_index": 3,
+                "paragraph_text": "Remote autonomy increases employee engagement across software teams [@lovelace2024, p. 2].",
+            },
+        )
+        assert bracket_res.status_code == 200
+        b_data = bracket_res.json()
+        assert any(f["finding_type"] == "supporting_evidence" for f in b_data["findings"])
+        assert not any(f["finding_type"] == "missing_citation" for f in b_data["findings"])

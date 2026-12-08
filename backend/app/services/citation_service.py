@@ -361,20 +361,50 @@ class CitationService:
 
     def search_suggestions(self, query: str | None, limit: int = 10) -> list[CitationSuggestion]:
         papers = self.repo.search_papers_for_citations(query, limit)
-        return [
-            CitationSuggestion(
-                paper_id=p.id,
-                citation_key=p.citation_key or "",
-                title=p.title,
-                authors=p.authors,
-                year=p.year,
-                journal=p.journal,
-                doi=p.doi,
-                inline_label=inline_label(p.authors, p.year),
+        ext_refs = self.repo.search_external_references_for_citations(query, limit)
+
+        suggestions: list[CitationSuggestion] = []
+        seen_keys: set[str] = set()
+
+        for p in papers:
+            if not p.citation_key:
+                continue
+            seen_keys.add(p.citation_key)
+            suggestions.append(
+                CitationSuggestion(
+                    paper_id=p.id,
+                    external_reference_id=None,
+                    source="paper",
+                    citation_key=p.citation_key,
+                    title=p.title,
+                    authors=p.authors,
+                    year=p.year,
+                    journal=p.journal,
+                    doi=p.doi,
+                    inline_label=inline_label(p.authors, p.year),
+                )
             )
-            for p in papers
-            if p.citation_key
-        ]
+
+        for ref in ext_refs:
+            if not ref.citation_key or ref.citation_key in seen_keys:
+                continue
+            seen_keys.add(ref.citation_key)
+            suggestions.append(
+                CitationSuggestion(
+                    paper_id=None,
+                    external_reference_id=ref.id,
+                    source="external_reference",
+                    citation_key=ref.citation_key,
+                    title=ref.title,
+                    authors=ref.authors,
+                    year=ref.year,
+                    journal=ref.journal,
+                    doi=ref.doi,
+                    inline_label=inline_label(ref.authors, ref.year),
+                )
+            )
+
+        return suggestions[:limit]
 
     # --- Export ---
 
@@ -384,6 +414,9 @@ class CitationService:
             wanted = set(paper_ids)
             papers = [p for p in papers if p.id in wanted]
         entries = [paper_to_bibtex(p) for p in papers]
+        if not paper_ids:
+            refs = self.repo.list_external_references()
+            entries.extend(reference_to_bibtex(r) for r in refs if r.matched_paper_id is None)
         return "\n\n".join(entries) + ("\n" if entries else "")
 
     def export_ris(self, paper_ids: list[str] | None = None) -> str:
@@ -392,6 +425,9 @@ class CitationService:
             wanted = set(paper_ids)
             papers = [p for p in papers if p.id in wanted]
         entries = [paper_to_ris(p) for p in papers]
+        if not paper_ids:
+            refs = self.repo.list_external_references()
+            entries.extend(reference_to_ris(r) for r in refs if r.matched_paper_id is None)
         return "\n".join(entries) + ("\n" if entries else "")
 
     # --- Import ---

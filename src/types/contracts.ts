@@ -424,6 +424,23 @@ export interface ConfigPatchRequest {
   ui_locale?: UiLocale | null;
 }
 
+export interface ConnectionTestRequest {
+  llm_provider?: string | null;
+  llm_base_url?: string | null;
+  llm_model?: string | null;
+  llm_api_key?: string | null;
+}
+
+export interface ConnectionTestResponse {
+  ok: boolean;
+  provider: string;
+  base_url: string;
+  latency_ms: number;
+  available_models: string[];
+  model_found: boolean | null;
+  message: string;
+}
+
 export interface IngestPathsRequest {
   file_paths: string[];
 }
@@ -490,7 +507,9 @@ export interface ExternalReference {
 }
 
 export interface CitationSuggestion {
-  paper_id: string;
+  paper_id: string | null;
+  external_reference_id: string | null;
+  source: "paper" | "external_reference";
   citation_key: string;
   title: string;
   authors: string[];

@@ -1289,6 +1289,23 @@ export interface ConfigPatchRequest {
   ui_locale?: UiLocale | null;
 }
 
+export interface ConnectionTestRequest {
+  llm_provider?: string | null;
+  llm_base_url?: string | null;
+  llm_model?: string | null;
+  llm_api_key?: string | null;
+}
+
+export interface ConnectionTestResponse {
+  ok: boolean;
+  provider: string;
+  base_url: string;
+  latency_ms: number;
+  available_models: string[];
+  model_found: boolean | null;
+  message: string;
+}
+
 export interface IngestPathsRequest {
   file_paths: string[];
 }
@@ -1355,7 +1372,9 @@ export interface ExternalReference {
 }
 
 export interface CitationSuggestion {
-  paper_id: string;
+  paper_id: string | null;
+  external_reference_id: string | null;
+  source: "paper" | "external_reference";
   citation_key: string;
   title: string;
   authors: string[];
@@ -1415,6 +1434,7 @@ export interface BibliographyResponse {
 | `GET` | `/api/v1/health` | — | `HealthResponse` | SQLite, LanceDB ve aktif LLM sağlık durumu |
 | `GET` | `/api/v1/config` | — | `{ llm_provider, llm_model, llm_base_url, embedding_provider, embedding_base_url, embedding_model, embedding_dim, ui_locale, has_api_key, llm_api_key_masked }` | Yerel/API model ayarları ve arayüz dili (`en` \| `tr`) |
 | `PATCH` | `/api/v1/config` | Kısmi config JSON (`llm_api_key`, `ui_locale` dahil) | Güncel `ConfigResponse` | LLM/embedding sağlayıcı, model, API key ve `ui_locale` güncelleme |
+| `POST` | `/api/v1/config/test` | `ConnectionTestRequest` (opsiyonel) | `ConnectionTestResponse` | LLM uç noktasını canlı sınar, gecikmeyi ve algılanan modelleri döner |
 
 ### 6.2 Ingestion & Makale Havuzu
 | Metot | Yol | İstek | Yanıt | Açıklama |

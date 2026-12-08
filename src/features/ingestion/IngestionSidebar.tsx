@@ -62,6 +62,7 @@ export function IngestionSidebar() {
   const [showPathInput, setShowPathInput] = useState(false);
   const [localPathText, setLocalPathText] = useState("");
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [confirmDeletePaperId, setConfirmDeletePaperId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const subscriptionsRef = useRef<Record<string, () => void>>({});
 
@@ -402,26 +403,54 @@ export function IngestionSidebar() {
                   </div>
 
                   <div className="mt-2 flex items-center justify-end gap-1 opacity-75 transition group-hover:opacity-100">
-                    <button
-                      type="button"
-                      onClick={() => reprocessMutation.mutate(paper.id)}
-                      disabled={reprocessMutation.isPending}
-                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-slate-600 hover:bg-slate-200/70"
-                      title={t("sidebar.reprocessTooltip")}
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      <span>{t("sidebar.reprocess")}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteMutation.mutate(paper.id)}
-                      disabled={deleteMutation.isPending}
-                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-rose-600 hover:bg-rose-50"
-                      title={t("sidebar.deleteTooltip")}
-                    >
-                      <Trash2 className="h-3 w-3" />
-                      <span>{t("common.delete")}</span>
-                    </button>
+                    {confirmDeletePaperId === paper.id ? (
+                      <>
+                        <span className="mr-1 text-[11px] font-medium text-rose-700">
+                          {t("sidebar.confirmDelete")}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmDeletePaperId(null);
+                            deleteMutation.mutate(paper.id);
+                          }}
+                          disabled={deleteMutation.isPending}
+                          className="rounded bg-rose-600 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-rose-700 disabled:opacity-60"
+                        >
+                          {t("common.confirm")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeletePaperId(null)}
+                          className="rounded px-1.5 py-0.5 text-[11px] text-slate-600 hover:bg-slate-200/70"
+                        >
+                          {t("common.cancel")}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => reprocessMutation.mutate(paper.id)}
+                          disabled={reprocessMutation.isPending}
+                          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-slate-600 hover:bg-slate-200/70"
+                          title={t("sidebar.reprocessTooltip")}
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          <span>{t("sidebar.reprocess")}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeletePaperId(paper.id)}
+                          disabled={deleteMutation.isPending}
+                          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-rose-600 hover:bg-rose-50"
+                          title={t("sidebar.deleteTooltip")}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          <span>{t("common.delete")}</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 </li>
               );

@@ -213,4 +213,75 @@ describe("DraftCriticTab", () => {
 
     fetchSpy.mockRestore();
   });
+
+  it("supports external_reference @ suggestions and two-step draft deletion confirmation", async () => {
+    let deleteCount = 0;
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/drafts") && (!init?.method || init.method === "GET")) {
+        return Promise.resolve(
+          new Response(JSON.stringify([SAMPLE_DRAFT]), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/drafts/d-1") && init?.method === "DELETE") {
+        deleteCount += 1;
+        return Promise.resolve(
+          new Response(JSON.stringify({ deleted: true, draft_id: "d-1" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/citations/search")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              {
+                paper_id: null,
+                external_reference_id: "ref-1",
+                source: "external_reference",
+                citation_key: "external2020",
+                title: "External Meta Analysis",
+                authors: ["Eve External"],
+                year: 2020,
+                journal: "Meta Journal",
+                doi: "10.5555/ext.001",
+                inline_label: "(External, 2020)",
+              },
+            ]),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify([]), { status: 200, headers: { "Content-Type": "application/json" } }),
+      );
+    });
+
+    renderWithQuery(<DraftCriticTab />);
+    const editor = (await screen.findByLabelText("Markdown draft editor")) as HTMLTextAreaElement;
+
+    const nextText = "See @ext";
+    fireEvent.change(editor, {
+      target: { value: nextText, selectionStart: nextText.length },
+    });
+
+    expect(await screen.findByText("External Meta Analysis")).toBeInTheDocument();
+    expect(screen.getByText("REF")).toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole("option", { name: /External Meta Analysis/ }));
+    expect(editor.value).toBe("See [@external2020]");
+
+    fireEvent.click(screen.getByTitle("Delete selected draft"));
+    expect(deleteCount).toBe(0);
+    expect(screen.getByText("Delete draft?")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(deleteCount).toBe(1));
+
+    fetchSpy.mockRestore();
+  });
 });

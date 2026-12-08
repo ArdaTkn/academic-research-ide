@@ -26,12 +26,14 @@ class IngestionManager:
         llm_extractor: LLMExtractor,
         embedder: EmbeddingProvider,
         pdfs_dir: Path,
+        max_concurrency: int = 2,
     ) -> None:
         self.repo = repo
         self.vector_store = vector_store
         self.llm_extractor = llm_extractor
         self.embedder = embedder
         self.pdfs_dir = pdfs_dir
+        self._semaphore = asyncio.Semaphore(max(1, max_concurrency))
         self._subscribers: dict[str, list[asyncio.Queue[IngestionJob | None]]] = {}
         self._tasks: set[asyncio.Task[None]] = set()
 
@@ -81,6 +83,22 @@ class IngestionManager:
         return job
 
     async def process_job(
+        self,
+        job_id: str,
+        file_path: Path,
+        *,
+        reprocess_paper_id: str | None = None,
+        locale: Locale = "en",
+    ) -> IngestionJob:
+        async with self._semaphore:
+            return await self._process_job_inner(
+                job_id,
+                file_path,
+                reprocess_paper_id=reprocess_paper_id,
+                locale=locale,
+            )
+
+    async def _process_job_inner(
         self,
         job_id: str,
         file_path: Path,

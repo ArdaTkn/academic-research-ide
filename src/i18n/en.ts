@@ -20,6 +20,7 @@ export const en = {
   "common.close": "Close",
   "common.cancel": "Cancel",
   "common.save": "Save",
+  "common.confirm": "Confirm",
   "common.delete": "Delete",
   "common.create": "Create",
   "common.reset": "Reset",
@@ -53,6 +54,10 @@ export const en = {
   "settings.embeddingBaseUrl": "Embedding Base URL (defaults to LLM Base URL if blank)",
   "settings.saved": "Configuration saved.",
   "settings.saveFailed": "Could not save configuration.",
+  "settings.testConnection": "Test Connection",
+  "settings.testingConnection": "Testing...",
+  "settings.availableModels": "Detected Models (click to select):",
+  "settings.modelNotInList": "Model '{model}' was not found in the endpoint's model list.",
 
   // Ingestion Sidebar
   "sidebar.title": "Paper Pool",
@@ -74,6 +79,7 @@ export const en = {
   "sidebar.reprocess": "Reprocess",
   "sidebar.reprocessTooltip": "Reprocess paper",
   "sidebar.deleteTooltip": "Delete paper",
+  "sidebar.confirmDelete": "Delete this paper?",
   "sidebar.status.completed": "Ready",
   "sidebar.status.processing": "Processing",
   "sidebar.status.pending": "Pending",
@@ -227,6 +233,7 @@ export const en = {
   "draft.none": "No Drafts",
   "draft.newDraft": "New Draft",
   "draft.deleteTooltip": "Delete selected draft",
+  "draft.confirmDelete": "Delete draft?",
   "draft.styleBtn": "Style: {name}",
   "draft.styleDefine": "Define",
   "draft.saving": "Saving...",
@@ -269,6 +276,7 @@ export const en = {
   "cite.importAria": "Import BibTeX or RIS file",
   "cite.importSummary": "{imported} imported, {matched} matched to pool, {skipped} duplicates skipped.",
   "cite.importFailed": "Citation import failed.",
+  "cite.sourceExternal": "REF",
 
   // Audit Drawer
   "audit.title": "Evidence & Contradiction Critic",

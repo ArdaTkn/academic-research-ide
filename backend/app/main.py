@@ -10,24 +10,13 @@ from app.api import citations, drafts, graph, matrix, papers, system
 from app.core.config import Settings
 from app.core.errors import RequestIDMiddleware, register_exception_handlers
 from app.db.sqlite import ResearchRepository, SQLiteDatabase
-from app.db.vector_store import EmbeddingProvider, LocalHashEmbedder, OpenAICompatibleEmbedder, VectorStore
-from app.pipeline.llm_extractor import LLMExtractor, OpenAICompatibleLLMExtractor
+from app.db.vector_store import EmbeddingProvider, VectorStore
+from app.pipeline.llm_extractor import LLMExtractor
 from app.pipeline.worker import IngestionManager
 from app.services.citation_service import CitationService
 from app.services.critic_service import CriticService
 from app.services.graph_service import GraphService
 from app.services.style_service import StyleService
-
-
-def _build_default_embedder(settings: Settings) -> EmbeddingProvider:
-    if settings.embedding_provider == "local_hash":
-        return LocalHashEmbedder(dim=settings.embedding_dim)
-    return OpenAICompatibleEmbedder(
-        base_url=settings.embedding_base_url or settings.llm_base_url,
-        model=settings.embedding_model,
-        api_key=settings.llm_api_key,
-        dim=settings.embedding_dim,
-    )
 
 
 def create_app(
@@ -37,6 +26,7 @@ def create_app(
     embedder: EmbeddingProvider | None = None,
 ) -> FastAPI:
     active_settings = settings or Settings()
+    active_settings.load_persisted_overrides()
 
     db = SQLiteDatabase(active_settings.sqlite_path)
     repo = ResearchRepository(db)
@@ -46,12 +36,8 @@ def create_app(
         embedding_dim=active_settings.embedding_dim,
     )
 
-    active_embedder = embedder or _build_default_embedder(active_settings)
-    active_llm = llm_extractor or OpenAICompatibleLLMExtractor(
-        base_url=active_settings.llm_base_url,
-        model=active_settings.llm_model,
-        api_key=active_settings.llm_api_key,
-    )
+    active_embedder = embedder or system.build_embedder(active_settings)
+    active_llm = llm_extractor or system.build_llm_extractor(active_settings)
 
     ingestion_manager = IngestionManager(
         repo=repo,
@@ -65,6 +51,7 @@ def create_app(
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         active_settings.ensure_data_dirs()
         active_settings.load_persisted_overrides()
+        system.refresh_runtime_providers(application, active_settings)
         db.initialize()
         repo.backfill_citation_keys()
         vector_store.initialize()

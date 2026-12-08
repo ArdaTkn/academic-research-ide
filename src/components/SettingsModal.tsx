@@ -1,10 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Loader2, Save, X } from "lucide-react";
+import { Activity, KeyRound, Loader2, Save, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
 import { useI18n } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
-import type { UiLocale, UiTheme } from "@/types/contracts";
+import type { ConnectionTestResponse, UiLocale, UiTheme } from "@/types/contracts";
+
+const PROVIDER_DEFAULT_URLS: Record<string, string> = {
+  ollama: "http://127.0.0.1:11434/v1",
+  lm_studio: "http://127.0.0.1:1234/v1",
+  openai: "https://api.openai.com/v1",
+};
 
 export function SettingsModal() {
   const { t, setLocale } = useI18n();
@@ -31,6 +37,13 @@ export function SettingsModal() {
   const [embeddingModel, setEmbeddingModel] = useState("BAAI/bge-small-en-v1.5");
   const [embeddingDim, setEmbeddingDim] = useState("384");
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [testResult, setTestResult] = useState<ConnectionTestResponse | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setTestResult(null);
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     if (configQuery.data) {
@@ -44,8 +57,35 @@ export function SettingsModal() {
       setEmbeddingModel(configQuery.data.embedding_model);
       setEmbeddingDim(String(configQuery.data.embedding_dim));
       setSaveNotice(null);
+      setTestResult(null);
     }
   }, [configQuery.data, currentLocale]);
+
+  const handleProviderChange = (nextProvider: string) => {
+    setLlmProvider(nextProvider);
+    setTestResult(null);
+    const trimmed = llmBaseUrl.trim();
+    const knownDefaults = new Set(Object.values(PROVIDER_DEFAULT_URLS));
+    if (!trimmed || knownDefaults.has(trimmed)) {
+      const nextDefault = PROVIDER_DEFAULT_URLS[nextProvider];
+      if (nextDefault) {
+        setLlmBaseUrl(nextDefault);
+      }
+    }
+  };
+
+  const testMutation = useMutation({
+    mutationFn: () =>
+      apiClient.testConfigConnection({
+        llm_provider: llmProvider.trim(),
+        llm_base_url: llmBaseUrl.trim(),
+        llm_model: llmModel.trim(),
+        llm_api_key: llmApiKey.trim() ? llmApiKey.trim() : null,
+      }),
+    onSuccess: (res) => {
+      setTestResult(res);
+    },
+  });
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -143,7 +183,7 @@ export function SettingsModal() {
                   {t("settings.llmProvider")}
                   <select
                     value={llmProvider}
-                    onChange={(e) => setLlmProvider(e.target.value)}
+                    onChange={(e) => handleProviderChange(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
                   >
                     <option value="ollama">{t("settings.provider.ollama")}</option>
@@ -257,23 +297,93 @@ export function SettingsModal() {
               {saveNotice}
             </div>
           )}
+          {testMutation.isError && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+              {testMutation.error instanceof ApiClientError
+                ? `${testMutation.error.error_code}: ${testMutation.error.message}`
+                : t("err.backendUnreachable")}
+            </div>
+          )}
+          {testResult && (
+            <div
+              className={`space-y-2 rounded-lg border px-3 py-2.5 text-xs ${
+                testResult.ok
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-rose-200 bg-rose-50 text-rose-800"
+              }`}
+            >
+              <div className="font-medium">{testResult.message}</div>
+              {testResult.ok && testResult.model_found === false && llmModel.trim() && (
+                <div className="text-[11px] text-amber-800">
+                  {t("settings.modelNotInList", { model: llmModel.trim() })}
+                </div>
+              )}
+              {testResult.available_models.length > 0 && (
+                <div>
+                  <div className="mb-1 text-[11px] font-medium opacity-85">
+                    {t("settings.availableModels")}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {testResult.available_models.slice(0, 12).map((modelId) => {
+                      const active = llmModel.trim() === modelId;
+                      return (
+                        <button
+                          key={modelId}
+                          type="button"
+                          onClick={() => setLlmModel(modelId)}
+                          className={`rounded border px-2 py-0.5 font-mono text-[11px] transition ${
+                            active
+                              ? "border-indigo-400 bg-indigo-100 font-semibold text-indigo-800"
+                              : "border-emerald-300 bg-white text-slate-800 hover:border-indigo-300"
+                          }`}
+                        >
+                          {modelId}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
-          <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-4">
+          <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-4">
             <button
               type="button"
-              onClick={() => setOpen(false)}
-              className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              onClick={() => {
+                setTestResult(null);
+                testMutation.mutate();
+              }}
+              disabled={testMutation.isPending || configQuery.isLoading || !llmBaseUrl.trim()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
             >
-              {t("common.close")}
+              {testMutation.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Activity className="h-3.5 w-3.5 text-indigo-600" />
+              )}
+              <span>
+                {testMutation.isPending ? t("settings.testingConnection") : t("settings.testConnection")}
+              </span>
             </button>
-            <button
-              type="submit"
-              disabled={mutation.isPending || configQuery.isLoading}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white shadow-xs hover:bg-indigo-700 disabled:opacity-60"
-            >
-              {mutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-              <span>{t("common.save")}</span>
-            </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {t("common.close")}
+              </button>
+              <button
+                type="submit"
+                disabled={mutation.isPending || configQuery.isLoading}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white shadow-xs hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {mutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                <span>{t("common.save")}</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>
