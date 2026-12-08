@@ -6,6 +6,7 @@ import {
   FileText,
   GitFork,
   Maximize2,
+  MessageSquareText,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
@@ -36,6 +37,7 @@ export function TopNavBar() {
   const setSettingsOpen = useWorkspaceStore((s) => s.setSettingsOpen);
   const setCommandPaletteOpen = useWorkspaceStore((s) => s.setCommandPaletteOpen);
   const toggleZenMode = useWorkspaceStore((s) => s.toggleZenMode);
+  const toggleChatDrawer = useWorkspaceStore((s) => s.toggleChatDrawer);
 
   const healthQuery = useQuery({
     queryKey: ["health"],
@@ -147,6 +149,16 @@ export function TopNavBar() {
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={toggleChatDrawer}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 text-xs font-medium text-indigo-800 transition hover:bg-indigo-100"
+          title={t("qa.title")}
+        >
+          <MessageSquareText className="h-3.5 w-3.5 shrink-0" />
+          <span>{t("qa.button")}</span>
+        </button>
+
         <button
           type="button"
           onClick={() => setCommandPaletteOpen(true)}

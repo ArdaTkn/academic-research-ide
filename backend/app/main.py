@@ -6,17 +6,20 @@ from typing import AsyncIterator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import citations, drafts, graph, matrix, papers, projects, system
+from app.api import assistant, citations, drafts, graph, matrix, papers, projects, system
 from app.core.config import Settings
 from app.core.errors import RequestIDMiddleware, register_exception_handlers
 from app.db.sqlite import ResearchRepository, SQLiteDatabase
 from app.db.vector_store import EmbeddingProvider, VectorStore
 from app.pipeline.llm_extractor import LLMExtractor
 from app.pipeline.worker import IngestionManager
+from app.services.chat_client import ChatLLMClient
 from app.services.citation_service import CitationService
 from app.services.critic_service import CriticService
 from app.services.graph_service import GraphService
+from app.services.hypothesis_service import HypothesisService
 from app.services.metadata_service import MetadataService
+from app.services.qa_service import QAService
 from app.services.style_service import StyleService
 
 
@@ -25,6 +28,7 @@ def create_app(
     settings: Settings | None = None,
     llm_extractor: LLMExtractor | None = None,
     embedder: EmbeddingProvider | None = None,
+    chat_client: ChatLLMClient | None = None,
 ) -> FastAPI:
     active_settings = settings or Settings()
     active_settings.load_persisted_overrides()
@@ -39,6 +43,7 @@ def create_app(
 
     active_embedder = embedder or system.build_embedder(active_settings)
     active_llm = llm_extractor or system.build_llm_extractor(active_settings)
+    active_chat = chat_client or system.build_chat_client(active_settings)
 
     ingestion_manager = IngestionManager(
         repo=repo,
@@ -69,13 +74,18 @@ def create_app(
     application.state.repo = repo
     application.state.vector_store = vector_store
     application.state.embedder = active_embedder
+    application.state.chat_client = active_chat
     application.state.ingestion_manager = ingestion_manager
     application.state.graph_service = GraphService(repo)
     application.state.style_service = StyleService(repo, vector_store, active_embedder)
-    application.state.critic_service = CriticService(repo, vector_store, active_embedder)
+    application.state.critic_service = CriticService(repo, vector_store, active_embedder, active_chat)
     application.state.citation_service = CitationService(repo)
     application.state.metadata_service = MetadataService(repo)
-    application.state.preserve_custom_providers = (llm_extractor is not None or embedder is not None)
+    application.state.qa_service = QAService(repo, vector_store, active_embedder, active_chat)
+    application.state.hypothesis_service = HypothesisService(repo, active_chat)
+    application.state.preserve_custom_providers = (
+        llm_extractor is not None or embedder is not None or chat_client is not None
+    )
 
     application.add_middleware(RequestIDMiddleware)
     application.add_middleware(
@@ -103,6 +113,7 @@ def create_app(
     application.include_router(matrix.router, prefix=api_prefix)
     application.include_router(drafts.router, prefix=api_prefix)
     application.include_router(citations.router, prefix=api_prefix)
+    application.include_router(assistant.router, prefix=api_prefix)
 
     return application
 

@@ -544,6 +544,7 @@ class AuditParagraphRequest(ContractModel):
     paragraph_text: str = Field(min_length=1)
     style_profile_id: str | None = None
     force_refresh: bool = False
+    mode: Literal["fast", "deep"] = "fast"
     locale: Literal["en", "tr"] | None = None
 
 
@@ -885,3 +886,103 @@ class DoiLookupResponse(ContractModel):
     citation_count: int | None = None
     open_access_url: str | None = None
     already_existed: bool = False
+
+
+# --- Faz 10: Kanıtlı Q&A, Derin Denetçi & Stil Yeniden Yazım, Boşluk -> Hipotez ---
+
+
+class ChatHistoryTurn(ContractModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class QAAskRequest(ContractModel):
+    question: str = Field(min_length=2, max_length=2000)
+    project_id: str | None = None
+    use_llm: bool = True
+    max_sources: int = Field(default=6, ge=1, le=15)
+    history: list[ChatHistoryTurn] = Field(default_factory=list)
+    locale: Literal["en", "tr"] | None = None
+
+
+class QACitation(ContractModel):
+    citation_index: int = Field(ge=1)
+    paper_id: str
+    paper_title: str
+    authors: list[str] = Field(default_factory=list)
+    year: int | None = None
+    citation_key: str | None = None
+    page_number: int = Field(ge=1)
+    quote_snippet: str
+    source_type: Literal["claim", "relationship", "scale", "chunk"]
+    grounding_status: GroundingStatus = GroundingStatus.UNVERIFIED
+    relevance_score: float = Field(ge=0.0, le=1.0)
+
+
+class QAAnswerResponse(ContractModel):
+    question: str
+    answer_markdown: str
+    citations: list[QACitation] = Field(default_factory=list)
+    mode_used: Literal["llm", "extractive", "extractive_fallback"]
+    model_used: str
+    project_id: str | None = None
+
+
+class RewriteParagraphRequest(ContractModel):
+    paragraph_text: str = Field(min_length=1)
+    style_profile_id: str | None = None
+    goal: Literal["style_match", "academic_tone", "hedging", "concise"] = "style_match"
+    use_llm: bool = True
+    locale: Literal["en", "tr"] | None = None
+
+
+class RewriteParagraphResponse(ContractModel):
+    draft_id: str
+    original_text: str
+    rewritten_text: str
+    rationale: str
+    changes_summary: list[str] = Field(default_factory=list)
+    style_examples_used: list[str] = Field(default_factory=list)
+    mode_used: Literal["llm", "rule_fallback"]
+    model_used: str
+
+
+class GapProposalRequest(ContractModel):
+    source_variable_id: str = Field(min_length=1)
+    target_variable_id: str = Field(min_length=1)
+    project_id: str | None = None
+    use_llm: bool = True
+    locale: Literal["en", "tr"] | None = None
+
+
+class RecommendedScaleItem(ContractModel):
+    scale_id: str
+    scale_name: str
+    variable_label: str
+    paper_id: str
+    paper_title: str
+    citation_key: str | None = None
+    cronbach_alpha: float | None = None
+    item_count: int | None = None
+    page_number: int = Field(ge=1)
+
+
+class ProposedHypothesis(ContractModel):
+    code: str
+    statement: str
+    rationale: str
+    mediator_or_moderator: str | None = None
+
+
+class GapProposalResponse(ContractModel):
+    source_variable_id: str
+    source_label: str
+    target_variable_id: str
+    target_label: str
+    research_questions: list[str] = Field(default_factory=list)
+    hypotheses: list[ProposedHypothesis] = Field(default_factory=list)
+    bridging_variables: list[str] = Field(default_factory=list)
+    recommended_scales: list[RecommendedScaleItem] = Field(default_factory=list)
+    suggested_methodology: str
+    mode_used: Literal["llm", "deterministic"]
+    model_used: str

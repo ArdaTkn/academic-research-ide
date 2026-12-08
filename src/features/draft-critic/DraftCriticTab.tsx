@@ -37,7 +37,13 @@ import {
 import { StyleProfileModal } from "@/features/draft-critic/StyleProfileModal";
 import { useI18n } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
-import type { AuditFinding, AuditOverallStatus, AuditResult } from "@/types/contracts";
+import type {
+  AuditFinding,
+  AuditOverallStatus,
+  AuditResult,
+  RewriteGoal,
+  RewriteParagraphResponse,
+} from "@/types/contracts";
 
 const PILL_STATUS: Record<AuditOverallStatus, string> = {
   supported: "border-emerald-300 bg-emerald-50 text-emerald-800",
@@ -79,6 +85,12 @@ export function DraftCriticTab() {
   const [citeNotice, setCiteNotice] = useState<string | null>(null);
   const [confirmDeleteDraft, setConfirmDeleteDraft] = useState(false);
   const [auditAllProgress, setAuditAllProgress] = useState<{ current: number; total: number } | null>(null);
+  const [auditMode, setAuditMode] = useState<"fast" | "deep">("fast");
+  const [rewriteResult, setRewriteResult] = useState<RewriteParagraphResponse | null>(null);
+
+  useEffect(() => {
+    setRewriteResult(null);
+  }, [selectedDraftId, activeParagraphIndex]);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const loadedDraftIdRef = useRef<string | null>(null);
@@ -210,6 +222,7 @@ export function DraftCriticTab() {
         paragraph_index: vars.paragraphIndex,
         paragraph_text: vars.paragraphText,
         force_refresh: vars.forceRefresh,
+        mode: auditMode,
         locale,
       }),
     onSuccess: (result) => {
@@ -219,6 +232,25 @@ export function DraftCriticTab() {
         const filtered = list.filter((r) => r.paragraph_index !== result.paragraph_index);
         return [...filtered, result].sort((a, b) => a.paragraph_index - b.paragraph_index);
       });
+    },
+    onError: (err) => {
+      setAuditError(
+        err instanceof ApiClientError ? `${err.error_code}: ${err.message}` : t("draft.auditFailed")
+      );
+    },
+  });
+
+  const rewriteMutation = useMutation({
+    mutationFn: (vars: { draftId: string; paragraphText: string; goal: RewriteGoal }) =>
+      apiClient.rewriteDraftParagraph(vars.draftId, {
+        paragraph_text: vars.paragraphText,
+        style_profile_id: activeProfile?.id ?? null,
+        goal: vars.goal,
+        locale,
+      }),
+    onSuccess: (res) => {
+      setAuditError(null);
+      setRewriteResult(res);
     },
     onError: (err) => {
       setAuditError(
@@ -381,6 +413,7 @@ export function DraftCriticTab() {
           paragraph_index: para.index,
           paragraph_text: para.text,
           force_refresh: false,
+          mode: auditMode,
           locale,
         });
         queryClient.setQueryData(
@@ -435,6 +468,28 @@ export function DraftCriticTab() {
     setMarkdown(`${beforePara}${updatedPara}${afterPara}`);
     setIsDirty(true);
     setCiteNotice(t("cite.insertedNotice", { token, index: targetPara.index + 1 }));
+  };
+
+  const handleTriggerRewrite = (goal: RewriteGoal) => {
+    if (!selectedDraftId || !activeParagraph) return;
+    rewriteMutation.mutate({
+      draftId: selectedDraftId,
+      paragraphText: activeParagraph.text,
+      goal,
+    });
+  };
+
+  const handleApplyRewrite = (rewrittenText: string) => {
+    if (!activeParagraph) return;
+    const normalized = markdown.replace(/\r\n/g, "\n");
+    const nextText =
+      normalized.slice(0, activeParagraph.startOffset) +
+      rewrittenText +
+      normalized.slice(activeParagraph.endOffset);
+    setMarkdown(nextText);
+    setIsDirty(true);
+    setRewriteResult(null);
+    setCiteNotice(t("rewrite.appliedNotice"));
   };
 
   const syncCursorParagraph = () => {
@@ -987,9 +1042,16 @@ export function DraftCriticTab() {
           auditResult={activeAudit}
           isAuditing={auditMutation.isPending}
           auditError={auditError}
+          auditMode={auditMode}
+          onChangeAuditMode={setAuditMode}
           onAudit={handleTriggerAudit}
           onDismissFinding={(finding) => dismissMutation.mutate(finding)}
           onInsertCitation={(paperId, pageNumber) => void handleInsertCitation(paperId, pageNumber)}
+          rewriteResult={rewriteResult}
+          isRewriting={rewriteMutation.isPending}
+          onRewrite={handleTriggerRewrite}
+          onApplyRewrite={handleApplyRewrite}
+          onDismissRewrite={() => setRewriteResult(null)}
           width={auditDrawerWidth}
           isCollapsed={isAuditDrawerCollapsed || isZenMode}
         />

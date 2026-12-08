@@ -5,7 +5,7 @@ import json
 import re
 import uuid
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from app.core.i18n import Locale, resolve_locale, t
 from app.db.sqlite import ResearchRepository, utc_now_iso
@@ -17,10 +17,13 @@ from app.models.schemas import (
     AuditParagraphRequest,
     AuditResult,
     RelationshipDirection,
+    RewriteParagraphRequest,
+    RewriteParagraphResponse,
     Severity,
     StyleProfile,
 )
 from app.pipeline.normalizer import normalize_variable_key
+from app.services.chat_client import ChatLLMClient, extract_json_object
 
 POSITIVE_MARKERS = (
     "increase",
@@ -233,10 +236,12 @@ class CriticService:
         repo: ResearchRepository,
         vector_store: VectorStore,
         embedder: EmbeddingProvider,
+        chat_client: ChatLLMClient | None = None,
     ) -> None:
         self.repo = repo
         self.vector_store = vector_store
         self.embedder = embedder
+        self.chat_client = chat_client
 
     def audit_paragraph(self, draft_id: str, req: AuditParagraphRequest, *, locale: Locale = "en") -> AuditResult:
         active_locale = resolve_locale(explicit=req.locale, default=locale)
@@ -245,7 +250,7 @@ class CriticService:
         pool_fp = self.repo.get_pool_fingerprint()
 
         normalized_text = req.paragraph_text.strip()
-        cache_key_raw = f"{normalized_text}|{style_profile.id if style_profile else 'none'}|{pool_fp}|{active_locale}"
+        cache_key_raw = f"{normalized_text}|{style_profile.id if style_profile else 'none'}|{pool_fp}|{active_locale}|{req.mode}"
         paragraph_hash = hashlib.sha256(cache_key_raw.encode("utf-8")).hexdigest()
 
         if not req.force_refresh:
@@ -529,12 +534,32 @@ class CriticService:
         )
         findings.extend(style_findings)
 
+        # 4. İki Kademeli Derin LLM Denetçi (req.mode == "deep")
+        model_used = "hybrid-sqlite-lancedb-critic"
+        if req.mode == "deep":
+            if self.chat_client is not None:
+                try:
+                    deep_findings = self._run_deep_llm_critique(
+                        paragraph=normalized_text,
+                        snapshot=snapshot,
+                        style_profile=style_profile,
+                        audit_result_id=audit_result_id,
+                        now=now,
+                        locale=active_locale,
+                    )
+                    findings.extend(deep_findings)
+                    model_used = f"deep:{self.chat_client.model_name}"
+                except Exception:
+                    model_used = "hybrid-heuristic-v1 (deep-fallback)"
+            else:
+                model_used = "hybrid-heuristic-v1 (deep-fallback)"
+
         if empirical_sentences == 0:
             evidence_score = 1.0
         else:
             evidence_score = round(supported_sentences / empirical_sentences, 3)
 
-        if contradicted_sentences > 0:
+        if contradicted_sentences > 0 or any(f.finding_type == AuditFindingType.CONTRADICTION for f in findings):
             overall_status = AuditOverallStatus.CONTRADICTED
         elif empirical_sentences > 0 and supported_sentences == 0:
             overall_status = AuditOverallStatus.UNSUPPORTED
@@ -562,11 +587,188 @@ class CriticService:
             style_alignment_score=style_score,
             evidence_coverage_score=evidence_score,
             summary=summary,
-            model_used="hybrid-sqlite-lancedb-critic",
+            model_used=model_used,
             findings=findings,
             created_at=now,
         )
         return self.repo.save_audit_result(result)
+
+    def _run_deep_llm_critique(
+        self,
+        *,
+        paragraph: str,
+        snapshot: CriticEvidenceSnapshot,
+        style_profile: StyleProfile | None,
+        audit_result_id: str,
+        now: str,
+        locale: Locale,
+    ) -> list[AuditFinding]:
+        assert self.chat_client is not None
+        evidence_brief = [
+            f"paper_id={c['paper_id']} (p.{c['page_number']}): {c['claim_text']}"
+            for c in snapshot.claims[:8]
+        ]
+        style_note = style_profile.system_prompt_summary if style_profile else "Standard academic prose"
+        lang_hint = "Turkish" if locale == "tr" else "English"
+        system_prompt = (
+            f"You are an academic peer reviewer. Respond strictly in JSON ({lang_hint}). "
+            'Return {"extra_findings": [{"finding_type": "unsupported_claim|contradiction|style_deviation|missing_citation|supporting_evidence", '
+            '"severity": "info|warning|error", "excerpt": "...", "explanation": "...", "suggestion": "...", "related_paper_id": null}]}. '
+            "Only reference a related_paper_id from the provided evidence list or set null."
+        )
+        user_prompt = (
+            f"Paragraph:\n{paragraph}\n\n"
+            f"Style baseline: {style_note}\n\n"
+            "Pool evidence:\n" + ("\n".join(evidence_brief) or "No pool evidence")
+        )
+        raw = self.chat_client.complete(system_prompt, user_prompt, json_mode=True, temperature=0.15)
+        parsed = extract_json_object(raw)
+        if not parsed:
+            return []
+
+        valid_types = {e.value for e in AuditFindingType}
+        valid_severities = {e.value for e in Severity}
+        out: list[AuditFinding] = []
+        for item in parsed.get("extra_findings", [])[:4]:
+            if not isinstance(item, dict):
+                continue
+            ftype = str(item.get("finding_type") or "").strip()
+            sev = str(item.get("severity") or "warning").strip()
+            explanation = str(item.get("explanation") or "").strip()
+            if ftype not in valid_types or sev not in valid_severities or not explanation:
+                continue
+            raw_pid = item.get("related_paper_id")
+            safe_pid = str(raw_pid) if isinstance(raw_pid, str) and raw_pid in snapshot.papers_by_id else None
+            out.append(
+                AuditFinding(
+                    id=str(uuid.uuid4()),
+                    audit_result_id=audit_result_id,
+                    finding_type=AuditFindingType(ftype),
+                    severity=Severity(sev),
+                    excerpt=str(item.get("excerpt") or paragraph[:140]).strip(),
+                    explanation=explanation,
+                    suggestion=str(item.get("suggestion")).strip() if item.get("suggestion") else None,
+                    related_paper_id=safe_pid,
+                    related_claim_id=None,
+                    related_relationship_id=None,
+                    page_number=None,
+                    quote_snippet=None,
+                    is_dismissed=False,
+                    created_at=now,
+                )
+            )
+        return out
+
+    _HEDGING_REWRITES: tuple[tuple[str, str], ...] = (
+        ("undoubtedly", "appears to"),
+        ("definitely", "likely"),
+        ("proves", "indicates"),
+        ("proven", "supported"),
+        ("always", "frequently"),
+        ("never", "rarely"),
+        ("100%", "largely"),
+        ("kesinlikle", "büyük ölçüde"),
+        ("kanıtlamaktadır", "işaret etmektedir"),
+        ("her zaman", "çoğunlukla"),
+        ("şüphesiz", "muhtemelen"),
+        ("asla", "nadiren"),
+    )
+
+    def rewrite_paragraph(
+        self,
+        draft_id: str,
+        req: RewriteParagraphRequest,
+        *,
+        locale: Locale = "en",
+    ) -> RewriteParagraphResponse:
+        active_locale = resolve_locale(explicit=req.locale, default=locale)
+        draft = self.repo.get_draft(draft_id)
+        style_profile = self._resolve_style_profile(req.style_profile_id or draft.style_profile_id)
+        original = req.paragraph_text.strip()
+
+        style_examples: list[str] = []
+        if style_profile is not None:
+            try:
+                q_vec = self.embedder.embed_texts([original])[0]
+                style_hits = self.vector_store.search_style_chunks(
+                    q_vec, style_profile_id=style_profile.id, limit=3
+                )
+                style_examples = [
+                    str(h.get("text") or "").strip()[:220]
+                    for h in style_hits
+                    if str(h.get("text") or "").strip()
+                ]
+            except Exception:
+                style_examples = []
+
+        if req.use_llm and self.chat_client is not None:
+            try:
+                lang_name = "Turkish" if active_locale == "tr" else "English"
+                profile_desc = (
+                    style_profile.system_prompt_summary
+                    if style_profile
+                    else "Academic peer-reviewed prose"
+                )
+                examples_block = (
+                    "\n".join(f"- {ex}" for ex in style_examples)
+                    if style_examples
+                    else "No style chunks indexed"
+                )
+                system_prompt = (
+                    f"You are an academic prose editor writing in {lang_name}. "
+                    f"Rewrite goal: {req.goal}. Preserve ALL citation tokens like [@key] verbatim. "
+                    'Respond ONLY in JSON: {"rewritten_text": "...", "rationale": "...", "changes_summary": ["..."]}.'
+                )
+                user_prompt = (
+                    f"Target Style Profile:\n{profile_desc}\n\n"
+                    f"Author's Past Style Excerpts:\n{examples_block}\n\n"
+                    f"Paragraph to Rewrite:\n{original}"
+                )
+                raw = self.chat_client.complete(system_prompt, user_prompt, json_mode=True, temperature=0.25)
+                parsed = extract_json_object(raw)
+                if parsed and str(parsed.get("rewritten_text") or "").strip():
+                    rewritten = str(parsed["rewritten_text"]).strip()
+                    rationale = str(parsed.get("rationale") or t(active_locale, "rewrite.rule_rationale")).strip()
+                    changes = [
+                        str(c).strip()
+                        for c in (parsed.get("changes_summary") or [])
+                        if str(c).strip()
+                    ]
+                    return RewriteParagraphResponse(
+                        draft_id=draft_id,
+                        original_text=original,
+                        rewritten_text=rewritten,
+                        rationale=rationale,
+                        changes_summary=changes,
+                        style_examples_used=style_examples,
+                        mode_used="llm",
+                        model_used=self.chat_client.model_name,
+                    )
+            except Exception:
+                pass
+
+        # Kural tabanlı deterministik stil & hedging yedeği
+        rewritten = original
+        changes_summary: list[str] = []
+        for bad, good in self._HEDGING_REWRITES:
+            pattern = re.compile(rf"\b{re.escape(bad)}\b", re.IGNORECASE)
+            if pattern.search(rewritten):
+                rewritten = pattern.sub(good, rewritten)
+                changes_summary.append(f"'{bad}' → '{good}'")
+
+        if not changes_summary:
+            changes_summary.append(t(active_locale, "rewrite.no_changes"))
+
+        return RewriteParagraphResponse(
+            draft_id=draft_id,
+            original_text=original,
+            rewritten_text=rewritten,
+            rationale=t(active_locale, "rewrite.rule_rationale"),
+            changes_summary=changes_summary,
+            style_examples_used=style_examples,
+            mode_used="rule_fallback",
+            model_used="style-rule-fallback",
+        )
 
     def _resolve_style_profile(self, style_profile_id: str | None) -> StyleProfile | None:
         if style_profile_id:

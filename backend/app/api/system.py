@@ -18,6 +18,7 @@ from app.models.schemas import (
     HealthResponse,
 )
 from app.pipeline.llm_extractor import LLMExtractor, OpenAICompatibleLLMExtractor
+from app.services.chat_client import ChatLLMClient, OpenAICompatibleChatClient
 
 router = APIRouter(tags=["system"])
 
@@ -41,13 +42,23 @@ def build_llm_extractor(settings: Settings) -> LLMExtractor:
     )
 
 
+def build_chat_client(settings: Settings) -> ChatLLMClient:
+    return OpenAICompatibleChatClient(
+        base_url=settings.llm_base_url,
+        model=settings.llm_model,
+        api_key=settings.llm_api_key,
+    )
+
+
 def refresh_runtime_providers(app: FastAPI, settings: Settings) -> None:
     """Rebuild runtime LLM and embedding clients unless test stubs are explicitly preserved."""
     if getattr(app.state, "preserve_custom_providers", False):
         return
     llm_extractor = build_llm_extractor(settings)
     embedder = build_embedder(settings)
+    chat_client = build_chat_client(settings)
     app.state.embedder = embedder
+    app.state.chat_client = chat_client
     manager = getattr(app.state, "ingestion_manager", None)
     if manager is not None:
         manager.llm_extractor = llm_extractor
@@ -56,6 +67,12 @@ def refresh_runtime_providers(app: FastAPI, settings: Settings) -> None:
         app.state.style_service.embedder = embedder
     if hasattr(app.state, "critic_service"):
         app.state.critic_service.embedder = embedder
+        app.state.critic_service.chat_client = chat_client
+    if hasattr(app.state, "qa_service"):
+        app.state.qa_service.embedder = embedder
+        app.state.qa_service.chat_client = chat_client
+    if hasattr(app.state, "hypothesis_service"):
+        app.state.hypothesis_service.chat_client = chat_client
 
 
 @router.get("/health", response_model=HealthResponse)

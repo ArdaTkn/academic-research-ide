@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.deps import get_graph_service, get_repo, get_request_locale
+from app.api.deps import get_graph_service, get_hypothesis_service, get_repo, get_request_locale
 from app.core.i18n import Locale
 from app.db.sqlite import ResearchRepository
 from app.models.schemas import (
     ContradictionCluster,
+    GapProposalRequest,
+    GapProposalResponse,
     GraphResponse,
     RelationshipDirection,
     ResearchGap,
@@ -14,6 +16,7 @@ from app.models.schemas import (
     VariableMergeRequest,
 )
 from app.services.graph_service import GraphService
+from app.services.hypothesis_service import HypothesisService
 
 router = APIRouter(tags=["graph"])
 
@@ -68,3 +71,12 @@ def merge_variables(
     repo: ResearchRepository = Depends(get_repo),
 ) -> Variable:
     return repo.merge_variables(body.source_variable_ids, body.target_variable_id)
+
+
+@router.post("/graph/gaps/propose", response_model=GapProposalResponse)
+def propose_gap_hypotheses(
+    body: GapProposalRequest,
+    locale: Locale = Depends(get_request_locale),
+    hypothesis_service: HypothesisService = Depends(get_hypothesis_service),
+) -> GapProposalResponse:
+    return hypothesis_service.propose_for_gap(body, locale=locale)

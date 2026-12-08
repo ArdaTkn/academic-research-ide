@@ -15,10 +15,10 @@
 
 ## 2. Mevcut Durum Özeti
 
-- **Aktif Faz:** `Faz 0–9 Tamamlandı (Projeler/Koleksiyonlar, PRISMA Eleme, Satır İçi Düzenleme & DOI/OpenAlex Zenginleştirme, v0.3.0)`
-- **Son Güncelleyen Ajan:** `[Agent-Architect]`, `[Agent-Backend-NLP]`, `[Agent-Frontend-Core]`, `[Agent-QA-Reviewer]`
+- **Aktif Faz:** `Faz 0–10 Tamamlandı (Kanıtlı Q&A, Derin Denetçi & Stil Yeniden Yazım, Boşluk → Hipotez Önerici, v0.4.0)`
+- **Son Güncelleyen Ajan:** `[Agent-Architect]`, `[Agent-Backend-NLP]`, `[Agent-Frontend-Core]`, `[Agent-Graph-Vis]`, `[Agent-Editor-Critic]`, `[Agent-QA-Reviewer]`
 - **Tarih:** `2026-12-08`
-- **Sıradaki İlk Adım:** Faz 10 ("Havuzuna Sor" Kanıtlı Literatür Sohbeti, Derin LLM Denetçi & Stil Uyumlu Yeniden Yazım, Araştırma Boşluğu → Hipotez Önericisi) ve ardından Faz 11 (**Nöron Haritası / Synaptic Neural Literature Map**, Grafik Keşif Araçları, Forest Plot Meta-Analiz & Özet Dashboard) ile Faz 12'nin sırayla yürütülmesi.
+- **Sıradaki İlk Adım:** Faz 11 (**Nöron Haritası / Synaptic Neural Literature Map**, Grafik Keşif Araçları, Forest Plot Meta-Analiz & Özet Dashboard, `v0.5.0`) ve ardından Faz 12 (`v0.6.0`).
 
 ---
 
@@ -131,7 +131,12 @@
 - [x] CrossRef / OpenAlex DOI Zenginleştirici (`metadata_service.py`, `citations.py`, `papers.py`, `IngestionSidebar.tsx`, `PaperDetailDrawer.tsx`): `POST /papers/{id}/enrich-metadata` ve `POST /references/lookup-doi` uçları ile makale künye tamamlama ve hızlı DOI→Referans kaydı eklendi (`ADR-026`, `ADR-027`).
 - [x] Ön Yüz Proje/PRISMA Araçları (`ProjectManagerModal.tsx`, `PrismaSummaryModal.tsx`, `IngestionSidebar.tsx`, `CommandPalette.tsx`, `useWorkspaceStore.ts`, `i18n/{en,tr}.ts`): Proje seçici, PRISMA 2020 akış diyagramı ve yöntem özeti kopyalama tamamlandı.
 
-### Planlanan Sıradaki Fazlar (Faz 10 → Faz 12)
-- [ ] **Faz 10 (`v0.4.0`) — Kanıtlı Literatür Asistanı & Akıllı Denetim:** Hybrid FTS5 + LanceDB "Havuzuna Sor" kanıtlı Q&A sohbeti, iki kademeli Derin LLM Denetçi + `style_chunks` stil uyumlu yeniden yazım, Araştırma Boşluğu → Hipotez & Ölçek Önerisi.
+### Faz 10 — Kanıtlı Literatür Asistanı, Derin Denetçi & Stil Yeniden Yazım, Boşluk → Hipotez Önericisi (`v0.4.0`)
+- [x] Ortak OpenAI-Uyumlu Sohbet İstemcisi & FTS5/Boşluk Sorguları (`services/chat_client.py`, `sqlite.py`, `api/system.py`): `OpenAICompatibleChatClient`, `search_claims_fts()` (`claims_fts` + LIKE yedeği) ve `fetch_gap_context()` eklendi; yapılandırma değişikliklerinde tüm sohbet/denetim servisleri güncellendi (`ADR-028`).
+- [x] Kanıtlı Literatür Q&A (`services/qa_service.py`, `api/assistant.py`, `LiteratureChatDrawer.tsx`, `TopNavBar.tsx`, `CommandPalette.tsx`): `POST /qa/ask` hibrit FTS5 + ilişki + LanceDB `paper_chunks` araması ve tıklanabilir `[s. X]` PDF + `[@key]` kopyalama kartlarıyla eklendi.
+- [x] İki Kademeli Derin Denetçi & `style_chunks` Yeniden Yazım (`services/critic_service.py`, `api/drafts.py`, `AuditDrawer.tsx`, `DraftCriticTab.tsx`): `Fast | Deep` denetim modu (halüsinasyon kaynak süzgeciyle) + `POST /drafts/{id}/rewrite` ve tek tıkla **Paragrafa Uygula** eklendi (`ADR-029`).
+- [x] Boşluk → Hipotez & Ölçek Önericisi (`services/hypothesis_service.py`, `api/graph.py`, `GraphMapTab.tsx`): `POST /graph/gaps/propose` ile araştırma soruları, hipotezler (`H1`–`H3`), önerilen geçerli ölçekler ve **Öneriden Taslak Oluştur** akışı tamamlandı (`ADR-030`).
+
+### Planlanan Sıradaki Fazlar (Faz 11 → Faz 12)
 - [ ] **Faz 11 (`v0.5.0`) — Nöron Haritası (Synaptic Neural Literature Map), Grafik Keşif, Mini Meta-Analiz & Özet Dashboard:** Organik nöron/sinaps literatür ağı (tıklamada 1. ve 2. derece sinyal dalgası yayılımı, kavram+makale+iddia+anlamsal LanceDB bağlantıları), ego-ağ & yıl zaman çizelgesi, SVG/PNG/Mermaid dışa aktarım, seçili ilişki için Forest Plot ve Genel Bakış Dashboard.
 - [ ] **Faz 12 (`v0.6.0`) — Yayın Çıktısı & Gelişmiş PDF İş Akışı:** Çoklu atıf stilleri (IEEE/Chicago/MLA/Vancouver), Word (`.docx`) & LaTeX (`.tex` + `.bib`) dışa aktarım, APA tablo kopyalama, aktif PDF sayfa/metin arama + kenar notları ve uzun PDF parça bazlı çıkarım / izleme klasörü.

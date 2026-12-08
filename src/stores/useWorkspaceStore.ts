@@ -208,6 +208,7 @@ interface WorkspaceState {
   screeningFilter: ScreeningStatus | "all";
   isProjectModalOpen: boolean;
   isPrismaModalOpen: boolean;
+  isChatDrawerOpen: boolean;
 
   setLocale: (locale: UiLocale) => void;
   setActiveTab: (tab: WorkspaceTabId) => void;
@@ -253,6 +254,8 @@ interface WorkspaceState {
   setScreeningFilter: (status: ScreeningStatus | "all") => void;
   setProjectModalOpen: (open: boolean) => void;
   setPrismaModalOpen: (open: boolean) => void;
+  setChatDrawerOpen: (open: boolean) => void;
+  toggleChatDrawer: () => void;
 }
 
 export const useWorkspaceStore = create<WorkspaceState>((set) => ({
@@ -286,6 +289,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   screeningFilter: "all",
   isProjectModalOpen: false,
   isPrismaModalOpen: false,
+  isChatDrawerOpen: false,
 
   setLocale: (locale) => {
     persistLocale(locale);
@@ -480,4 +484,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   setScreeningFilter: (screeningFilter) => set({ screeningFilter }),
   setProjectModalOpen: (isProjectModalOpen) => set({ isProjectModalOpen }),
   setPrismaModalOpen: (isPrismaModalOpen) => set({ isPrismaModalOpen }),
+  setChatDrawerOpen: (isChatDrawerOpen) => set({ isChatDrawerOpen }),
+  toggleChatDrawer: () => set((state) => ({ isChatDrawerOpen: !state.isChatDrawerOpen })),
 }));

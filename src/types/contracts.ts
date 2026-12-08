@@ -369,6 +369,7 @@ export interface AuditParagraphRequest {
   paragraph_text: string;
   style_profile_id?: string | null;
   force_refresh?: boolean;
+  mode?: "fast" | "deep";
   locale?: UiLocale | null;
 }
 
@@ -721,4 +722,105 @@ export interface DoiLookupResponse {
   citation_count: number | null;
   open_access_url: string | null;
   already_existed: boolean;
+}
+
+// --- Faz 10: Grounded Q&A, Deep Critic & Style Rewrite, Gap Proposal ---
+
+export interface ChatHistoryTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface QAAskRequest {
+  question: string;
+  project_id?: string | null;
+  use_llm?: boolean;
+  max_sources?: number;
+  history?: ChatHistoryTurn[];
+  locale?: UiLocale | null;
+}
+
+export interface QACitation {
+  citation_index: number;
+  paper_id: string;
+  paper_title: string;
+  authors: string[];
+  year: number | null;
+  citation_key: string | null;
+  page_number: number;
+  quote_snippet: string;
+  source_type: "claim" | "relationship" | "scale" | "chunk";
+  grounding_status: GroundingStatus;
+  relevance_score: number;
+}
+
+export interface QAAnswerResponse {
+  question: string;
+  answer_markdown: string;
+  citations: QACitation[];
+  mode_used: "llm" | "extractive" | "extractive_fallback";
+  model_used: string;
+  project_id: string | null;
+}
+
+export type RewriteGoal = "style_match" | "academic_tone" | "hedging" | "concise";
+
+export interface RewriteParagraphRequest {
+  paragraph_text: string;
+  style_profile_id?: string | null;
+  goal?: RewriteGoal;
+  use_llm?: boolean;
+  locale?: UiLocale | null;
+}
+
+export interface RewriteParagraphResponse {
+  draft_id: string;
+  original_text: string;
+  rewritten_text: string;
+  rationale: string;
+  changes_summary: string[];
+  style_examples_used: string[];
+  mode_used: "llm" | "rule_fallback";
+  model_used: string;
+}
+
+export interface GapProposalRequest {
+  source_variable_id: string;
+  target_variable_id: string;
+  project_id?: string | null;
+  use_llm?: boolean;
+  locale?: UiLocale | null;
+}
+
+export interface RecommendedScaleItem {
+  scale_id: string;
+  scale_name: string;
+  variable_label: string;
+  paper_id: string;
+  paper_title: string;
+  citation_key: string | null;
+  cronbach_alpha: number | null;
+  item_count: number | null;
+  page_number: number;
+}
+
+export interface ProposedHypothesis {
+  code: string;
+  statement: string;
+  rationale: string;
+  mediator_or_moderator: string | null;
+}
+
+export interface GapProposalResponse {
+  source_variable_id: string;
+  source_label: string;
+  target_variable_id: string;
+  target_label: string;
+  research_questions: string[];
+  hypotheses: ProposedHypothesis[];
+  bridging_variables: string[];
+  recommended_scales: RecommendedScaleItem[];
+  suggested_methodology: string;
+  mode_used: "llm" | "deterministic";
+  model_used: string;
 }

@@ -117,3 +117,15 @@
 ### [2026-12-08] [Faz 9] [ADR-027] Faz 11 Yol Haritasına "Nöron Haritası" (Synaptic Neural Literature Map) Eklenmesi
 - **Karar:** Kullanıcının önerisi doğrultusunda Faz 11 (`v0.5.0`) kapsamına yapısal Dagre nedensellik grafiğini tamamlayan organik bir **Nöron Haritası (Synaptic Neural Literature Map)** görünümü eklendi. Kavramlar, makaleler ve çekirdek iddialar düğüm (nöron), ortak kavram/atıf ve LanceDB anlamsal yakınlıkları ise ağırlıklı sinaptik bağlantı olarak modellenecek; seçilen düğümden 1. ve 2. derece bağlantılara etkileşimli sinyal yayılımı sağlanacaktır.
 - **Gerekçe:** Katı nedensel yönlü grafik (Tab 1) ampirik yol ve çelişki denetimi için idealdir; ancak literatürdeki bütüncül kümelenmeleri, tematik yakınlıkları ve çapraz sıçramaları keşfetmek için nöronal/sinaptik ağ metaforu güçlü bir keşif aracı sunar.
+
+### [2026-12-08] [Faz 10] [ADR-028] Hibrit FTS5 + LanceDB Kanıtlı Literatür Q&A ("Havuzuna Sor")
+- **Karar:** `QAService` (`POST /api/v1/qa/ask`) SQLite `claims_fts`, çıkarılmış `relationships` ve LanceDB `paper_chunks` sonuçlarını aktif proje (`screening_status != 'excluded'`) sınırları içinde birleştirip numaralandırılmış `QACitation` listesi çıkarır. `use_llm=true` olduğunda `OpenAICompatibleChatClient` yalnızca bu pasajlara atıf (`[1]`, `[2]`) yaparak yanıt üretir; LLM kapalı veya erişilemez olduğunda çökmeden deterministik çıkarımsal senteze (`extractive` / `extractive_fallback`) düşer.
+- **Gerekçe:** Literatür havuzuna doğal dille soru sorarken her cümlenin yerel PDF sayfasına kadar tıklanabilir biçimde doğrulanabilmesini ve çevrimdışı ortamda da yanıt alınabilmesini sağlamak.
+
+### [2026-12-08] [Faz 10] [ADR-029] İki Kademeli Derin Denetçi & `style_chunks` Stil Uyumlu Yeniden Yazım
+- **Karar:** `CriticService.audit_paragraph()` için `mode="fast" | "deep"` eklendi; `"deep"` modunda LLM eleştirisinin döndürdüğü `related_paper_id` alanları mutlaka yerel havuz (`papers_by_id`) ile doğrulanır, havuz dışı kimlikler düşürülür. Yeni `POST /drafts/{id}/rewrite` ucu `StyleProfile` ile birlikte LanceDB `style_chunks` koleksiyonundan yazarın kendi geçmiş cümle örneklerini çekerek `[@key]` atıflarını koruyan stil uyumlu öneri üretir; LLM erişilemezse kural tabanlı hedging yumuşatmasına (`rule_fallback`) geçer.
+- **Gerekçe:** Mevcut hızlı denetçiyi korurken derin akıl yürütme isteyen araştırmacılara sıfır halüsinasyon güvenlik ağıyla ikinci kademe eleştiri ve doğrudan uygulanabilir yazım desteği sunmak.
+
+### [2026-12-08] [Faz 10] [ADR-030] Araştırma Boşluğu → Hipotez, Aracı & Ölçek Önericisi
+- **Karar:** `HypothesisService` (`POST /api/v1/graph/gaps/propose`) seçili araştırma boşluğundaki iki değişken için grafikteki ortak komşuları (`bridging_variables`), SQLite'ta gerçekten kayıtlı en yüksek Cronbach `α` / doğrulanmış ölçekleri ve gözlemlenen istatistiksel yöntemleri toplayıp araştırma soruları + test edilebilir hipotezler (`H1`–`H3`) üretir; ön yüzde **Öneriden Taslak Oluştur** tek tıkla taslak editörüne aktarır.
+- **Gerekçe:** Kavram haritasında saptanan boşlukları uydurma ölçek veya literatür üretmeden doğrudan somut araştırma tasarımı ve taslağa dönüştürmek.

@@ -10,7 +10,9 @@ from app.pipeline.worker import IngestionManager
 from app.services.citation_service import CitationService
 from app.services.critic_service import CriticService
 from app.services.graph_service import GraphService
+from app.services.hypothesis_service import HypothesisService
 from app.services.metadata_service import MetadataService
+from app.services.qa_service import QAService
 from app.services.style_service import StyleService
 
 
@@ -56,6 +58,14 @@ def get_citation_service(request: Request) -> CitationService:
 
 def get_metadata_service(request: Request) -> MetadataService:
     return request.app.state.metadata_service  # type: ignore[no-any-return]
+
+
+def get_qa_service(request: Request) -> QAService:
+    return request.app.state.qa_service  # type: ignore[no-any-return]
+
+
+def get_hypothesis_service(request: Request) -> HypothesisService:
+    return request.app.state.hypothesis_service  # type: ignore[no-any-return]
 
 
 def get_request_locale(request: Request) -> Locale:

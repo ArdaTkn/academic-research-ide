@@ -22,6 +22,8 @@ from app.models.schemas import (
     Draft,
     DraftCreateRequest,
     DraftUpdateRequest,
+    RewriteParagraphRequest,
+    RewriteParagraphResponse,
     StyleExtractRequest,
     StyleProfile,
 )
@@ -127,6 +129,16 @@ def audit_draft_paragraph(
     critic_service: CriticService = Depends(get_critic_service),
 ) -> AuditResult:
     return critic_service.audit_paragraph(draft_id, body, locale=locale)
+
+
+@router.post("/drafts/{draft_id}/rewrite", response_model=RewriteParagraphResponse)
+def rewrite_draft_paragraph(
+    draft_id: str,
+    body: RewriteParagraphRequest,
+    locale: Locale = Depends(get_request_locale),
+    critic_service: CriticService = Depends(get_critic_service),
+) -> RewriteParagraphResponse:
+    return critic_service.rewrite_paragraph(draft_id, body, locale=locale)
 
 
 @router.patch("/audit-findings/{finding_id}/dismiss", response_model=AuditFinding)

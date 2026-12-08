@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Background,
   Controls,
@@ -12,9 +12,12 @@ import {
 import {
   AlertTriangle,
   Compass,
+  FilePlus2,
+  FileText,
   FilterX,
   GitCompareArrows,
   GitFork,
+  Lightbulb,
   Loader2,
   Merge,
   PanelRightClose,
@@ -31,7 +34,7 @@ import { computeDagreLayout } from "@/features/graph-map/layout";
 import { VariableMergeModal } from "@/features/graph-map/VariableMergeModal";
 import { useI18n } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
-import type { RelationshipDirection } from "@/types/contracts";
+import type { GapProposalResponse, RelationshipDirection } from "@/types/contracts";
 
 const NODE_TYPES = { concept: ConceptNode };
 
@@ -53,6 +56,7 @@ const EDGE_SIGN: Record<RelationshipDirection, string> = {
 
 export function GraphMapTab() {
   const { t, locale, formatNumber } = useI18n();
+  const queryClient = useQueryClient();
   const graphFilters = useWorkspaceStore((s) => s.graphFilters);
   const setGraphFilters = useWorkspaceStore((s) => s.setGraphFilters);
   const resetGraphFilters = useWorkspaceStore((s) => s.resetGraphFilters);
@@ -70,8 +74,68 @@ export function GraphMapTab() {
   const isGraphInspectorCollapsed = useWorkspaceStore((s) => s.isGraphInspectorCollapsed);
   const setGraphInspectorCollapsed = useWorkspaceStore((s) => s.setGraphInspectorCollapsed);
   const activeProjectId = useWorkspaceStore((s) => s.activeProjectId);
+  const openPdfAtPage = useWorkspaceStore((s) => s.openPdfAtPage);
+  const setActiveTab = useWorkspaceStore((s) => s.setActiveTab);
+  const setSelectedDraftId = useWorkspaceStore((s) => s.setSelectedDraftId);
 
   const [isMergeOpen, setMergeOpen] = useState(false);
+  const [gapProposal, setGapProposal] = useState<GapProposalResponse | null>(null);
+
+  const proposalMutation = useMutation({
+    mutationFn: (pair: [string, string]) =>
+      apiClient.proposeGapHypotheses({
+        source_variable_id: pair[0],
+        target_variable_id: pair[1],
+        project_id: activeProjectId,
+        locale,
+      }),
+    onSuccess: (res) => {
+      setGapProposal(res);
+    },
+  });
+
+  const createDraftFromProposalMutation = useMutation({
+    mutationFn: (proposal: GapProposalResponse) => {
+      const rqBlock = proposal.research_questions.map((q, i) => `${i + 1}. ${q}`).join("\n");
+      const hypBlock = proposal.hypotheses
+        .map((h) => `- **${h.code}:** ${h.statement}\n  - *${h.rationale}*`)
+        .join("\n");
+      const scaleBlock =
+        proposal.recommended_scales.length > 0
+          ? proposal.recommended_scales
+              .map(
+                (s) =>
+                  `- **${s.scale_name}** (${s.variable_label}, ${s.paper_title}, α=${s.cronbach_alpha?.toFixed(2) ?? "—"})`,
+              )
+              .join("\n")
+          : `- ${t("gapProposal.noScales")}`;
+      const md = [
+        `# ${t("gapProposal.draftTitle", { src: proposal.source_label, tgt: proposal.target_label })}`,
+        "",
+        `## ${t("gapProposal.rqs")}`,
+        rqBlock,
+        "",
+        `## ${t("gapProposal.hypotheses")}`,
+        hypBlock,
+        "",
+        `## ${t("gapProposal.method")}`,
+        proposal.suggested_methodology,
+        "",
+        `## ${t("gapProposal.scales", { count: proposal.recommended_scales.length })}`,
+        scaleBlock,
+      ].join("\n");
+      return apiClient.createDraft({
+        title: t("gapProposal.draftTitle", { src: proposal.source_label, tgt: proposal.target_label }),
+        content_markdown: md,
+        project_id: activeProjectId,
+      });
+    },
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: ["drafts"] });
+      setSelectedDraftId(created.id);
+      setActiveTab("draft");
+    },
+  });
 
   const graphQuery = useQuery({
     queryKey: [
@@ -553,46 +617,179 @@ export function GraphMapTab() {
             )}
 
             {graphInspectorTab === "gaps" && (
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 {!data || data.gaps.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
                     {t("graph.gapsEmpty")}
                   </div>
                 ) : (
-                  data.gaps.map((gap) => {
-                    const isSelected =
-                      selectedGapPair &&
-                      selectedGapPair[0] === gap.source_variable_id &&
-                      selectedGapPair[1] === gap.target_variable_id;
-                    return (
-                      <button
-                        key={`${gap.source_variable_id}::${gap.target_variable_id}`}
-                        type="button"
-                        onClick={() => setSelectedGapPair([gap.source_variable_id, gap.target_variable_id])}
-                        className={`w-full rounded-xl border p-3 text-left text-xs transition ${
-                          isSelected
-                            ? "border-sky-400 bg-sky-50/70"
-                            : "border-slate-200 bg-white hover:border-sky-200 hover:bg-slate-50"
-                        }`}
-                      >
+                  <>
+                    <div className="space-y-2">
+                      {data.gaps.map((gap) => {
+                        const isSelected =
+                          selectedGapPair &&
+                          selectedGapPair[0] === gap.source_variable_id &&
+                          selectedGapPair[1] === gap.target_variable_id;
+                        return (
+                          <div
+                            key={`${gap.source_variable_id}::${gap.target_variable_id}`}
+                            onClick={() =>
+                              setSelectedGapPair([gap.source_variable_id, gap.target_variable_id])
+                            }
+                            className={`cursor-pointer rounded-xl border p-3 text-left text-xs transition ${
+                              isSelected
+                                ? "border-sky-400 bg-sky-50/70"
+                                : "border-slate-200 bg-white hover:border-sky-200 hover:bg-slate-50"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-slate-900">
+                                {gap.source_label} ↔ {gap.target_label}
+                              </span>
+                              <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-800 tabular-nums">
+                                {t("graph.gapScoreBadge", {
+                                  score: formatNumber(gap.gap_score, {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  }),
+                                })}
+                              </span>
+                            </div>
+                            <div className="mt-1.5 flex gap-3 text-[11px] text-slate-600 tabular-nums">
+                              <span>{t("graph.gapNeighbors", { count: gap.co_occurrence_neighbors })}</span>
+                              <span>{t("graph.gapDirectStudies", { count: gap.direct_study_count })}</span>
+                            </div>
+                            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">{gap.rationale}</p>
+                            <div className="mt-2 flex justify-end">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedGapPair([gap.source_variable_id, gap.target_variable_id]);
+                                  proposalMutation.mutate([
+                                    gap.source_variable_id,
+                                    gap.target_variable_id,
+                                  ]);
+                                }}
+                                disabled={proposalMutation.isPending}
+                                className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-800 hover:bg-indigo-100"
+                              >
+                                <Lightbulb className="h-3 w-3" />
+                                <span>{t("gapProposal.button")}</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {proposalMutation.isPending && (
+                      <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                        <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+                        <span>{t("gapProposal.loading")}</span>
+                      </div>
+                    )}
+
+                    {gapProposal && (
+                      <div className="space-y-3 rounded-xl border border-indigo-300 bg-indigo-50/40 p-3.5 text-xs">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-slate-900">
-                            {gap.source_label} ↔ {gap.target_label}
+                          <span className="font-semibold text-indigo-950">
+                            {gapProposal.source_label} → {gapProposal.target_label}
                           </span>
-                          <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-800 tabular-nums">
-                            {t("graph.gapScoreBadge", {
-                              score: formatNumber(gap.gap_score, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-                            })}
+                          <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
+                            {gapProposal.mode_used}
                           </span>
                         </div>
-                        <div className="mt-1.5 flex gap-3 text-[11px] text-slate-600 tabular-nums">
-                          <span>{t("graph.gapNeighbors", { count: gap.co_occurrence_neighbors })}</span>
-                          <span>{t("graph.gapDirectStudies", { count: gap.direct_study_count })}</span>
+
+                        <div>
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                            {t("gapProposal.rqs")}
+                          </div>
+                          <ul className="mt-1 space-y-1 text-[11px] text-slate-800">
+                            {gapProposal.research_questions.map((q) => (
+                              <li key={q}>• {q}</li>
+                            ))}
+                          </ul>
                         </div>
-                        <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">{gap.rationale}</p>
-                      </button>
-                    );
-                  })
+
+                        <div>
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                            {t("gapProposal.hypotheses")}
+                          </div>
+                          <div className="mt-1 space-y-1.5">
+                            {gapProposal.hypotheses.map((h) => (
+                              <div key={h.code} className="rounded-lg border border-slate-200 bg-white p-2 text-[11px]">
+                                <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-900">
+                                  <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] text-indigo-800">
+                                    {h.code}
+                                  </span>
+                                  <span>{h.statement}</span>
+                                </div>
+                                {h.mediator_or_moderator && (
+                                  <span className="mt-1 inline-block rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-800">
+                                    {t("gapProposal.mediatorTag", { name: h.mediator_or_moderator })}
+                                  </span>
+                                )}
+                                <p className="mt-1 text-slate-600">{h.rationale}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                            {t("gapProposal.method")}
+                          </div>
+                          <p className="mt-1 text-[11px] text-slate-700">{gapProposal.suggested_methodology}</p>
+                        </div>
+
+                        <div>
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                            {t("gapProposal.scales", { count: gapProposal.recommended_scales.length })}
+                          </div>
+                          {gapProposal.recommended_scales.length === 0 ? (
+                            <p className="mt-1 text-[11px] text-slate-500">{t("gapProposal.noScales")}</p>
+                          ) : (
+                            <ul className="mt-1 space-y-1">
+                              {gapProposal.recommended_scales.map((sc) => (
+                                <li
+                                  key={sc.scale_id}
+                                  className="flex items-center justify-between gap-2 rounded border border-slate-200 bg-white px-2.5 py-1.5 text-[11px]"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="truncate font-medium text-slate-900">{sc.scale_name}</div>
+                                    <div className="text-[10px] text-slate-500">
+                                      {sc.variable_label} · α={sc.cronbach_alpha !== null ? sc.cronbach_alpha.toFixed(2) : "—"}
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openPdfAtPage(sc.paper_id, sc.page_number, sc.scale_name, sc.paper_title)
+                                    }
+                                    className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700"
+                                  >
+                                    <FileText className="h-3 w-3" />
+                                    <span>{t("common.pageShort", { page: sc.page_number })}</span>
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={createDraftFromProposalMutation.isPending}
+                          onClick={() => createDraftFromProposalMutation.mutate(gapProposal)}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                        >
+                          <FilePlus2 className="h-3.5 w-3.5" />
+                          <span>{t("gapProposal.createDraft")}</span>
+                        </button>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}

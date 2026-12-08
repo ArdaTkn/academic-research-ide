@@ -2,6 +2,7 @@ import {
   AlertCircle,
   AlertTriangle,
   BookOpen,
+  Check,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -11,11 +12,19 @@ import {
   RefreshCw,
   ShieldAlert,
   Sparkles,
+  Wand2,
 } from "lucide-react";
 import { useState } from "react";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
-import type { AuditFinding, AuditFindingType, AuditOverallStatus, AuditResult } from "@/types/contracts";
+import type {
+  AuditFinding,
+  AuditFindingType,
+  AuditOverallStatus,
+  AuditResult,
+  RewriteGoal,
+  RewriteParagraphResponse,
+} from "@/types/contracts";
 
 const STATUS_STYLE: Record<AuditOverallStatus, { key: TranslationKey; cls: string }> = {
   supported: { key: "audit.status.supported", cls: "border-emerald-200 bg-emerald-50 text-emerald-800" },
@@ -58,9 +67,16 @@ interface AuditDrawerProps {
   auditResult: AuditResult | null;
   isAuditing: boolean;
   auditError: string | null;
+  auditMode?: "fast" | "deep";
+  onChangeAuditMode?: (mode: "fast" | "deep") => void;
   onAudit: (forceRefresh: boolean) => void;
   onDismissFinding: (finding: AuditFinding) => void;
   onInsertCitation?: (paperId: string, pageNumber: number | null) => void;
+  rewriteResult?: RewriteParagraphResponse | null;
+  isRewriting?: boolean;
+  onRewrite?: (goal: RewriteGoal) => void;
+  onApplyRewrite?: (rewrittenText: string) => void;
+  onDismissRewrite?: () => void;
   width?: number;
   isCollapsed?: boolean;
 }
@@ -71,9 +87,16 @@ export function AuditDrawer({
   auditResult,
   isAuditing,
   auditError,
+  auditMode = "fast",
+  onChangeAuditMode,
   onAudit,
   onDismissFinding,
   onInsertCitation,
+  rewriteResult = null,
+  isRewriting = false,
+  onRewrite,
+  onApplyRewrite,
+  onDismissRewrite,
   width = 400,
   isCollapsed = false,
 }: AuditDrawerProps) {
@@ -81,6 +104,7 @@ export function AuditDrawer({
   const focusPaperDetail = useWorkspaceStore((s) => s.focusPaperDetail);
   const openPdfAtPage = useWorkspaceStore((s) => s.openPdfAtPage);
   const [showDismissed, setShowDismissed] = useState(false);
+  const [rewriteGoal, setRewriteGoal] = useState<RewriteGoal>("style_match");
 
   const visibleFindings = (auditResult?.findings ?? []).filter(
     (f) => showDismissed || !f.is_dismissed
@@ -94,7 +118,7 @@ export function AuditDrawer({
       style={{ width }}
       className="flex shrink-0 flex-col border-l border-slate-200 bg-white"
     >
-      <div className="border-b border-slate-200 px-5 py-3.5">
+      <div className="space-y-2.5 border-b border-slate-200 px-5 py-3.5">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
@@ -105,19 +129,119 @@ export function AuditDrawer({
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={isAuditing || !activeParagraphText.trim()}
-            onClick={() => onAudit(Boolean(auditResult))}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white shadow-2xs hover:bg-indigo-700 disabled:opacity-50"
-          >
-            {isAuditing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-            <span>{auditResult ? t("audit.reaudit") : t("audit.audit")}</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            {onChangeAuditMode && (
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[10px]">
+                {(["fast", "deep"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => onChangeAuditMode(mode)}
+                    className={`rounded-md px-2 py-0.5 font-medium transition ${
+                      auditMode === mode
+                        ? "bg-white text-indigo-700 shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {mode === "fast" ? t("audit.modeFast") : t("audit.modeDeep")}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={isAuditing || !activeParagraphText.trim()}
+              onClick={() => onAudit(Boolean(auditResult))}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white shadow-2xs hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {isAuditing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+              <span>{auditResult ? t("audit.reaudit") : t("audit.audit")}</span>
+            </button>
+          </div>
         </div>
+
+        {onRewrite && activeParagraphText.trim() && (
+          <div className="flex items-center gap-1.5 pt-0.5">
+            <select
+              value={rewriteGoal}
+              onChange={(e) => setRewriteGoal(e.target.value as RewriteGoal)}
+              className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-700 focus:border-indigo-500 focus:bg-white focus:outline-none"
+            >
+              <option value="style_match">{t("rewrite.goal.style_match")}</option>
+              <option value="hedging">{t("rewrite.goal.hedging")}</option>
+              <option value="academic_tone">{t("rewrite.goal.academic_tone")}</option>
+              <option value="concise">{t("rewrite.goal.concise")}</option>
+            </select>
+            <button
+              type="button"
+              disabled={isRewriting}
+              onClick={() => onRewrite(rewriteGoal)}
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
+            >
+              {isRewriting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
+              <span>{isRewriting ? t("rewrite.rewriting") : t("rewrite.button")}</span>
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto p-4">
+        {rewriteResult && (
+          <div className="mb-4 space-y-2.5 rounded-xl border border-indigo-300 bg-indigo-50/40 p-3.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-indigo-900">
+                <Wand2 className="h-3.5 w-3.5 text-indigo-600" />
+                <span>{t("rewrite.previewTitle")}</span>
+              </span>
+              <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
+                {rewriteResult.model_used}
+              </span>
+            </div>
+
+            <div className="rounded-lg border border-slate-200 bg-white p-2.5 font-academic text-[13px] leading-relaxed text-slate-900">
+              {rewriteResult.rewritten_text}
+            </div>
+
+            <p className="text-[11px] text-slate-600">{rewriteResult.rationale}</p>
+
+            {rewriteResult.changes_summary.length > 0 && (
+              <ul className="space-y-0.5 text-[10px] text-slate-600">
+                {rewriteResult.changes_summary.map((ch) => (
+                  <li key={ch}>• {ch}</li>
+                ))}
+              </ul>
+            )}
+
+            {rewriteResult.style_examples_used.length > 0 && (
+              <div className="text-[10px] font-medium text-indigo-700">
+                {t("rewrite.styleRefs", { count: rewriteResult.style_examples_used.length })}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-1.5 pt-1">
+              {onDismissRewrite && (
+                <button
+                  type="button"
+                  onClick={onDismissRewrite}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-600 hover:bg-slate-50"
+                >
+                  {t("rewrite.dismissButton")}
+                </button>
+              )}
+              {onApplyRewrite && (
+                <button
+                  type="button"
+                  onClick={() => onApplyRewrite(rewriteResult.rewritten_text)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1 text-[11px] font-medium text-white hover:bg-indigo-700"
+                >
+                  <Check className="h-3 w-3" />
+                  <span>{t("rewrite.applyButton")}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         {auditError && (
           <div className="mb-3 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />

@@ -1,7 +1,7 @@
 # SCHEMA_AND_CONTRACTS.md — Tek Hakikat Kaynağı (Single Source of Truth)
 
 > **Proje:** Academic Research IDE (Tauri v2 + React/TypeScript + Python FastAPI + SQLite/LanceDB)  
-> **Son Güncelleme:** 2026-12-08 | **Faz:** Faz 9 (Projeler, PRISMA Eleme, Satır İçi Düzenleme & DOI/OpenAlex Zenginleştirme) | **Sorumlu:** `[Agent-Architect]`  
+> **Son Güncelleme:** 2026-12-08 | **Faz:** Faz 10 (Kanıtlı Literatür Q&A, Derin Denetçi & Stil Yeniden Yazım, Boşluk → Hipotez) | **Sorumlu:** `[Agent-Architect]`  
 > **Kural:** Tüm ajanlar ve LLM oturumları veritabanı, Pydantic v2, FastAPI HTTP/SSE ve TypeScript tiplerini yalnızca bu dosyadaki tanımlara birebir sadık kalarak üretir. Şema değişikliği gerektiğinde önce bu dosya güncellenir, ardından `DECISION_LOG.md` içine kayıt düşülür.
 
 ---
@@ -1622,3 +1622,15 @@ export interface PdfPageRenderResponse {
 - **CrossRef / OpenAlex Meta Veri Zenginleştirme (`backend/app/services/metadata_service.py`):**
   - `POST /papers/{paper_id}/enrich-metadata` → `MetadataEnrichResponse` (önce DOI, yoksa başlık benzerliği `>= 0.80`; yalnızca eksik alanları doldurur; ağ yoksa `source="none"` döner)
   - `POST /references/lookup-doi` (201) → `DoiLookupResponse` (CrossRef → OpenAlex yedeği; `external_references` kaydı oluşturur veya mevcut olanı döner).
+
+---
+
+## 11. Bölüm J — Kanıtlı Literatür Q&A, Derin Denetçi, Stil Uyumlu Yeniden Yazım & Hipotez Önerici (Faz 10)
+
+- **Havuzuna Sor / Kanıtlı Q&A (`backend/app/api/assistant.py`, `qa_service.py`):**
+  - `POST /qa/ask` (`QAAskRequest` → `QAAnswerResponse`): `claims_fts`, `relationships` ve `paper_chunks` (LanceDB) kaynaklarını proje kapsamına (`screening_status != 'excluded'`) göre hibrit arar; `citations` dizisi gerçek `paper_id` + `page_number` içerir. `use_llm=true` iken LLM yanıt veremezse deterministik çıkarımsal senteze (`mode_used="extractive_fallback"`) düşer.
+- **İki Kademeli Derin Denetçi & Stil Uyumlu Yeniden Yazım (`backend/app/api/drafts.py`, `critic_service.py`):**
+  - `POST /drafts/{draft_id}/audit` artık `mode: "fast" | "deep"` kabul eder; `"deep"` modunda ikinci aşama LLM eleştirisi çalışır ve halüsinasyon `related_paper_id` değerleri havuz doğrulamasıyla elenir.
+  - `POST /drafts/{draft_id}/rewrite` (`RewriteParagraphRequest` → `RewriteParagraphResponse`): `style_profiles` ve LanceDB `style_chunks` örneklerini kullanarak paragrafı kullanıcının akademik üslubuna uygun revize eder (`[@key]` atıf tokenlarını korur); LLM yoksa deterministik kesinlik-yumuşatma (`rule_fallback`) uygular.
+- **Araştırma Boşluğu → Hipotez & Ölçek Önericisi (`backend/app/api/graph.py`, `hypothesis_service.py`):**
+  - `POST /graph/gaps/propose` (`GapProposalRequest` → `GapProposalResponse`): İki değişken arasındaki ortak komşu aracıları, havuzdaki geçerli ölçekleri (`Cronbach α` sıralı) ve gözlemlenen yöntemleri temel alarak araştırma soruları, test edilebilir hipotezler (`H1`, `H2`, `H3`) ve yöntem önerisi döner.

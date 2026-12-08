@@ -7,6 +7,7 @@ import {
   GitMerge,
   Languages,
   Maximize2,
+  MessageSquareText,
   PanelLeft,
   Search,
   Settings,
@@ -45,6 +46,7 @@ export function CommandPalette() {
   const setActiveProjectId = useWorkspaceStore((s) => s.setActiveProjectId);
   const setProjectModalOpen = useWorkspaceStore((s) => s.setProjectModalOpen);
   const setPrismaModalOpen = useWorkspaceStore((s) => s.setPrismaModalOpen);
+  const setChatDrawerOpen = useWorkspaceStore((s) => s.setChatDrawerOpen);
 
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -137,6 +139,13 @@ export function CommandPalette() {
             .then((updated) => queryClient.setQueryData(["config"], updated))
             .catch(() => {});
         },
+      },
+      {
+        id: "act-qa",
+        group: "actions",
+        label: t("cmd.action.openQa"),
+        icon: MessageSquareText,
+        onSelect: () => setChatDrawerOpen(true),
       },
       {
         id: "act-projects",
@@ -238,6 +247,7 @@ export function CommandPalette() {
     queryClient,
     setActiveProjectId,
     setActiveTab,
+    setChatDrawerOpen,
     setLocale,
     setPrismaModalOpen,
     setProjectModalOpen,

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Minimize2 } from "lucide-react";
 import { CommandPalette } from "@/components/CommandPalette";
+import { LiteratureChatDrawer } from "@/components/LiteratureChatDrawer";
 import { PaperDetailDrawer } from "@/components/PaperDetailDrawer";
 import { PdfReaderPanel } from "@/components/PdfReaderPanel";
 import { PrismaSummaryModal } from "@/components/PrismaSummaryModal";
@@ -118,6 +119,7 @@ export default function App() {
         </div>
 
         <PaperDetailDrawer />
+        <LiteratureChatDrawer />
         <SettingsModal />
         <ProjectManagerModal />
         <PrismaSummaryModal />

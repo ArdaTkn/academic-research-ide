@@ -2330,3 +2330,181 @@ class ResearchRepository:
             row = conn.execute("SELECT * FROM relationships WHERE id = ?", (relationship_id,)).fetchone()
         assert row is not None
         return self._row_to_relationship(row)
+
+    # --- Faz 10: Kanıtlı Q&A ve Hipotez Önerici Yardımcıları ---
+
+    def list_allowed_paper_ids(self, project_id: str | None = None) -> set[str] | None:
+        """Return non-excluded paper IDs for a project, or None for full pool."""
+        if not project_id:
+            return None
+        with self.db.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT paper_id FROM project_papers
+                WHERE project_id = ? AND screening_status != 'excluded'
+                """,
+                (project_id,),
+            ).fetchall()
+        return {str(r["paper_id"]) for r in rows}
+
+    def search_claims_fts(
+        self,
+        query: str,
+        *,
+        project_id: str | None = None,
+        limit: int = 8,
+    ) -> list[dict[str, Any]]:
+        """Query claims_fts with project scoping and clean LIKE fallback."""
+        tokens = [tok.strip(".,!?;:\"'()[]{}").lower() for tok in query.split()]
+        tokens = [t for t in tokens if len(t) >= 3][:8]
+        if not tokens:
+            return []
+
+        join_proj = (
+            "JOIN project_papers pp ON pp.paper_id = c.paper_id AND pp.project_id = ? AND pp.screening_status != 'excluded'"
+            if project_id
+            else ""
+        )
+        proj_params: list[Any] = [project_id] if project_id else []
+
+        with self.db.connect() as conn:
+            rows: list[sqlite3.Row] = []
+            fts_expr = " OR ".join(f'"{t.replace(chr(34), "")}"' for t in tokens)
+            try:
+                rows = conn.execute(
+                    f"""
+                    SELECT c.*, p.title AS paper_title, p.authors_json, p.year, p.citation_key
+                    FROM claims_fts f
+                    JOIN claims c ON c.id = f.claim_id
+                    JOIN papers p ON p.id = c.paper_id
+                    {join_proj}
+                    WHERE p.ingestion_status = 'completed'
+                      AND claims_fts MATCH ?
+                    ORDER BY rank
+                    LIMIT ?
+                    """,
+                    [*proj_params, fts_expr, limit],
+                ).fetchall()
+            except sqlite3.OperationalError:
+                rows = []
+
+            if not rows:
+                like_clauses = " OR ".join(
+                    "(LOWER(c.claim_text) LIKE ? OR LOWER(COALESCE(c.quote_snippet, '')) LIKE ?)"
+                    for _ in tokens[:4]
+                )
+                like_params: list[Any] = []
+                for tok in tokens[:4]:
+                    pat = f"%{tok}%"
+                    like_params.extend([pat, pat])
+                rows = conn.execute(
+                    f"""
+                    SELECT c.*, p.title AS paper_title, p.authors_json, p.year, p.citation_key
+                    FROM claims c
+                    JOIN papers p ON p.id = c.paper_id
+                    {join_proj}
+                    WHERE p.ingestion_status = 'completed'
+                      AND ({like_clauses})
+                    ORDER BY c.grounding_score DESC, c.confidence_score DESC
+                    LIMIT ?
+                    """,
+                    [*proj_params, *like_params, limit],
+                ).fetchall()
+
+        return [dict(r) for r in rows]
+
+    def fetch_gap_context(
+        self,
+        source_variable_id: str,
+        target_variable_id: str,
+        *,
+        project_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Gather validated neighborhood, scales, and methods around a research gap pair."""
+        src = self.get_variable(source_variable_id)
+        tgt = self.get_variable(target_variable_id)
+        excl_join = (
+            "JOIN project_papers pp ON pp.paper_id = p.id AND pp.project_id = ? AND pp.screening_status != 'excluded'"
+            if project_id
+            else ""
+        )
+        proj_params: list[Any] = [project_id] if project_id else []
+
+        with self.db.connect() as conn:
+            rel_rows = conn.execute(
+                f"""
+                SELECT r.*, p.title AS paper_title, p.statistical_methods_json
+                FROM relationships r
+                JOIN papers p ON p.id = r.paper_id
+                {excl_join}
+                WHERE r.source_variable_id IN (?, ?) OR r.target_variable_id IN (?, ?)
+                """,
+                [*proj_params, source_variable_id, target_variable_id, source_variable_id, target_variable_id],
+            ).fetchall()
+
+            src_neighbors: set[str] = set()
+            tgt_neighbors: set[str] = set()
+            direct_count = 0
+            method_counts: dict[str, int] = {}
+
+            for r in rel_rows:
+                s_id = r["source_variable_id"]
+                t_id = r["target_variable_id"]
+                if (s_id == source_variable_id and t_id == target_variable_id) or (
+                    s_id == target_variable_id and t_id == source_variable_id
+                ):
+                    direct_count += 1
+                if s_id == source_variable_id and t_id != target_variable_id:
+                    src_neighbors.add(t_id)
+                if t_id == source_variable_id and s_id != target_variable_id:
+                    src_neighbors.add(s_id)
+                if s_id == target_variable_id and t_id != source_variable_id:
+                    tgt_neighbors.add(t_id)
+                if t_id == target_variable_id and s_id != source_variable_id:
+                    tgt_neighbors.add(s_id)
+
+                if r["statistical_method"]:
+                    m = str(r["statistical_method"]).strip()
+                    if m:
+                        method_counts[m] = method_counts.get(m, 0) + 1
+                for m in json.loads(r["statistical_methods_json"] or "[]"):
+                    if isinstance(m, str) and m.strip():
+                        method_counts[m.strip()] = method_counts.get(m.strip(), 0) + 1
+
+            common_ids = sorted(src_neighbors & tgt_neighbors)
+            bridging_labels: list[str] = []
+            if common_ids:
+                placeholders = ",".join("?" for _ in common_ids)
+                vrows = conn.execute(
+                    f"SELECT display_label FROM variables WHERE id IN ({placeholders}) ORDER BY display_label",
+                    common_ids,
+                ).fetchall()
+                bridging_labels = [str(vr["display_label"]) for vr in vrows]
+
+            scale_rows = conn.execute(
+                f"""
+                SELECT s.*, v.display_label AS variable_label, p.title AS paper_title, p.citation_key
+                FROM scales s
+                JOIN papers p ON p.id = s.paper_id
+                LEFT JOIN variables v ON v.id = s.variable_id
+                {excl_join}
+                WHERE s.variable_id IN (?, ?)
+                ORDER BY
+                    CASE WHEN s.grounding_status = 'verified' THEN 0 ELSE 1 END ASC,
+                    (s.cronbach_alpha IS NULL) ASC,
+                    s.cronbach_alpha DESC,
+                    s.name ASC
+                LIMIT 8
+                """,
+                [*proj_params, source_variable_id, target_variable_id],
+            ).fetchall()
+
+        top_methods = [k for k, _ in sorted(method_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:4]]
+        return {
+            "source": src,
+            "target": tgt,
+            "direct_count": direct_count,
+            "bridging_labels": bridging_labels,
+            "scales": [dict(r) for r in scale_rows],
+            "top_methods": top_methods,
+        }

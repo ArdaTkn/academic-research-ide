@@ -20,6 +20,8 @@ import type {
   DraftCreateRequest,
   DraftUpdateRequest,
   ExternalReference,
+  GapProposalRequest,
+  GapProposalResponse,
   GraphResponse,
   HealthResponse,
   IngestionJob,
@@ -38,10 +40,14 @@ import type {
   ProjectPaperRemoveResponse,
   ProjectPrismaSummary,
   ProjectUpdateRequest,
+  QAAnswerResponse,
+  QAAskRequest,
   Relationship,
   RelationshipDirection,
   RelationshipUpdateRequest,
   ResearchGap,
+  RewriteParagraphRequest,
+  RewriteParagraphResponse,
   Scale,
   ScaleMatrixFilter,
   ScaleMatrixResponse,
@@ -692,6 +698,41 @@ export const apiClient = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ doi }),
+    });
+  },
+
+  // --- Faz 10: Grounded Q&A, Rewrite & Gap Hypothesis Proposal ---
+
+  askLiteraturePool(payload: QAAskRequest): Promise<QAAnswerResponse> {
+    const locale = payload.locale ?? useWorkspaceStore.getState().locale;
+    return requestJson<QAAnswerResponse>("/qa/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, locale }),
+    });
+  },
+
+  rewriteDraftParagraph(
+    draft_id: string,
+    payload: RewriteParagraphRequest,
+  ): Promise<RewriteParagraphResponse> {
+    const locale = payload.locale ?? useWorkspaceStore.getState().locale;
+    return requestJson<RewriteParagraphResponse>(
+      `/drafts/${encodeURIComponent(draft_id)}/rewrite`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, locale }),
+      },
+    );
+  },
+
+  proposeGapHypotheses(payload: GapProposalRequest): Promise<GapProposalResponse> {
+    const locale = payload.locale ?? useWorkspaceStore.getState().locale;
+    return requestJson<GapProposalResponse>("/graph/gaps/propose", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, locale }),
     });
   },
 };
