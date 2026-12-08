@@ -4,6 +4,7 @@ import { apiClient, getBackendDiagnostics, restartBackend } from "@/api/client";
 import { useI18n } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import type { BackendDiagnostics } from "@/types/contracts";
+import { APP_VERSION } from "@/version";
 
 interface StartupReadinessGateProps {
   children: ReactNode;
@@ -156,7 +157,12 @@ export function StartupReadinessGate({
               <BookOpenCheck className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-base font-semibold text-slate-900">{t("startup.title")}</h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-semibold text-slate-900">{t("startup.title")}</h1>
+                <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700">
+                  v{APP_VERSION}
+                </span>
+              </div>
               <p className="mt-0.5 text-xs text-slate-500">{t("startup.subtitle")}</p>
             </div>
           </div>

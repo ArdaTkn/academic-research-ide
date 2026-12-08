@@ -9,6 +9,70 @@ import type {
 
 export const LOCALE_STORAGE_KEY = "academic_research_ide.locale";
 export const THEME_STORAGE_KEY = "academic_research_ide.theme";
+export const LAYOUT_STORAGE_KEY = "academic_research_ide.layout";
+
+export type EditorFont = "sans" | "serif";
+export type DraftViewMode = "edit" | "split" | "preview";
+
+interface PersistedLayoutPrefs {
+  sidebarWidth: number;
+  pdfPanelWidth: number;
+  graphInspectorWidth: number;
+  auditDrawerWidth: number;
+  editorFont: EditorFont;
+  draftViewMode: DraftViewMode;
+}
+
+const DEFAULT_LAYOUT_PREFS: PersistedLayoutPrefs = {
+  sidebarWidth: 300,
+  pdfPanelWidth: 440,
+  graphInspectorWidth: 420,
+  auditDrawerWidth: 400,
+  editorFont: "sans",
+  draftViewMode: "edit",
+};
+
+function clampWidth(val: number, min: number, max: number): number {
+  if (!Number.isFinite(val)) return min;
+  return Math.max(min, Math.min(max, Math.round(val)));
+}
+
+function getInitialLayoutPrefs(): PersistedLayoutPrefs {
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage?.getItem?.(LAYOUT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<PersistedLayoutPrefs>;
+        return {
+          sidebarWidth: clampWidth(parsed.sidebarWidth ?? DEFAULT_LAYOUT_PREFS.sidebarWidth, 220, 480),
+          pdfPanelWidth: clampWidth(parsed.pdfPanelWidth ?? DEFAULT_LAYOUT_PREFS.pdfPanelWidth, 320, 720),
+          graphInspectorWidth: clampWidth(parsed.graphInspectorWidth ?? DEFAULT_LAYOUT_PREFS.graphInspectorWidth, 300, 640),
+          auditDrawerWidth: clampWidth(parsed.auditDrawerWidth ?? DEFAULT_LAYOUT_PREFS.auditDrawerWidth, 300, 620),
+          editorFont: parsed.editorFont === "serif" ? "serif" : "sans",
+          draftViewMode:
+            parsed.draftViewMode === "split" || parsed.draftViewMode === "preview"
+              ? parsed.draftViewMode
+              : "edit",
+        };
+      }
+    } catch {
+      // Ignore storage access or parse restrictions
+    }
+  }
+  return { ...DEFAULT_LAYOUT_PREFS };
+}
+
+function persistLayoutPrefs(prefs: PersistedLayoutPrefs): void {
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage?.setItem?.(LAYOUT_STORAGE_KEY, JSON.stringify(prefs));
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }
+}
+
+const initialLayout = getInitialLayoutPrefs();
 
 function getInitialLocale(): UiLocale {
   if (typeof window !== "undefined") {
@@ -133,6 +197,16 @@ interface WorkspaceState {
   pdfViewer: PdfViewerTarget | null;
   isSettingsOpen: boolean;
   isSidebarCollapsed: boolean;
+  sidebarWidth: number;
+  pdfPanelWidth: number;
+  graphInspectorWidth: number;
+  auditDrawerWidth: number;
+  editorFont: EditorFont;
+  draftViewMode: DraftViewMode;
+  isGraphInspectorCollapsed: boolean;
+  isAuditDrawerCollapsed: boolean;
+  isZenMode: boolean;
+  isCommandPaletteOpen: boolean;
 
   setLocale: (locale: UiLocale) => void;
   setTheme: (theme: UiTheme) => void;
@@ -165,6 +239,17 @@ interface WorkspaceState {
   closePdfViewer: () => void;
   setSettingsOpen: (open: boolean) => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
+  setSidebarWidth: (width: number) => void;
+  setPdfPanelWidth: (width: number) => void;
+  setGraphInspectorWidth: (width: number) => void;
+  setAuditDrawerWidth: (width: number) => void;
+  setEditorFont: (font: EditorFont) => void;
+  setDraftViewMode: (mode: DraftViewMode) => void;
+  setGraphInspectorCollapsed: (collapsed: boolean) => void;
+  setAuditDrawerCollapsed: (collapsed: boolean) => void;
+  setZenMode: (zen: boolean) => void;
+  toggleZenMode: () => void;
+  setCommandPaletteOpen: (open: boolean) => void;
 }
 
 export const useWorkspaceStore = create<WorkspaceState>((set) => ({
@@ -185,6 +270,16 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   pdfViewer: null,
   isSettingsOpen: false,
   isSidebarCollapsed: false,
+  sidebarWidth: initialLayout.sidebarWidth,
+  pdfPanelWidth: initialLayout.pdfPanelWidth,
+  graphInspectorWidth: initialLayout.graphInspectorWidth,
+  auditDrawerWidth: initialLayout.auditDrawerWidth,
+  editorFont: initialLayout.editorFont,
+  draftViewMode: initialLayout.draftViewMode,
+  isGraphInspectorCollapsed: false,
+  isAuditDrawerCollapsed: false,
+  isZenMode: false,
+  isCommandPaletteOpen: false,
 
   setLocale: (locale) => {
     persistLocale(locale);
@@ -301,4 +396,85 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
 
   setSettingsOpen: (isSettingsOpen) => set({ isSettingsOpen }),
   setSidebarCollapsed: (isSidebarCollapsed) => set({ isSidebarCollapsed }),
+  setSidebarWidth: (width) =>
+    set((state) => {
+      const next = clampWidth(width, 220, 480);
+      persistLayoutPrefs({
+        sidebarWidth: next,
+        pdfPanelWidth: state.pdfPanelWidth,
+        graphInspectorWidth: state.graphInspectorWidth,
+        auditDrawerWidth: state.auditDrawerWidth,
+        editorFont: state.editorFont,
+        draftViewMode: state.draftViewMode,
+      });
+      return { sidebarWidth: next };
+    }),
+  setPdfPanelWidth: (width) =>
+    set((state) => {
+      const next = clampWidth(width, 320, 720);
+      persistLayoutPrefs({
+        sidebarWidth: state.sidebarWidth,
+        pdfPanelWidth: next,
+        graphInspectorWidth: state.graphInspectorWidth,
+        auditDrawerWidth: state.auditDrawerWidth,
+        editorFont: state.editorFont,
+        draftViewMode: state.draftViewMode,
+      });
+      return { pdfPanelWidth: next };
+    }),
+  setGraphInspectorWidth: (width) =>
+    set((state) => {
+      const next = clampWidth(width, 300, 640);
+      persistLayoutPrefs({
+        sidebarWidth: state.sidebarWidth,
+        pdfPanelWidth: state.pdfPanelWidth,
+        graphInspectorWidth: next,
+        auditDrawerWidth: state.auditDrawerWidth,
+        editorFont: state.editorFont,
+        draftViewMode: state.draftViewMode,
+      });
+      return { graphInspectorWidth: next };
+    }),
+  setAuditDrawerWidth: (width) =>
+    set((state) => {
+      const next = clampWidth(width, 300, 620);
+      persistLayoutPrefs({
+        sidebarWidth: state.sidebarWidth,
+        pdfPanelWidth: state.pdfPanelWidth,
+        graphInspectorWidth: state.graphInspectorWidth,
+        auditDrawerWidth: next,
+        editorFont: state.editorFont,
+        draftViewMode: state.draftViewMode,
+      });
+      return { auditDrawerWidth: next };
+    }),
+  setEditorFont: (editorFont) =>
+    set((state) => {
+      persistLayoutPrefs({
+        sidebarWidth: state.sidebarWidth,
+        pdfPanelWidth: state.pdfPanelWidth,
+        graphInspectorWidth: state.graphInspectorWidth,
+        auditDrawerWidth: state.auditDrawerWidth,
+        editorFont,
+        draftViewMode: state.draftViewMode,
+      });
+      return { editorFont };
+    }),
+  setDraftViewMode: (draftViewMode) =>
+    set((state) => {
+      persistLayoutPrefs({
+        sidebarWidth: state.sidebarWidth,
+        pdfPanelWidth: state.pdfPanelWidth,
+        graphInspectorWidth: state.graphInspectorWidth,
+        auditDrawerWidth: state.auditDrawerWidth,
+        editorFont: state.editorFont,
+        draftViewMode,
+      });
+      return { draftViewMode };
+    }),
+  setGraphInspectorCollapsed: (isGraphInspectorCollapsed) => set({ isGraphInspectorCollapsed }),
+  setAuditDrawerCollapsed: (isAuditDrawerCollapsed) => set({ isAuditDrawerCollapsed }),
+  setZenMode: (isZenMode) => set({ isZenMode }),
+  toggleZenMode: () => set((state) => ({ isZenMode: !state.isZenMode })),
+  setCommandPaletteOpen: (isCommandPaletteOpen) => set({ isCommandPaletteOpen }),
 }));

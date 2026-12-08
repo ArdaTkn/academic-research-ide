@@ -15,10 +15,10 @@
 
 ## 2. Mevcut Durum Özeti
 
-- **Aktif Faz:** `Faz 0–7.5 Tamamlandı (Standalone Masaüstü + i18n + Grounding/PDF Reader + Atıf/Kaynakça + Çekirdek Sertleştirme)`
-- **Son Güncelleyen Ajan:** `[Agent-Architect]`, `[Agent-Backend-NLP]`, `[Agent-Frontend-Core]`, `[Agent-QA-Reviewer]`
+- **Aktif Faz:** `Faz 0–8 Tamamlandı (Versiyon Görünürlüğü + Sürüklenebilir IDE Yerleşimi + Odak Modu + Gelişmiş Markdown Editörü + ⌘K Komut Paleti)`
+- **Son Güncelleyen Ajan:** `[Agent-Architect]`, `[Agent-Backend-NLP]`, `[Agent-Frontend-Core]`, `[Agent-Editor-Critic]`, `[Agent-QA-Reviewer]`
 - **Tarih:** `2026-12-08`
-- **Sıradaki İlk Adım:** Faz 7.5 hata düzeltmeleri ve hızlı UX iyileştirmeleri tamamlandı; Faz 8 (Editör & Yerleşim Yenilemesi) için planlamaya geçilebilir.
+- **Sıradaki İlk Adım:** Faz 8 (`v0.2.0`) tamamlandı ve doğrulandı; sıradaki faz (Faz 9 — Çoklu Proje/Koleksiyon ve Satır İçi Veri Düzenleme) planlanmaya hazırdır.
 
 ---
 
@@ -111,3 +111,10 @@
 - [x] Atıf / Denetçi / Grounding / Worker Sertleştirmesi (`critic_service.py`, `citation_service.py`, `sqlite.py`, `grounding.py`, `worker.py`): `CITATION_INLINE_RE` Faz 7 `[@key]` / `[@key, p. N]` tokenlarını tanıyacak şekilde güncellendi; eşleşmemiş `external_references` kayıtları `@` tamamlama ve BibTeX/RIS dışa aktarımına bağlandı; `grounding.py` Türkçe harfler (`çğıöşüİ`) ve PDF ligatürleri (`\ufb00`–`\ufb04`) için düzeltildi; `IngestionManager` `max_concurrency=2` semaforu ile korundu.
 - [x] Ön Yüz Hızlı İyileştirmeleri (`SettingsModal.tsx`, `IngestionSidebar.tsx`, `DraftCriticTab.tsx`, `src/api/client.ts`, `src/types/contracts.ts`, `src/i18n/{en,tr}.ts`): Sağlayıcı URL ön ayarları + canlı bağlantı testi ve model seçici haplar; makale ve taslak silme için iki adımlı satır içi onay.
 - [x] `[Agent-QA-Reviewer]` Faz 7.5 Doğrulama: Backend `pytest`, Frontend `typecheck` + Vitest + `vite build` ve `cargo check` ile doğrulandı (`ADR-021`).
+
+### Faz 8 — Versiyon Görünürlüğü (`v0.2.0`), Sürüklenebilir IDE Yerleşimi, Odak Modu, Gelişmiş Markdown Editörü & Komut Paleti (`[Agent-Architect]`, `[Agent-Frontend-Core]`, `[Agent-Editor-Critic]`, `[Agent-QA-Reviewer]`)
+- [x] Tekil Sürüm (`0.2.0`) & Görünür Rozetler (`package.json`, `backend/pyproject.toml`, `config.py`, `tauri.conf.json`, `Cargo.toml`, `vite.config.ts`, `src/version.ts`): `TopNavBar`, `SettingsModal` (Arayüz + Arka Uç sürümü) ve `StartupReadinessGate` içinde `v0.2.0` rozeti gösterildi.
+- [x] Sürüklenebilir Paneller, Odak Modu & Semantik Tasarım Tokenları (`ResizeHandle.tsx`, `useWorkspaceStore.ts`, `App.tsx`, `globals.css`, `IngestionSidebar.tsx`, `PdfReaderPanel.tsx`, `GraphMapTab.tsx`, `AuditDrawer.tsx`): Kalıcı panel genişlikleri (`localStorage`), sağ denetim/grafik çekmecelerini açma/kapatma, `Cmd/Ctrl + Shift + Z` Odak (Zen) Modu ve CSS değişkenleri + `.font-academic` serif yazı tipi eklendi.
+- [x] Gelişmiş Taslak Editörü & Tek Tıkla Atıf (`caret.ts`, `MarkdownPreview.tsx`, `DraftCriticTab.tsx`, `AuditDrawer.tsx`): İmleç konumlu yüzen `@` atıf açılır menüsü, güvenli React Markdown önizleyici (tıklanabilir `[@key]` haplarıyla), `Edit | Split | Preview` modları, `Sans / Serif` geçişi, alt durum çubuğu (kelime/karakter/paragraf/atıf/okuma süresi), sıralı **Tümünü Denetle** ve `AuditDrawer` üzerinden tek tıkla **Atıf Ekle**.
+- [x] Global Komut Paleti (`CommandPalette.tsx`, `TopNavBar.tsx`, `App.tsx`): `Cmd/Ctrl + K` ile eylem, makale, kavram ve taslak arama + `Cmd/Ctrl + 1/2/3` sekme kısayolları eklendi (`ADR-022`).
+- [x] `[Agent-QA-Reviewer]` Faz 8 Doğrulama: Backend `pytest`, Frontend `tsc --noEmit`, Vitest (`CommandPalette.test.tsx`, `MarkdownPreview.test.tsx` dahil), `vite build` ve Tauri `cargo check` ile doğrulandı.

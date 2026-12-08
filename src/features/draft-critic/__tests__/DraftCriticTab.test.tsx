@@ -284,4 +284,92 @@ describe("DraftCriticTab", () => {
 
     fetchSpy.mockRestore();
   });
+
+  it("supports split preview mode, status bar stats, and one-click Insert Citation from AuditDrawer", async () => {
+    const draftWithHeading: Draft = {
+      ...SAMPLE_DRAFT,
+      content_markdown: "## Findings\n\nRemote work increases productivity across distributed firms.",
+    };
+    const missingCitationAudit: AuditResult = {
+      ...SAMPLE_AUDIT,
+      paragraph_index: 1,
+      overall_status: "warning",
+      findings: [
+        {
+          ...SAMPLE_AUDIT.findings[0],
+          id: "f-miss-1",
+          finding_type: "missing_citation",
+          severity: "warning",
+          page_number: 4,
+          related_paper_id: "p-99",
+        },
+      ],
+    };
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/drafts") && (!init?.method || init.method === "GET")) {
+        return Promise.resolve(
+          new Response(JSON.stringify([draftWithHeading]), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/citations/search")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              {
+                paper_id: "p-99",
+                external_reference_id: null,
+                source: "paper",
+                citation_key: "turing2023",
+                title: "Telecommuting in Manufacturing",
+                authors: ["Alan Turing"],
+                year: 2023,
+                journal: "Ops Journal",
+                doi: null,
+                inline_label: "(Turing, 2023)",
+              },
+            ]),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/drafts/d-1/audits")) {
+        return Promise.resolve(
+          new Response(JSON.stringify([missingCitationAudit]), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify([]), { status: 200, headers: { "Content-Type": "application/json" } }),
+      );
+    });
+
+    useWorkspaceStore.setState({
+      draftViewMode: "edit",
+      activeParagraphIndex: 1,
+    });
+
+    renderWithQuery(<DraftCriticTab />);
+    const editor = (await screen.findByLabelText("Markdown draft editor")) as HTMLTextAreaElement;
+    expect(screen.getByText("9 words")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^P2 \(/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Split" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Findings" })).toBeInTheDocument();
+
+    const insertBtn = await screen.findByRole("button", { name: "Insert Citation" });
+    fireEvent.click(insertBtn);
+
+    await waitFor(() => {
+      expect(editor.value).toContain("[@turing2023, p. 4].");
+    });
+
+    fetchSpy.mockRestore();
+  });
 });

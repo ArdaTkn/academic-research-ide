@@ -17,11 +17,14 @@ import {
   GitFork,
   Loader2,
   Merge,
+  PanelRightClose,
+  PanelRightOpen,
   Sparkles,
   Table2,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
+import { ResizeHandle } from "@/components/ResizeHandle";
 import { ConceptNode, type ConceptFlowNode } from "@/features/graph-map/ConceptNode";
 import { ContradictionComparisonPanel } from "@/features/graph-map/ContradictionComparisonPanel";
 import { computeDagreLayout } from "@/features/graph-map/layout";
@@ -64,6 +67,10 @@ export function GraphMapTab() {
   const graphInspectorTab = useWorkspaceStore((s) => s.graphInspectorTab);
   const setGraphInspectorTab = useWorkspaceStore((s) => s.setGraphInspectorTab);
   const focusVariableInMatrix = useWorkspaceStore((s) => s.focusVariableInMatrix);
+  const graphInspectorWidth = useWorkspaceStore((s) => s.graphInspectorWidth);
+  const setGraphInspectorWidth = useWorkspaceStore((s) => s.setGraphInspectorWidth);
+  const isGraphInspectorCollapsed = useWorkspaceStore((s) => s.isGraphInspectorCollapsed);
+  const setGraphInspectorCollapsed = useWorkspaceStore((s) => s.setGraphInspectorCollapsed);
 
   const [isMergeOpen, setMergeOpen] = useState(false);
 
@@ -276,6 +283,20 @@ export function GraphMapTab() {
                   : t("graph.layoutVertical")}
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setGraphInspectorCollapsed(!isGraphInspectorCollapsed)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              title={t("layout.toggleInspector")}
+            >
+              {isGraphInspectorCollapsed ? (
+                <PanelRightOpen className="h-3.5 w-3.5 text-slate-500" />
+              ) : (
+                <PanelRightClose className="h-3.5 w-3.5 text-slate-500" />
+              )}
+              <span>{t("layout.toggleInspector")}</span>
+            </button>
           </div>
         </div>
 
@@ -439,7 +460,18 @@ export function GraphMapTab() {
           )}
         </div>
 
-        <aside className="flex w-[430px] shrink-0 flex-col border-l border-slate-200 bg-white">
+        {!isGraphInspectorCollapsed && (
+          <>
+            <ResizeHandle
+              side="right"
+              ariaLabel={t("layout.resizeInspector")}
+              onResize={(dx) => setGraphInspectorWidth(graphInspectorWidth + dx)}
+              onReset={() => setGraphInspectorWidth(420)}
+            />
+            <aside
+              style={{ width: graphInspectorWidth }}
+              className="flex shrink-0 flex-col border-l border-slate-200 bg-white"
+            >
           <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-50 p-1 text-xs font-medium">
             <button
               type="button"
@@ -630,6 +662,8 @@ export function GraphMapTab() {
             )}
           </div>
         </aside>
+          </>
+        )}
       </div>
 
       <VariableMergeModal

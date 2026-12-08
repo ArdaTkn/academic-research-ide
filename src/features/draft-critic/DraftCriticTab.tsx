@@ -2,32 +2,40 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookMarked,
   Check,
+  Columns2,
   Eye,
   FileDown,
   FilePlus2,
   FileText,
   FileUp,
   Loader2,
+  Maximize2,
+  PanelRightClose,
+  PanelRightOpen,
   Pencil,
   ShieldCheck,
   Sparkles,
   Trash2,
+  Type,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
+import { ResizeHandle } from "@/components/ResizeHandle";
 import { AuditDrawer } from "@/features/draft-critic/AuditDrawer";
+import { getTextareaCaretCoords, type CaretCoords } from "@/features/draft-critic/caret";
 import {
   buildBibliographyMarkdown,
   findCitationTrigger,
   insertCitationToken,
   type CitationTrigger,
 } from "@/features/draft-critic/citations";
+import { MarkdownPreview, type CitationLookupEntry } from "@/features/draft-critic/MarkdownPreview";
 import {
   findParagraphIndexAtOffset,
   splitMarkdownParagraphs,
 } from "@/features/draft-critic/paragraphs";
 import { StyleProfileModal } from "@/features/draft-critic/StyleProfileModal";
-import { useI18n, type TranslationKey } from "@/i18n";
+import { useI18n } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import type { AuditFinding, AuditOverallStatus, AuditResult } from "@/types/contracts";
 
@@ -38,33 +46,38 @@ const PILL_STATUS: Record<AuditOverallStatus, string> = {
   unsupported: "border-orange-300 bg-orange-50 text-orange-800",
 };
 
-const STATUS_LABEL_KEY: Record<AuditOverallStatus, TranslationKey> = {
-  supported: "audit.status.supported",
-  warning: "audit.status.warning",
-  contradicted: "audit.status.contradicted",
-  unsupported: "audit.status.unsupported",
-};
-
 export function DraftCriticTab() {
-  const { t, locale } = useI18n();
+  const { t, locale, formatNumber } = useI18n();
   const queryClient = useQueryClient();
   const selectedDraftId = useWorkspaceStore((s) => s.selectedDraftId);
   const setSelectedDraftId = useWorkspaceStore((s) => s.setSelectedDraftId);
   const activeParagraphIndex = useWorkspaceStore((s) => s.activeParagraphIndex);
   const setActiveParagraphIndex = useWorkspaceStore((s) => s.setActiveParagraphIndex);
+  const focusPaperDetail = useWorkspaceStore((s) => s.focusPaperDetail);
+  const draftViewMode = useWorkspaceStore((s) => s.draftViewMode);
+  const setDraftViewMode = useWorkspaceStore((s) => s.setDraftViewMode);
+  const editorFont = useWorkspaceStore((s) => s.editorFont);
+  const setEditorFont = useWorkspaceStore((s) => s.setEditorFont);
+  const auditDrawerWidth = useWorkspaceStore((s) => s.auditDrawerWidth);
+  const setAuditDrawerWidth = useWorkspaceStore((s) => s.setAuditDrawerWidth);
+  const isAuditDrawerCollapsed = useWorkspaceStore((s) => s.isAuditDrawerCollapsed);
+  const setAuditDrawerCollapsed = useWorkspaceStore((s) => s.setAuditDrawerCollapsed);
+  const isZenMode = useWorkspaceStore((s) => s.isZenMode);
+  const toggleZenMode = useWorkspaceStore((s) => s.toggleZenMode);
 
   const [title, setTitle] = useState("");
   const [markdown, setMarkdown] = useState("");
   const [isDirty, setIsDirty] = useState(false);
-  const [isPreviewMode, setPreviewMode] = useState(false);
   const [isStyleModalOpen, setStyleModalOpen] = useState(false);
   const [auditError, setAuditError] = useState<string | null>(null);
   const [newDraftTitle, setNewDraftTitle] = useState("");
   const [showNewDraftForm, setShowNewDraftForm] = useState(false);
   const [citeTrigger, setCiteTrigger] = useState<CitationTrigger | null>(null);
   const [citeIndex, setCiteIndex] = useState(0);
+  const [caretCoords, setCaretCoords] = useState<CaretCoords>({ top: 28, left: 16, lineHeight: 20 });
   const [citeNotice, setCiteNotice] = useState<string | null>(null);
   const [confirmDeleteDraft, setConfirmDeleteDraft] = useState(false);
+  const [auditAllProgress, setAuditAllProgress] = useState<{ current: number; total: number } | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const loadedDraftIdRef = useRef<string | null>(null);
@@ -80,6 +93,23 @@ export function DraftCriticTab() {
     queryKey: ["style-profiles"],
     queryFn: () => apiClient.getStyleProfiles(),
   });
+
+  const citationLookupQuery = useQuery({
+    queryKey: ["citation-suggestions", ""],
+    queryFn: () => apiClient.searchCitations("", 50),
+  });
+
+  const citationLookup = useMemo(() => {
+    const map = new Map<string, CitationLookupEntry>();
+    for (const s of citationLookupQuery.data ?? []) {
+      map.set(s.citation_key, {
+        paperId: s.paper_id,
+        title: s.title,
+        inlineLabel: s.inline_label,
+      });
+    }
+    return map;
+  }, [citationLookupQuery.data]);
 
   const drafts = draftsQuery.data ?? [];
 
@@ -308,6 +338,25 @@ export function DraftCriticTab() {
   const activeAudit = auditsByIndex.get(resolvedParagraphIndex) ?? null;
   const activeProfile = (profilesQuery.data ?? []).find((p) => p.is_active) ?? null;
 
+  const editorFontClass =
+    editorFont === "serif"
+      ? "font-academic text-[15px] leading-7"
+      : "font-sans text-sm leading-relaxed";
+
+  const stats = useMemo(() => {
+    const totalWords = paragraphs.reduce((acc, p) => acc + p.wordCount, 0);
+    const totalChars = markdown.length;
+    const citationMatches = markdown.match(/\[@[A-Za-z0-9_.:-]+[^\]]*\]/g) ?? [];
+    const readMinutes = totalWords > 0 ? Math.max(1, Math.ceil(totalWords / 200)) : 0;
+    return {
+      words: totalWords,
+      chars: totalChars,
+      paragraphs: paragraphs.length,
+      citations: citationMatches.length,
+      readMinutes,
+    };
+  }, [markdown, paragraphs]);
+
   const handleTriggerAudit = (forceRefresh = false) => {
     if (!selectedDraftId || !activeParagraph) return;
     auditMutation.mutate({
@@ -316,6 +365,74 @@ export function DraftCriticTab() {
       paragraphText: activeParagraph.text,
       forceRefresh,
     });
+  };
+
+  const handleAuditAll = async () => {
+    if (!selectedDraftId || paragraphs.length === 0 || auditAllProgress) return;
+    setAuditError(null);
+    setAuditAllProgress({ current: 0, total: paragraphs.length });
+    try {
+      for (let i = 0; i < paragraphs.length; i += 1) {
+        const para = paragraphs[i];
+        setAuditAllProgress({ current: i + 1, total: paragraphs.length });
+        const result = await apiClient.auditDraftParagraph(selectedDraftId, {
+          paragraph_index: para.index,
+          paragraph_text: para.text,
+          force_refresh: false,
+          locale,
+        });
+        queryClient.setQueryData(
+          ["draft-audits", result.draft_id, locale],
+          (prev: AuditResult[] | undefined) => {
+            const list = prev ?? [];
+            const filtered = list.filter((r) => r.paragraph_index !== result.paragraph_index);
+            return [...filtered, result].sort((a, b) => a.paragraph_index - b.paragraph_index);
+          },
+        );
+      }
+    } catch (err) {
+      setAuditError(
+        err instanceof ApiClientError ? `${err.error_code}: ${err.message}` : t("draft.auditFailed"),
+      );
+    } finally {
+      setAuditAllProgress(null);
+    }
+  };
+
+  const handleInsertCitation = async (paperId: string, pageNumber: number | null) => {
+    let key: string | null = null;
+    for (const s of citationLookupQuery.data ?? []) {
+      if (s.paper_id === paperId && s.citation_key) {
+        key = s.citation_key;
+        break;
+      }
+    }
+    if (!key) {
+      try {
+        const detail = await apiClient.getPaperDetail(paperId);
+        key = detail.paper.citation_key ?? null;
+      } catch {
+        key = null;
+      }
+    }
+    if (!key || !activeParagraph) return;
+
+    const token = pageNumber ? `[@${key}, p. ${pageNumber}]` : `[@${key}]`;
+    const targetPara = activeParagraph;
+    const beforePara = markdown.slice(0, targetPara.startOffset);
+    const paraBody = markdown.slice(targetPara.startOffset, targetPara.endOffset);
+    const afterPara = markdown.slice(targetPara.endOffset);
+
+    if (paraBody.includes(`@${key}`)) return;
+
+    const trailingPunctMatch = /([.!?]+)$/.exec(paraBody);
+    const updatedPara = trailingPunctMatch
+      ? `${paraBody.slice(0, trailingPunctMatch.index)} ${token}${trailingPunctMatch[1]}`
+      : `${paraBody} ${token}`;
+
+    setMarkdown(`${beforePara}${updatedPara}${afterPara}`);
+    setIsDirty(true);
+    setCiteNotice(t("cite.insertedNotice", { token, index: targetPara.index + 1 }));
   };
 
   const syncCursorParagraph = () => {
@@ -478,18 +595,57 @@ export function DraftCriticTab() {
             </span>
           )}
 
+          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => setDraftViewMode("edit")}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition ${
+                draftViewMode === "edit"
+                  ? "bg-white text-indigo-700 shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Pencil className="h-3 w-3" />
+              <span>{t("draft.edit")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDraftViewMode("split")}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition ${
+                draftViewMode === "split"
+                  ? "bg-white text-indigo-700 shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Columns2 className="h-3 w-3" />
+              <span>{t("draft.split")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDraftViewMode("preview")}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition ${
+                draftViewMode === "preview"
+                  ? "bg-white text-indigo-700 shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Eye className="h-3 w-3" />
+              <span>{t("draft.preview")}</span>
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => setPreviewMode((v) => !v)}
+            onClick={() => setEditorFont(editorFont === "sans" ? "serif" : "sans")}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
-            {isPreviewMode ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            <span>{isPreviewMode ? t("draft.edit") : t("draft.preview")}</span>
+            <Type className="h-3.5 w-3.5 text-slate-500" />
+            <span>{editorFont === "serif" ? t("draft.fontSerif") : t("draft.fontSans")}</span>
           </button>
 
           <button
             type="button"
-            disabled={!selectedDraftId || !activeParagraph || auditMutation.isPending}
+            disabled={!selectedDraftId || !activeParagraph || auditMutation.isPending || Boolean(auditAllProgress)}
             onClick={() => handleTriggerAudit(false)}
             className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-2xs hover:bg-indigo-700 disabled:opacity-50"
           >
@@ -499,6 +655,50 @@ export function DraftCriticTab() {
               <ShieldCheck className="h-3.5 w-3.5" />
             )}
             <span>{t("draft.auditParagraph")}</span>
+          </button>
+
+          {selectedDraftId && paragraphs.length > 1 && (
+            <button
+              type="button"
+              disabled={Boolean(auditAllProgress) || auditMutation.isPending}
+              onClick={() => void handleAuditAll()}
+              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5 text-xs font-medium text-indigo-800 hover:bg-indigo-100/70 disabled:opacity-50"
+            >
+              {auditAllProgress && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <span>
+                {auditAllProgress
+                  ? t("draft.auditingAllProgress", {
+                      current: auditAllProgress.current,
+                      total: auditAllProgress.total,
+                    })
+                  : t("draft.auditAll")}
+              </span>
+            </button>
+          )}
+
+          {!isZenMode && (
+            <button
+              type="button"
+              onClick={() => setAuditDrawerCollapsed(!isAuditDrawerCollapsed)}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              title={t("layout.toggleAuditDrawer")}
+            >
+              {isAuditDrawerCollapsed ? (
+                <PanelRightOpen className="h-3.5 w-3.5 text-slate-500" />
+              ) : (
+                <PanelRightClose className="h-3.5 w-3.5 text-slate-500" />
+              )}
+              <span>{t("layout.toggleAuditDrawer")}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleZenMode}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            title={t("layout.zenMode")}
+          >
+            <Maximize2 className="h-3.5 w-3.5 text-slate-500" />
           </button>
         </div>
       </div>
@@ -565,7 +765,11 @@ export function DraftCriticTab() {
               </button>
             </div>
           ) : (
-            <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-3">
+            <div
+              className={`mx-auto flex w-full flex-1 flex-col gap-3 ${
+                draftViewMode === "split" ? "max-w-6xl" : "max-w-3xl"
+              }`}
+            >
               <input
                 type="text"
                 aria-label={t("draft.titleAria")}
@@ -603,133 +807,167 @@ export function DraftCriticTab() {
                 </div>
               )}
 
-              {isPreviewMode ? (
-                <div className="flex-1 space-y-4 rounded-xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-800 shadow-2xs">
-                  {paragraphs.length === 0 ? (
-                    <p className="text-slate-400">{t("draft.previewEmpty")}</p>
-                  ) : (
-                    paragraphs.map((p) => {
-                      const audit = auditsByIndex.get(p.index);
-                      const isActive = p.index === resolvedParagraphIndex;
-                      return (
-                        <div
-                          key={p.index}
-                          onClick={() => setActiveParagraphIndex(p.index)}
-                          className={`cursor-pointer rounded-lg border p-3 transition ${
-                            isActive ? "border-indigo-300 bg-indigo-50/30" : "border-transparent hover:bg-slate-50"
-                          }`}
-                        >
-                          <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-slate-400">
-                            <span>{t("draft.paragraphHeading", { index: p.index + 1 })}</span>
-                            {audit && <span>{t(STATUS_LABEL_KEY[audit.overall_status])}</span>}
-                          </div>
-                          <p className="whitespace-pre-wrap">{p.text}</p>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              ) : (
-                <textarea
-                  ref={textareaRef}
-                  aria-label={t("draft.editorAria")}
-                  value={markdown}
-                  onChange={(e) => {
-                    setMarkdown(e.target.value);
-                    setIsDirty(true);
-                    const nextParagraphs = splitMarkdownParagraphs(e.target.value);
-                    const nextIdx = findParagraphIndexAtOffset(nextParagraphs, e.target.selectionStart ?? 0);
-                    setActiveParagraphIndex(nextIdx);
-                    setCiteTrigger(findCitationTrigger(e.target.value, e.target.selectionStart ?? 0));
-                  }}
-                  onClick={(e) => {
-                    syncCursorParagraph();
-                    const el = e.currentTarget;
-                    setCiteTrigger(findCitationTrigger(el.value, el.selectionStart ?? 0));
-                  }}
-                  onKeyUp={syncCursorParagraph}
-                  onKeyDown={(e) => {
-                    if (citeTrigger) {
-                      if (e.key === "ArrowDown") {
-                        e.preventDefault();
-                        setCiteIndex((i) => Math.min(i + 1, citeSuggestions.length - 1));
-                        return;
-                      }
-                      if (e.key === "ArrowUp") {
-                        e.preventDefault();
-                        setCiteIndex((i) => Math.max(i - 1, 0));
-                        return;
-                      }
-                      if ((e.key === "Enter" || e.key === "Tab") && !(e.metaKey || e.ctrlKey)) {
-                        if (citeSuggestions.length > 0) {
-                          e.preventDefault();
-                          const pick = citeSuggestions[Math.min(citeIndex, citeSuggestions.length - 1)];
-                          applyCitation(pick.citation_key);
+              <div
+                className={`min-h-[460px] flex-1 gap-4 ${
+                  draftViewMode === "split" ? "grid grid-cols-1 lg:grid-cols-2" : "flex flex-col"
+                }`}
+              >
+                {draftViewMode !== "preview" && (
+                  <div className="relative flex min-h-[460px] flex-1 flex-col">
+                    <textarea
+                      ref={textareaRef}
+                      aria-label={t("draft.editorAria")}
+                      value={markdown}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const cursorPos = e.target.selectionStart ?? 0;
+                        setMarkdown(val);
+                        setIsDirty(true);
+                        const nextParagraphs = splitMarkdownParagraphs(val);
+                        const nextIdx = findParagraphIndexAtOffset(nextParagraphs, cursorPos);
+                        setActiveParagraphIndex(nextIdx);
+                        const trigger = findCitationTrigger(val, cursorPos);
+                        setCiteTrigger(trigger);
+                        if (trigger && textareaRef.current) {
+                          setCaretCoords(getTextareaCaretCoords(textareaRef.current, cursorPos));
                         }
-                        return;
-                      }
-                      if (e.key === "Escape") {
-                        setCiteTrigger(null);
-                        return;
-                      }
-                    }
-                    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                      e.preventDefault();
-                      handleTriggerAudit(false);
-                    }
-                  }}
-                  placeholder={t("draft.editorPlaceholder")}
-                  className="min-h-[460px] flex-1 resize-none rounded-xl border border-slate-200 bg-white p-5 font-sans text-sm leading-relaxed text-slate-900 shadow-2xs focus:border-indigo-500 focus:outline-none"
-                />
-              )}
-
-              {!isPreviewMode && citeTrigger && (
-                <div
-                  role="listbox"
-                  aria-label={t("cite.suggestionsAria")}
-                  className="max-h-56 overflow-y-auto rounded-xl border border-indigo-200 bg-white shadow-lg"
-                >
-                  {citeSuggestionsQuery.isLoading ? (
-                    <div className="flex items-center gap-2 px-3 py-2 text-xs text-slate-500">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
-                      {t("draft.loading")}
-                    </div>
-                  ) : citeSuggestions.length === 0 ? (
-                    <div className="px-3 py-2 text-xs text-slate-500">{t("cite.noResults")}</div>
-                  ) : (
-                    citeSuggestions.map((s, i) => (
-                      <button
-                        key={s.paper_id ?? s.external_reference_id ?? s.citation_key}
-                        type="button"
-                        role="option"
-                        aria-selected={i === citeIndex}
-                        onMouseDown={(e) => {
+                      }}
+                      onClick={(e) => {
+                        syncCursorParagraph();
+                        const el = e.currentTarget;
+                        const cursorPos = el.selectionStart ?? 0;
+                        const trigger = findCitationTrigger(el.value, cursorPos);
+                        setCiteTrigger(trigger);
+                        if (trigger) {
+                          setCaretCoords(getTextareaCaretCoords(el, cursorPos));
+                        }
+                      }}
+                      onKeyUp={syncCursorParagraph}
+                      onKeyDown={(e) => {
+                        if (citeTrigger) {
+                          if (e.key === "ArrowDown") {
+                            e.preventDefault();
+                            setCiteIndex((i) => Math.min(i + 1, citeSuggestions.length - 1));
+                            return;
+                          }
+                          if (e.key === "ArrowUp") {
+                            e.preventDefault();
+                            setCiteIndex((i) => Math.max(i - 1, 0));
+                            return;
+                          }
+                          if ((e.key === "Enter" || e.key === "Tab") && !(e.metaKey || e.ctrlKey)) {
+                            if (citeSuggestions.length > 0) {
+                              e.preventDefault();
+                              const pick = citeSuggestions[Math.min(citeIndex, citeSuggestions.length - 1)];
+                              applyCitation(pick.citation_key);
+                            }
+                            return;
+                          }
+                          if (e.key === "Escape") {
+                            setCiteTrigger(null);
+                            return;
+                          }
+                        }
+                        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                           e.preventDefault();
-                          applyCitation(s.citation_key);
-                        }}
-                        className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs transition ${
-                          i === citeIndex ? "bg-indigo-50" : "hover:bg-slate-50"
-                        }`}
+                          handleTriggerAudit(false);
+                        }
+                      }}
+                      placeholder={t("draft.editorPlaceholder")}
+                      className={`min-h-[460px] flex-1 resize-none rounded-xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xs focus:border-indigo-500 focus:outline-none ${editorFontClass}`}
+                    />
+
+                    {citeTrigger && (
+                      <div
+                        role="listbox"
+                        aria-label={t("cite.suggestionsAria")}
+                        style={{ top: caretCoords.top, left: caretCoords.left }}
+                        className="absolute z-30 max-h-56 w-80 max-w-[92%] overflow-y-auto rounded-xl border border-indigo-200 bg-white shadow-xl"
                       >
-                        <span className="min-w-0 truncate font-medium text-slate-800">{s.title}</span>
-                        <span className="flex shrink-0 items-center gap-1.5">
-                          {s.source === "external_reference" && (
-                            <span className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                              {t("cite.sourceExternal")}
-                            </span>
-                          )}
-                          <span className="rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10px] text-indigo-800">
-                            {s.inline_label}
-                          </span>
-                        </span>
-                      </button>
-                    ))
-                  )}
+                        {citeSuggestionsQuery.isLoading ? (
+                          <div className="flex items-center gap-2 px-3 py-2 text-xs text-slate-500">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
+                            {t("draft.loading")}
+                          </div>
+                        ) : citeSuggestions.length === 0 ? (
+                          <div className="px-3 py-2 text-xs text-slate-500">{t("cite.noResults")}</div>
+                        ) : (
+                          citeSuggestions.map((s, i) => (
+                            <button
+                              key={s.paper_id ?? s.external_reference_id ?? s.citation_key}
+                              type="button"
+                              role="option"
+                              aria-selected={i === citeIndex}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                applyCitation(s.citation_key);
+                              }}
+                              className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs transition ${
+                                i === citeIndex ? "bg-indigo-50" : "hover:bg-slate-50"
+                              }`}
+                            >
+                              <span className="min-w-0 truncate font-medium text-slate-800">{s.title}</span>
+                              <span className="flex shrink-0 items-center gap-1.5">
+                                {s.source === "external_reference" && (
+                                  <span className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                                    {t("cite.sourceExternal")}
+                                  </span>
+                                )}
+                                <span className="rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10px] text-indigo-800">
+                                  {s.inline_label}
+                                </span>
+                              </span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {draftViewMode !== "edit" && (
+                  <MarkdownPreview
+                    paragraphs={paragraphs}
+                    auditsByIndex={auditsByIndex}
+                    activeParagraphIndex={resolvedParagraphIndex}
+                    onSelectParagraph={(idx) => setActiveParagraphIndex(idx)}
+                    citationLookup={citationLookup}
+                    onClickCitation={(paperId) => focusPaperDetail(paperId)}
+                    fontClass={editorFontClass}
+                  />
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-[11px] text-slate-500 tabular-nums">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span>{t("draft.statusWords", { count: formatNumber(stats.words) })}</span>
+                  <span>·</span>
+                  <span>{t("draft.statusChars", { count: formatNumber(stats.chars) })}</span>
+                  <span>·</span>
+                  <span>{t("draft.statusParagraphs", { count: formatNumber(stats.paragraphs) })}</span>
+                  <span>·</span>
+                  <span>{t("draft.statusCitations", { count: formatNumber(stats.citations) })}</span>
+                  <span>·</span>
+                  <span>{t("draft.statusReadTime", { minutes: formatNumber(stats.readMinutes) })}</span>
                 </div>
-              )}
+                {activeProfile && (
+                  <span className="truncate font-medium text-indigo-700">
+                    {t("draft.styleBtn", { name: activeProfile.name })}
+                  </span>
+                )}
+              </div>
             </div>
           )}
         </div>
+
+        {!isAuditDrawerCollapsed && !isZenMode && (
+          <ResizeHandle
+            side="right"
+            ariaLabel={t("layout.resizeAudit")}
+            onResize={(dx) => setAuditDrawerWidth(auditDrawerWidth + dx)}
+            onReset={() => setAuditDrawerWidth(400)}
+          />
+        )}
 
         <AuditDrawer
           activeParagraphIndex={resolvedParagraphIndex}
@@ -739,6 +977,9 @@ export function DraftCriticTab() {
           auditError={auditError}
           onAudit={handleTriggerAudit}
           onDismissFinding={(finding) => dismissMutation.mutate(finding)}
+          onInsertCitation={(paperId, pageNumber) => void handleInsertCitation(paperId, pageNumber)}
+          width={auditDrawerWidth}
+          isCollapsed={isAuditDrawerCollapsed || isZenMode}
         />
       </div>
 

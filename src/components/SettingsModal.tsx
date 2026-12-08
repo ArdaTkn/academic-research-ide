@@ -4,7 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
 import { useI18n } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
-import type { ConnectionTestResponse, UiLocale, UiTheme } from "@/types/contracts";
+import type { ConnectionTestResponse, HealthResponse, UiLocale, UiTheme } from "@/types/contracts";
+import { APP_VERSION } from "@/version";
 
 const PROVIDER_DEFAULT_URLS: Record<string, string> = {
   ollama: "http://127.0.0.1:11434/v1",
@@ -26,6 +27,8 @@ export function SettingsModal() {
     queryFn: () => apiClient.getConfig(),
     enabled: isOpen,
   });
+
+  const cachedHealth = queryClient.getQueryData<HealthResponse>(["health"]);
 
   const [uiLocale, setUiLocale] = useState<UiLocale>(currentLocale);
   const [llmProvider, setLlmProvider] = useState("ollama");
@@ -133,7 +136,12 @@ export function SettingsModal() {
       <div className="w-full max-w-xl rounded-xl border border-slate-200 bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">{t("settings.title")}</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold text-slate-900">{t("settings.title")}</h2>
+              <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700">
+                v{APP_VERSION}
+              </span>
+            </div>
             <p className="text-xs text-slate-500">{t("settings.subtitle")}</p>
           </div>
           <button
@@ -348,24 +356,33 @@ export function SettingsModal() {
           )}
 
           <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-4">
-            <button
-              type="button"
-              onClick={() => {
-                setTestResult(null);
-                testMutation.mutate();
-              }}
-              disabled={testMutation.isPending || configQuery.isLoading || !llmBaseUrl.trim()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-            >
-              {testMutation.isPending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Activity className="h-3.5 w-3.5 text-indigo-600" />
-              )}
-              <span>
-                {testMutation.isPending ? t("settings.testingConnection") : t("settings.testConnection")}
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setTestResult(null);
+                  testMutation.mutate();
+                }}
+                disabled={testMutation.isPending || configQuery.isLoading || !llmBaseUrl.trim()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                {testMutation.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Activity className="h-3.5 w-3.5 text-indigo-600" />
+                )}
+                <span>
+                  {testMutation.isPending ? t("settings.testingConnection") : t("settings.testConnection")}
+                </span>
+              </button>
+              <span
+                className="hidden font-mono text-[11px] text-slate-500 sm:inline"
+                title={t("settings.versionInfo")}
+              >
+                {t("settings.frontendVersion")} v{APP_VERSION} · {t("settings.backendVersion")} v
+                {cachedHealth?.version ?? APP_VERSION}
               </span>
-            </button>
+            </div>
 
             <div className="flex items-center gap-2">
               <button

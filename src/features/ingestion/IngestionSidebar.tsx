@@ -51,6 +51,8 @@ export function IngestionSidebar() {
   const { t, formatNumber } = useI18n();
   const queryClient = useQueryClient();
   const isCollapsed = useWorkspaceStore((s) => s.isSidebarCollapsed);
+  const isZenMode = useWorkspaceStore((s) => s.isZenMode);
+  const sidebarWidth = useWorkspaceStore((s) => s.sidebarWidth);
   const selectedPaperId = useWorkspaceStore((s) => s.selectedPaperId);
   const focusPaperDetail = useWorkspaceStore((s) => s.focusPaperDetail);
   const activeJobs = useWorkspaceStore((s) => s.activeJobs);
@@ -150,7 +152,7 @@ export function IngestionSidebar() {
     onSuccess: (job) => trackJobs([job]),
   });
 
-  if (isCollapsed) {
+  if (isCollapsed || isZenMode) {
     return null;
   }
 
@@ -183,7 +185,10 @@ export function IngestionSidebar() {
   const papers = papersQuery.data?.items ?? [];
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-r border-slate-200 bg-white">
+    <aside
+      style={{ width: sidebarWidth }}
+      className="flex shrink-0 flex-col border-r border-slate-200 bg-white"
+    >
       <div className="border-b border-slate-200 p-3.5">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">{t("sidebar.title")}</h2>

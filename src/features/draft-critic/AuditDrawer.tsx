@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  PlusCircle,
   Quote,
   RefreshCw,
   ShieldAlert,
@@ -59,6 +60,9 @@ interface AuditDrawerProps {
   auditError: string | null;
   onAudit: (forceRefresh: boolean) => void;
   onDismissFinding: (finding: AuditFinding) => void;
+  onInsertCitation?: (paperId: string, pageNumber: number | null) => void;
+  width?: number;
+  isCollapsed?: boolean;
 }
 
 export function AuditDrawer({
@@ -69,6 +73,9 @@ export function AuditDrawer({
   auditError,
   onAudit,
   onDismissFinding,
+  onInsertCitation,
+  width = 400,
+  isCollapsed = false,
 }: AuditDrawerProps) {
   const { t } = useI18n();
   const focusPaperDetail = useWorkspaceStore((s) => s.focusPaperDetail);
@@ -80,8 +87,13 @@ export function AuditDrawer({
   );
   const dismissedCount = (auditResult?.findings ?? []).filter((f) => f.is_dismissed).length;
 
+  if (isCollapsed) return null;
+
   return (
-    <aside className="flex w-[420px] shrink-0 flex-col border-l border-slate-200 bg-white">
+    <aside
+      style={{ width }}
+      className="flex shrink-0 flex-col border-l border-slate-200 bg-white"
+    >
       <div className="border-b border-slate-200 px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -246,14 +258,30 @@ export function AuditDrawer({
 
                       <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
                         {finding.related_paper_id ? (
-                          <button
-                            type="button"
-                            onClick={() => focusPaperDetail(finding.related_paper_id)}
-                            className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-700 hover:text-indigo-900"
-                          >
-                            <BookOpen className="h-3.5 w-3.5" />
-                            <span>{t("audit.inspectSourcePaper")}</span>
-                          </button>
+                          <div className="flex items-center gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => focusPaperDetail(finding.related_paper_id)}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-700 hover:text-indigo-900"
+                            >
+                              <BookOpen className="h-3.5 w-3.5" />
+                              <span>{t("audit.inspectSourcePaper")}</span>
+                            </button>
+                            {onInsertCitation &&
+                              (finding.finding_type === "missing_citation" ||
+                                finding.finding_type === "supporting_evidence") && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onInsertCitation(finding.related_paper_id!, finding.page_number)
+                                  }
+                                  className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                                >
+                                  <PlusCircle className="h-3 w-3" />
+                                  <span>{t("audit.insertCitation")}</span>
+                                </button>
+                              )}
+                          </div>
                         ) : (
                           <span className="text-[10px] text-slate-400">{t("audit.noMatchingPaper")}</span>
                         )}

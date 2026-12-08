@@ -6,10 +6,12 @@ import {
   FileText,
   GitFork,
   Languages,
+  Maximize2,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
+  Search,
   Settings,
   Sun,
   Table2,
@@ -19,6 +21,7 @@ import { apiClient, ApiClientError } from "@/api/client";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { useWorkspaceStore, type WorkspaceTabId } from "@/stores/useWorkspaceStore";
 import type { UiLocale } from "@/types/contracts";
+import { APP_VERSION } from "@/version";
 
 const TABS: Array<{ id: WorkspaceTabId; labelKey: TranslationKey; icon: typeof Table2 }> = [
   { id: "graph", labelKey: "nav.tab.graph", icon: GitFork },
@@ -36,6 +39,8 @@ export function TopNavBar() {
   const isSidebarCollapsed = useWorkspaceStore((s) => s.isSidebarCollapsed);
   const setSidebarCollapsed = useWorkspaceStore((s) => s.setSidebarCollapsed);
   const setSettingsOpen = useWorkspaceStore((s) => s.setSettingsOpen);
+  const setCommandPaletteOpen = useWorkspaceStore((s) => s.setCommandPaletteOpen);
+  const toggleZenMode = useWorkspaceStore((s) => s.toggleZenMode);
 
   const healthQuery = useQuery({
     queryKey: ["health"],
@@ -107,7 +112,15 @@ export function TopNavBar() {
             <BookOpenCheck className="h-4 w-4" />
           </div>
           <div>
-            <div className="text-sm font-semibold leading-none text-slate-900">{t("app.title")}</div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm font-semibold leading-none text-slate-900">{t("app.title")}</span>
+              <span
+                className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-indigo-700"
+                title={t("app.versionTooltip", { ui: APP_VERSION, api: health?.version ?? "—" })}
+              >
+                v{APP_VERSION}
+              </span>
+            </div>
             <div className="mt-0.5 text-[11px] text-slate-500">{t("app.subtitle")}</div>
           </div>
         </div>
@@ -136,6 +149,19 @@ export function TopNavBar() {
       </div>
 
       <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => setCommandPaletteOpen(true)}
+          className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 lg:inline-flex"
+          title={t("cmd.trigger")}
+        >
+          <Search className="h-3.5 w-3.5 text-slate-400" />
+          <span>{t("cmd.trigger")}</span>
+          <kbd className="rounded border border-slate-200 bg-white px-1 py-0.2 font-mono text-[10px] text-slate-500">
+            ⌘K
+          </kbd>
+        </button>
+
         {healthQuery.isLoading ? (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600">
             <Activity className="h-3.5 w-3.5 animate-pulse text-slate-400" />
@@ -188,6 +214,16 @@ export function TopNavBar() {
             );
           })}
         </div>
+
+        <button
+          type="button"
+          onClick={toggleZenMode}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+          title={t("layout.zenMode")}
+          aria-label={t("layout.zenMode")}
+        >
+          <Maximize2 className="h-3.5 w-3.5" />
+        </button>
 
         <button
           type="button"

@@ -21,6 +21,7 @@ import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 export function PdfReaderPanel() {
   const { t } = useI18n();
   const pdfViewer = useWorkspaceStore((s) => s.pdfViewer);
+  const pdfPanelWidth = useWorkspaceStore((s) => s.pdfPanelWidth);
   const setPdfViewerPage = useWorkspaceStore((s) => s.setPdfViewerPage);
   const closePdfViewer = useWorkspaceStore((s) => s.closePdfViewer);
 
@@ -57,7 +58,8 @@ export function PdfReaderPanel() {
   return (
     <aside
       aria-label={t("pdfReader.title")}
-      className="flex h-full w-[420px] shrink-0 flex-col border-l border-slate-200 bg-white xl:w-[500px]"
+      style={{ width: pdfPanelWidth }}
+      className="flex h-full max-w-[60vw] shrink-0 flex-col border-l border-slate-200 bg-white"
     >
       <div className="flex items-start justify-between gap-2 border-b border-slate-200 px-3.5 py-2.5">
         <div className="min-w-0 flex-1">

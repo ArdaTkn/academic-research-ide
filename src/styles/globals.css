@@ -1,6 +1,20 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  --surface-canvas: #f8fafc;
+  --surface-panel: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --accent-primary: #4f46e5;
+  --accent-soft: rgb(79 70 229 / 0.1);
+}
+
 @layer base {
   html,
   body,
@@ -10,11 +24,17 @@
 
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.font-academic {
+  font-family: "Source Serif 4", "Iowan Old Style", "Charter", Georgia, "Times New Roman", serif;
 }
 
 /* ==========================================================================
@@ -24,6 +44,17 @@
    ========================================================================== */
 html.dark {
   color-scheme: dark;
+  --surface-canvas: #0b1120;
+  --surface-panel: #111827;
+  --surface-elevated: #0f172a;
+  --surface-subtle: #1e293b;
+  --border-subtle: #1e293b;
+  --border-strong: #334155;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --accent-primary: #6366f1;
+  --accent-soft: rgb(99 102 241 / 0.16);
 }
 
 html.dark body {
