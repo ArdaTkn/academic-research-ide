@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 from app.api.deps import (
     get_citation_service,
@@ -55,8 +55,11 @@ def activate_style_profile(
 
 
 @router.get("/drafts", response_model=list[Draft])
-def list_drafts(repo: ResearchRepository = Depends(get_repo)) -> list[Draft]:
-    return repo.list_drafts()
+def list_drafts(
+    project_id: str | None = Query(default=None),
+    repo: ResearchRepository = Depends(get_repo),
+) -> list[Draft]:
+    return repo.list_drafts(project_id=project_id)
 
 
 @router.post("/drafts", response_model=Draft, status_code=status.HTTP_201_CREATED)
@@ -68,6 +71,7 @@ def create_draft(
         title=body.title.strip(),
         content_markdown=body.content_markdown,
         style_profile_id=body.style_profile_id,
+        project_id=body.project_id,
     )
 
 
@@ -87,6 +91,8 @@ def update_draft(
         title=body.title,
         content_markdown=body.content_markdown,
         style_profile_id=body.style_profile_id,
+        project_id=body.project_id,
+        update_project_id="project_id" in body.model_fields_set,
     )
 
 

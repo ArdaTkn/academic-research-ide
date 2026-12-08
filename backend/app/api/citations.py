@@ -6,17 +6,21 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import Response
 from starlette.datastructures import UploadFile
 
-from app.api.deps import get_citation_service, get_repo
+from app.api.deps import get_citation_service, get_metadata_service, get_repo, get_request_locale
 from app.core.errors import BadRequestError
+from app.core.i18n import Locale
 from app.db.sqlite import ResearchRepository
 from app.models.schemas import (
     CitationImportRequest,
     CitationImportResult,
     CitationSuggestion,
     DeleteReferenceResponse,
+    DoiLookupRequest,
+    DoiLookupResponse,
     ExternalReference,
 )
 from app.services.citation_service import CitationService, detect_reference_format
+from app.services.metadata_service import MetadataService
 
 router = APIRouter(tags=["citations"])
 
@@ -103,3 +107,16 @@ def delete_reference(
 ) -> DeleteReferenceResponse:
     repo.delete_external_reference(reference_id)
     return DeleteReferenceResponse(deleted=True, reference_id=reference_id)
+
+
+@router.post(
+    "/references/lookup-doi",
+    response_model=DoiLookupResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def lookup_doi_reference(
+    body: DoiLookupRequest,
+    locale: Locale = Depends(get_request_locale),
+    metadata_service: MetadataService = Depends(get_metadata_service),
+) -> DoiLookupResponse:
+    return metadata_service.lookup_doi_and_save_reference(body.doi, locale=locale)

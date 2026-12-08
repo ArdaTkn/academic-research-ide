@@ -3,7 +3,10 @@ import {
   AlertCircle,
   CheckCircle2,
   FileUp,
+  FolderKanban,
   FolderPlus,
+  GitMerge,
+  Globe,
   Loader2,
   RefreshCw,
   Search,
@@ -15,7 +18,14 @@ import { apiClient, ApiClientError } from "@/api/client";
 import { subscribeToJob } from "@/api/sse";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
-import type { IngestionJob, IngestionStatus } from "@/types/contracts";
+import type { IngestionJob, IngestionStatus, ScreeningStatus } from "@/types/contracts";
+
+const SCREENING_STYLE: Record<ScreeningStatus, string> = {
+  unscreened: "border-slate-200 bg-slate-50 text-slate-600",
+  included: "border-emerald-300 bg-emerald-50 text-emerald-800",
+  maybe: "border-amber-300 bg-amber-50 text-amber-800",
+  excluded: "border-rose-300 bg-rose-50 text-rose-800",
+};
 
 const STATUS_STYLE: Record<IngestionStatus, { key: TranslationKey; cls: string }> = {
   completed: { key: "sidebar.status.completed", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
@@ -58,11 +68,22 @@ export function IngestionSidebar() {
   const activeJobs = useWorkspaceStore((s) => s.activeJobs);
   const upsertJob = useWorkspaceStore((s) => s.upsertJob);
   const dismissJob = useWorkspaceStore((s) => s.dismissJob);
+  const activeProjectId = useWorkspaceStore((s) => s.activeProjectId);
+  const setActiveProjectId = useWorkspaceStore((s) => s.setActiveProjectId);
+  const screeningFilter = useWorkspaceStore((s) => s.screeningFilter);
+  const setScreeningFilter = useWorkspaceStore((s) => s.setScreeningFilter);
+  const setProjectModalOpen = useWorkspaceStore((s) => s.setProjectModalOpen);
+  const setPrismaModalOpen = useWorkspaceStore((s) => s.setPrismaModalOpen);
 
   const [paperSearch, setPaperSearch] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const [showPathInput, setShowPathInput] = useState(false);
   const [localPathText, setLocalPathText] = useState("");
+  const [showDoiInput, setShowDoiInput] = useState(false);
+  const [doiText, setDoiText] = useState("");
+  const [doiNotice, setDoiNotice] = useState<string | null>(null);
+  const [editingNotePaperId, setEditingNotePaperId] = useState<string | null>(null);
+  const [screeningNoteText, setScreeningNoteText] = useState("");
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [confirmDeletePaperId, setConfirmDeletePaperId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -75,9 +96,38 @@ export function IngestionSidebar() {
     };
   }, []);
 
+  const projectsQuery = useQuery({
+    queryKey: ["projects"],
+    queryFn: () => apiClient.getProjects(),
+  });
+  const projects = Array.isArray(projectsQuery.data) ? projectsQuery.data : [];
+
+  // Sıfırlama: kalıcı aktif proje artık mevcut değilse tam havuza dön
+  useEffect(() => {
+    if (
+      activeProjectId &&
+      Array.isArray(projectsQuery.data) &&
+      !projectsQuery.data.some((pr) => pr.id === activeProjectId)
+    ) {
+      setActiveProjectId(null);
+    }
+  }, [activeProjectId, projectsQuery.data, setActiveProjectId]);
+
   const papersQuery = useQuery({
-    queryKey: ["papers", paperSearch],
-    queryFn: () => apiClient.getPapers({ search: paperSearch || undefined, limit: 100 }),
+    queryKey: [
+      "papers",
+      paperSearch,
+      activeProjectId,
+      activeProjectId ? screeningFilter : "all",
+    ],
+    queryFn: () =>
+      apiClient.getPapers({
+        search: paperSearch || undefined,
+        project_id: activeProjectId ?? undefined,
+        screening_status:
+          activeProjectId && screeningFilter !== "all" ? screeningFilter : undefined,
+        limit: 100,
+      }),
   });
 
   const trackJobs = (jobs: IngestionJob[]) => {
@@ -94,6 +144,7 @@ export function IngestionSidebar() {
           upsertJob(done);
           delete subscriptionsRef.current[job.id];
           void queryClient.invalidateQueries({ queryKey: ["papers"] });
+          void queryClient.invalidateQueries({ queryKey: ["projects"] });
           void queryClient.invalidateQueries({ queryKey: ["matrix"] });
           void queryClient.invalidateQueries({ queryKey: ["matrix-methods"] });
           void queryClient.invalidateQueries({ queryKey: ["graph"] });
@@ -107,7 +158,7 @@ export function IngestionSidebar() {
   };
 
   const uploadMutation = useMutation({
-    mutationFn: (files: File[]) => apiClient.ingestFiles(files),
+    mutationFn: (files: File[]) => apiClient.ingestFiles(files, activeProjectId),
     onSuccess: (jobs) => {
       setUploadError(null);
       trackJobs(jobs);
@@ -120,7 +171,7 @@ export function IngestionSidebar() {
   });
 
   const pathMutation = useMutation({
-    mutationFn: (paths: string[]) => apiClient.ingestPaths(paths),
+    mutationFn: (paths: string[]) => apiClient.ingestPaths(paths, activeProjectId),
     onSuccess: (jobs) => {
       setUploadError(null);
       setLocalPathText("");
@@ -134,6 +185,56 @@ export function IngestionSidebar() {
     },
   });
 
+  const doiMutation = useMutation({
+    mutationFn: (doi: string) => apiClient.lookupDoiReference(doi),
+    onSuccess: (res) => {
+      setUploadError(null);
+      setDoiText("");
+      setShowDoiInput(false);
+      setDoiNotice(
+        res.already_existed
+          ? t("doi.exists", { key: res.reference.citation_key, title: res.reference.title })
+          : t("doi.saved", {
+              key: res.reference.citation_key,
+              source: res.source === "crossref" ? "CrossRef" : "OpenAlex",
+              title: res.reference.title,
+            }),
+      );
+      void queryClient.invalidateQueries({ queryKey: ["references"] });
+      void queryClient.invalidateQueries({ queryKey: ["citation-suggestions"] });
+    },
+    onError: (err) => {
+      setUploadError(
+        err instanceof ApiClientError ? `${err.error_code}: ${err.message}` : t("sidebar.loadFailed"),
+      );
+    },
+  });
+
+  const screeningMutation = useMutation({
+    mutationFn: ({
+      paperId,
+      status,
+      note,
+    }: {
+      paperId: string;
+      status: ScreeningStatus;
+      note?: string | null;
+    }) =>
+      apiClient.updatePaperScreening(activeProjectId!, paperId, {
+        screening_status: status,
+        screening_note: note ?? null,
+      }),
+    onSuccess: () => {
+      setEditingNotePaperId(null);
+      setScreeningNoteText("");
+      void queryClient.invalidateQueries({ queryKey: ["papers"] });
+      void queryClient.invalidateQueries({ queryKey: ["projects"] });
+      void queryClient.invalidateQueries({ queryKey: ["project-prisma"] });
+      void queryClient.invalidateQueries({ queryKey: ["matrix"] });
+      void queryClient.invalidateQueries({ queryKey: ["graph"] });
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (paperId: string) => apiClient.deletePaper(paperId),
     onSuccess: (_res, paperId) => {
@@ -141,6 +242,7 @@ export function IngestionSidebar() {
         focusPaperDetail(null);
       }
       void queryClient.invalidateQueries({ queryKey: ["papers"] });
+      void queryClient.invalidateQueries({ queryKey: ["projects"] });
       void queryClient.invalidateQueries({ queryKey: ["matrix"] });
       void queryClient.invalidateQueries({ queryKey: ["matrix-methods"] });
       void queryClient.invalidateQueries({ queryKey: ["graph"] });
@@ -189,18 +291,77 @@ export function IngestionSidebar() {
       style={{ width: sidebarWidth }}
       className="flex shrink-0 flex-col border-r border-slate-200 bg-white"
     >
+      {/* Proje / Çalışma Alanı Seçici */}
+      <div className="border-b border-slate-200 bg-slate-50/80 px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+            {t("projects.workspaceLabel")}
+          </span>
+          <div className="flex items-center gap-1">
+            {activeProjectId && (
+              <button
+                type="button"
+                onClick={() => setPrismaModalOpen(true)}
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-800 hover:bg-indigo-100"
+              >
+                <GitMerge className="h-3 w-3" />
+                <span>{t("prisma.button")}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setProjectModalOpen(true)}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100"
+            >
+              <FolderKanban className="h-3 w-3 text-indigo-600" />
+              <span>{t("projects.manage")}</span>
+            </button>
+          </div>
+        </div>
+        <select
+          aria-label={t("projects.workspaceLabel")}
+          value={activeProjectId ?? ""}
+          onChange={(e) => setActiveProjectId(e.target.value || null)}
+          className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none"
+        >
+          <option value="">{t("projects.allPapers")}</option>
+          {projects.map((proj) => (
+            <option key={proj.id} value={proj.id}>
+              {proj.name} ({proj.paper_count})
+            </option>
+          ))}
+        </select>
+      </div>
+
       <div className="border-b border-slate-200 p-4">
-        <div className="mb-2.5 flex items-center justify-between gap-2">
+        <div className="mb-2.5 flex items-center justify-between gap-1.5">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">{t("sidebar.title")}</h2>
-          <button
-            type="button"
-            onClick={() => setShowPathInput((v) => !v)}
-            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
-            title={t("sidebar.addByPathTooltip")}
-          >
-            <FolderPlus className="h-3.5 w-3.5" />
-            <span>{t("sidebar.addByPath")}</span>
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setShowDoiInput((v) => !v);
+                setShowPathInput(false);
+              }}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
+              title={t("doi.tooltip")}
+            >
+              <Globe className="h-3.5 w-3.5 text-indigo-600" />
+              <span>{t("doi.button")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowPathInput((v) => !v);
+                setShowDoiInput(false);
+              }}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
+              title={t("sidebar.addByPathTooltip")}
+            >
+              <FolderPlus className="h-3.5 w-3.5" />
+              <span>{t("sidebar.addByPath")}</span>
+            </button>
+          </div>
         </div>
 
         <div
@@ -268,6 +429,45 @@ export function IngestionSidebar() {
                 {t("sidebar.start")}
               </button>
             </div>
+          </div>
+        )}
+
+        {showDoiInput && (
+          <div className="mt-2.5 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+            <input
+              type="text"
+              value={doiText}
+              onChange={(e) => setDoiText(e.target.value)}
+              placeholder={t("doi.placeholder")}
+              className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-[11px] text-slate-800 focus:border-indigo-500 focus:outline-none"
+            />
+            <div className="flex justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowDoiInput(false)}
+                className="rounded px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-200"
+              >
+                {t("common.cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={() => doiText.trim() && doiMutation.mutate(doiText.trim())}
+                disabled={doiMutation.isPending || !doiText.trim()}
+                className="inline-flex items-center gap-1 rounded bg-indigo-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {doiMutation.isPending && <Loader2 className="h-3 w-3 animate-spin" />}
+                <span>{t("doi.lookup")}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {doiNotice && (
+          <div className="mt-2 flex items-start justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[11px] text-emerald-800">
+            <span>{doiNotice}</span>
+            <button type="button" onClick={() => setDoiNotice(null)} className="shrink-0 text-emerald-600">
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
 
@@ -351,6 +551,27 @@ export function IngestionSidebar() {
             className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
           />
         </div>
+        {activeProjectId && (
+          <div className="mt-2 flex flex-wrap gap-1">
+            {(["all", "unscreened", "included", "maybe", "excluded"] as const).map((st) => {
+              const active = screeningFilter === st;
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setScreeningFilter(st)}
+                  className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
+                    active
+                      ? "border-indigo-300 bg-indigo-50 text-indigo-800"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {t(`prisma.filter.${st}`)}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto p-3">
@@ -406,6 +627,79 @@ export function IngestionSidebar() {
                       {t(badge.key)}
                     </span>
                   </div>
+
+                  {activeProjectId && (
+                    <div className="mt-2 space-y-1.5 border-t border-slate-100 pt-2">
+                      <div className="flex flex-wrap items-center gap-1">
+                        {(
+                          [
+                            ["included", "prisma.action.include"],
+                            ["maybe", "prisma.action.maybe"],
+                            ["excluded", "prisma.action.exclude"],
+                          ] as const
+                        ).map(([statusVal, labelKey]) => {
+                          const isCurrent = paper.screening_status === statusVal;
+                          return (
+                            <button
+                              key={statusVal}
+                              type="button"
+                              onClick={() => {
+                                if (statusVal === "excluded") {
+                                  setEditingNotePaperId(paper.id);
+                                  setScreeningNoteText(paper.screening_note ?? "");
+                                }
+                                screeningMutation.mutate({
+                                  paperId: paper.id,
+                                  status: statusVal,
+                                  note:
+                                    statusVal === "excluded"
+                                      ? (paper.screening_note ?? null)
+                                      : null,
+                                });
+                              }}
+                              className={`rounded border px-1.5 py-0.5 text-[10px] font-medium transition ${
+                                isCurrent
+                                  ? SCREENING_STYLE[statusVal]
+                                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                              }`}
+                            >
+                              {t(labelKey)}
+                            </button>
+                          );
+                        })}
+                        {paper.screening_status === "excluded" && paper.screening_note && (
+                          <span className="truncate text-[10px] text-rose-700" title={paper.screening_note}>
+                            ({paper.screening_note})
+                          </span>
+                        )}
+                      </div>
+
+                      {editingNotePaperId === paper.id && (
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            value={screeningNoteText}
+                            onChange={(e) => setScreeningNoteText(e.target.value)}
+                            placeholder={t("prisma.notePlaceholder")}
+                            className="min-w-0 flex-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              screeningMutation.mutate({
+                                paperId: paper.id,
+                                status: "excluded",
+                                note: screeningNoteText,
+                              })
+                            }
+                            className="rounded bg-indigo-600 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-indigo-700"
+                          >
+                            {t("prisma.saveNote")}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div className="mt-2 flex items-center justify-end gap-1 opacity-75 transition group-hover:opacity-100">
                     {confirmDeletePaperId === paper.id ? (

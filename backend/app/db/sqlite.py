@@ -32,14 +32,22 @@ from app.models.schemas import (
     Paper,
     PaperDetailResponse,
     PaperExtractionPayload,
+    PaperUpdateRequest,
     PaperVariable,
+    PrismaExclusionReason,
+    Project,
+    ProjectPaperMembership,
+    ProjectPrismaSummary,
     Relationship,
     RelationshipDirection,
+    RelationshipUpdateRequest,
     ResearchGap,
     Scale,
     ScaleMatrixFilter,
     ScaleMatrixResponse,
     ScaleMatrixRow,
+    ScaleUpdateRequest,
+    ScreeningStatus,
     Severity,
     StyleProfile,
     Variable,
@@ -84,8 +92,22 @@ class SQLiteDatabase:
         ddl = self._schema_path.read_text(encoding="utf-8")
         with self.connect() as conn:
             self._ensure_citation_columns(conn)
+            self._ensure_project_columns(conn)
             conn.executescript(ddl)
             self._ensure_grounding_columns(conn)
+
+    @staticmethod
+    def _ensure_project_columns(conn: sqlite3.Connection) -> None:
+        """Idempotently add Faz 9 project_id column on drafts before DDL runs (existing DBs)."""
+        tables = {
+            str(r["name"])
+            for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+        }
+        if "drafts" not in tables:
+            return
+        existing = {str(r["name"]) for r in conn.execute("PRAGMA table_info(drafts)").fetchall()}
+        if "project_id" not in existing:
+            conn.execute("ALTER TABLE drafts ADD COLUMN project_id TEXT")
 
     @staticmethod
     def _ensure_citation_columns(conn: sqlite3.Connection) -> None:
@@ -161,6 +183,8 @@ class ResearchRepository:
 
     @staticmethod
     def _row_to_paper(row: sqlite3.Row) -> Paper:
+        keys = set(row.keys())
+        raw_screening = row["screening_status"] if "screening_status" in keys else None
         return Paper(
             id=row["id"],
             title=row["title"],
@@ -168,7 +192,7 @@ class ResearchRepository:
             year=row["year"],
             journal=row["journal"],
             doi=row["doi"],
-            citation_key=row["citation_key"] if "citation_key" in row.keys() else None,
+            citation_key=row["citation_key"] if "citation_key" in keys else None,
             abstract=row["abstract"],
             language=row["language"],
             file_path=row["file_path"],
@@ -182,6 +206,8 @@ class ResearchRepository:
             research_design=row["research_design"],
             ingestion_status=IngestionStatus(row["ingestion_status"]),
             ingestion_error=row["ingestion_error"],
+            screening_status=ScreeningStatus(raw_screening) if raw_screening else None,
+            screening_note=row["screening_note"] if "screening_note" in keys else None,
             created_at=row["created_at"],
             updated_at=row["updated_at"],
         )
@@ -321,11 +347,13 @@ class ResearchRepository:
 
     @staticmethod
     def _row_to_draft(row: sqlite3.Row) -> Draft:
+        keys = set(row.keys())
         return Draft(
             id=row["id"],
             title=row["title"],
             content_markdown=row["content_markdown"],
             style_profile_id=row["style_profile_id"],
+            project_id=row["project_id"] if "project_id" in keys else None,
             created_at=row["created_at"],
             updated_at=row["updated_at"],
         )
@@ -825,11 +853,25 @@ class ResearchRepository:
         *,
         status: IngestionStatus | None = None,
         search: str | None = None,
+        project_id: str | None = None,
+        screening_status: ScreeningStatus | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[Paper], int]:
+        join_sql = ""
+        join_params: list[Any] = []
+        select_cols = "p.*"
         where: list[str] = []
         params: list[Any] = []
+
+        if project_id:
+            join_sql = "JOIN project_papers pp ON pp.paper_id = p.id AND pp.project_id = ?"
+            join_params.append(project_id)
+            select_cols = "p.*, pp.screening_status, pp.screening_note"
+            if screening_status is not None:
+                where.append("pp.screening_status = ?")
+                params.append(screening_status.value)
+
         if status is not None:
             where.append("p.ingestion_status = ?")
             params.append(status.value)
@@ -844,19 +886,23 @@ class ResearchRepository:
             params.extend([term, term, term, fts_query])
 
         where_sql = ("WHERE " + " AND ".join(where)) if where else ""
+        full_params = [*join_params, *params]
         with self.db.connect() as conn:
             try:
                 total_row = conn.execute(
-                    f"SELECT COUNT(*) AS cnt FROM papers p {where_sql}", params
+                    f"SELECT COUNT(*) AS cnt FROM papers p {join_sql} {where_sql}", full_params
                 ).fetchone()
                 rows = conn.execute(
-                    f"SELECT p.* FROM papers p {where_sql} ORDER BY p.created_at DESC LIMIT ? OFFSET ?",
-                    [*params, limit, offset],
+                    f"SELECT {select_cols} FROM papers p {join_sql} {where_sql} ORDER BY p.created_at DESC LIMIT ? OFFSET ?",
+                    [*full_params, limit, offset],
                 ).fetchall()
             except sqlite3.OperationalError:
                 # FTS söz dizimi özel karakter içerirse LIKE sorgusuna düş
                 where_like: list[str] = []
                 params_like: list[Any] = []
+                if project_id and screening_status is not None:
+                    where_like.append("pp.screening_status = ?")
+                    params_like.append(screening_status.value)
                 if status is not None:
                     where_like.append("p.ingestion_status = ?")
                     params_like.append(status.value)
@@ -865,12 +911,13 @@ class ResearchRepository:
                     where_like.append("(p.title LIKE ? OR p.abstract LIKE ? OR p.authors_json LIKE ?)")
                     params_like.extend([term, term, term])
                 where_sql_like = ("WHERE " + " AND ".join(where_like)) if where_like else ""
+                full_like = [*join_params, *params_like]
                 total_row = conn.execute(
-                    f"SELECT COUNT(*) AS cnt FROM papers p {where_sql_like}", params_like
+                    f"SELECT COUNT(*) AS cnt FROM papers p {join_sql} {where_sql_like}", full_like
                 ).fetchone()
                 rows = conn.execute(
-                    f"SELECT p.* FROM papers p {where_sql_like} ORDER BY p.created_at DESC LIMIT ? OFFSET ?",
-                    [*params_like, limit, offset],
+                    f"SELECT {select_cols} FROM papers p {join_sql} {where_sql_like} ORDER BY p.created_at DESC LIMIT ? OFFSET ?",
+                    [*full_like, limit, offset],
                 ).fetchall()
 
         total = int(total_row["cnt"]) if total_row else 0
@@ -1250,18 +1297,28 @@ class ResearchRepository:
             where.append("s.grounding_status = ?")
             params.append(filters.grounding_status.value)
 
+        join_extra = ""
+        join_params: list[Any] = []
+        if filters.project_id:
+            join_extra = "JOIN project_papers pp ON pp.paper_id = p.id AND pp.project_id = ?"
+            join_params.append(filters.project_id)
+            if not filters.include_excluded:
+                where.append("pp.screening_status != 'excluded'")
+
         where_sql = ("WHERE " + " AND ".join(where)) if where else ""
         sort_col = self._MATRIX_SORT_COLUMNS.get(filters.sort_by, "p.year")
         sort_dir = "ASC" if filters.sort_dir == "asc" else "DESC"
+        all_params = [*join_params, *params]
 
-        base_from = """
+        base_from = f"""
             FROM scales s
             JOIN papers p ON p.id = s.paper_id
             LEFT JOIN variables v ON v.id = s.variable_id
+            {join_extra}
         """
 
         with self.db.connect() as conn:
-            total_row = conn.execute(f"SELECT COUNT(*) AS cnt {base_from} {where_sql}", params).fetchone()
+            total_row = conn.execute(f"SELECT COUNT(*) AS cnt {base_from} {where_sql}", all_params).fetchone()
             rows = conn.execute(
                 f"""
                 SELECT
@@ -1294,7 +1351,7 @@ class ResearchRepository:
                 ORDER BY ({sort_col} IS NULL) ASC, {sort_col} {sort_dir}, s.name ASC
                 LIMIT ? OFFSET ?
                 """,
-                [*params, filters.limit, filters.offset],
+                [*all_params, filters.limit, filters.offset],
             ).fetchall()
 
         items = [
@@ -1333,10 +1390,21 @@ class ResearchRepository:
             offset=filters.offset,
         )
 
-    def list_statistical_methods(self) -> list[MethodCountItem]:
+    def list_statistical_methods(self, *, project_id: str | None = None) -> list[MethodCountItem]:
         counts: dict[str, int] = {}
         with self.db.connect() as conn:
-            rows = conn.execute("SELECT statistical_methods_json FROM papers").fetchall()
+            if project_id:
+                rows = conn.execute(
+                    """
+                    SELECT p.statistical_methods_json
+                    FROM papers p
+                    JOIN project_papers pp ON pp.paper_id = p.id
+                    WHERE pp.project_id = ? AND pp.screening_status != 'excluded'
+                    """,
+                    (project_id,),
+                ).fetchall()
+            else:
+                rows = conn.execute("SELECT statistical_methods_json FROM papers").fetchall()
         for r in rows:
             for method in json.loads(r["statistical_methods_json"] or "[]"):
                 if isinstance(method, str) and method.strip():
@@ -1349,26 +1417,53 @@ class ResearchRepository:
 
     # --- Graph, Gaps & Contradictions (Tab 1) ---
 
-    def fetch_graph_snapshot(self) -> Any:
+    def fetch_graph_snapshot(
+        self,
+        *,
+        project_id: str | None = None,
+        include_excluded: bool = False,
+    ) -> Any:
         from app.services.graph_service import GraphSnapshot
 
         with self.db.connect() as conn:
             var_rows = conn.execute("SELECT * FROM variables").fetchall()
-            pv_rows = conn.execute(
-                """
-                SELECT pv.*, p.year
-                FROM paper_variables pv
-                JOIN papers p ON p.id = pv.paper_id
-                """
-            ).fetchall()
-            rel_rows = conn.execute(
-                """
-                SELECT r.*, p.title AS paper_title, p.authors_json, p.year,
-                       p.sample_size, p.statistical_methods_json
-                FROM relationships r
-                JOIN papers p ON p.id = r.paper_id
-                """
-            ).fetchall()
+            if project_id:
+                excl_clause = "" if include_excluded else "AND pp.screening_status != 'excluded'"
+                pv_rows = conn.execute(
+                    f"""
+                    SELECT pv.*, p.year
+                    FROM paper_variables pv
+                    JOIN papers p ON p.id = pv.paper_id
+                    JOIN project_papers pp ON pp.paper_id = p.id AND pp.project_id = ? {excl_clause}
+                    """,
+                    (project_id,),
+                ).fetchall()
+                rel_rows = conn.execute(
+                    f"""
+                    SELECT r.*, p.title AS paper_title, p.authors_json, p.year,
+                           p.sample_size, p.statistical_methods_json
+                    FROM relationships r
+                    JOIN papers p ON p.id = r.paper_id
+                    JOIN project_papers pp ON pp.paper_id = p.id AND pp.project_id = ? {excl_clause}
+                    """,
+                    (project_id,),
+                ).fetchall()
+            else:
+                pv_rows = conn.execute(
+                    """
+                    SELECT pv.*, p.year
+                    FROM paper_variables pv
+                    JOIN papers p ON p.id = pv.paper_id
+                    """
+                ).fetchall()
+                rel_rows = conn.execute(
+                    """
+                    SELECT r.*, p.title AS paper_title, p.authors_json, p.year,
+                           p.sample_size, p.statistical_methods_json
+                    FROM relationships r
+                    JOIN papers p ON p.id = r.paper_id
+                    """
+                ).fetchall()
 
         return GraphSnapshot(
             variables=[dict(r) for r in var_rows],
@@ -1384,6 +1479,7 @@ class ResearchRepository:
         year_from: int | None = None,
         year_to: int | None = None,
         variable_ids: list[str] | None = None,
+        project_id: str | None = None,
     ) -> GraphResponse:
         from app.services.graph_service import GraphService
 
@@ -1393,17 +1489,24 @@ class ResearchRepository:
             year_from=year_from,
             year_to=year_to,
             variable_ids=variable_ids,
+            project_id=project_id,
         )
 
-    def compute_research_gaps(self, *, limit: int = 20, min_gap_score: float = 0.0) -> list[ResearchGap]:
+    def compute_research_gaps(
+        self, *, limit: int = 20, min_gap_score: float = 0.0, project_id: str | None = None
+    ) -> list[ResearchGap]:
         from app.services.graph_service import GraphService
 
-        return GraphService(self).compute_research_gaps(limit=limit, min_gap_score=min_gap_score)
+        return GraphService(self).compute_research_gaps(
+            limit=limit, min_gap_score=min_gap_score, project_id=project_id
+        )
 
-    def compute_contradictions(self, edge_key: str | None = None) -> list[ContradictionCluster]:
+    def compute_contradictions(
+        self, edge_key: str | None = None, *, project_id: str | None = None
+    ) -> list[ContradictionCluster]:
         from app.services.graph_service import GraphService
 
-        return GraphService(self).compute_contradictions(edge_key=edge_key)
+        return GraphService(self).compute_contradictions(edge_key=edge_key, project_id=project_id)
 
     # --- Style Profiles, Drafts & Audit Findings ---
 
@@ -1462,9 +1565,15 @@ class ResearchRepository:
         assert row is not None
         return self._row_to_style_profile(row)
 
-    def list_drafts(self) -> list[Draft]:
+    def list_drafts(self, *, project_id: str | None = None) -> list[Draft]:
         with self.db.connect() as conn:
-            rows = conn.execute("SELECT * FROM drafts ORDER BY updated_at DESC").fetchall()
+            if project_id:
+                rows = conn.execute(
+                    "SELECT * FROM drafts WHERE project_id = ? ORDER BY updated_at DESC",
+                    (project_id,),
+                ).fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM drafts ORDER BY updated_at DESC").fetchall()
         return [self._row_to_draft(r) for r in rows]
 
     def create_draft(
@@ -1473,6 +1582,7 @@ class ResearchRepository:
         title: str,
         content_markdown: str = "",
         style_profile_id: str | None = None,
+        project_id: str | None = None,
     ) -> Draft:
         draft_id = str(uuid.uuid4())
         now = utc_now_iso()
@@ -1485,12 +1595,20 @@ class ResearchRepository:
                         message="Belirtilen stil profili bulunamadı.",
                         details={"style_profile_id": style_profile_id},
                     )
+            if project_id:
+                proj = conn.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+                if proj is None:
+                    raise NotFoundError(
+                        error_code="PROJECT_NOT_FOUND",
+                        message="Proje bulunamadı.",
+                        details={"project_id": project_id},
+                    )
             conn.execute(
                 """
-                INSERT INTO drafts (id, title, content_markdown, style_profile_id, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO drafts (id, title, content_markdown, style_profile_id, project_id, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                (draft_id, title, content_markdown, style_profile_id, now, now),
+                (draft_id, title, content_markdown, style_profile_id, project_id, now, now),
             )
             row = conn.execute("SELECT * FROM drafts WHERE id = ?", (draft_id,)).fetchone()
         assert row is not None
@@ -1510,6 +1628,8 @@ class ResearchRepository:
         title: str | None = None,
         content_markdown: str | None = None,
         style_profile_id: str | None = None,
+        project_id: str | None = None,
+        update_project_id: bool = False,
     ) -> Draft:
         fields: list[str] = ["updated_at = ?"]
         params: list[Any] = [utc_now_iso()]
@@ -1522,12 +1642,23 @@ class ResearchRepository:
         if style_profile_id is not None:
             fields.append("style_profile_id = ?")
             params.append(style_profile_id)
+        if update_project_id:
+            fields.append("project_id = ?")
+            params.append(project_id)
         params.append(draft_id)
 
         with self.db.connect() as conn:
             existing = conn.execute("SELECT id FROM drafts WHERE id = ?", (draft_id,)).fetchone()
             if existing is None:
                 raise NotFoundError(error_code="DRAFT_NOT_FOUND", message="Taslak bulunamadı.", details={"draft_id": draft_id})
+            if update_project_id and project_id:
+                proj = conn.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+                if proj is None:
+                    raise NotFoundError(
+                        error_code="PROJECT_NOT_FOUND",
+                        message="Proje bulunamadı.",
+                        details={"project_id": project_id},
+                    )
             conn.execute(f"UPDATE drafts SET {', '.join(fields)} WHERE id = ?", params)
             row = conn.execute("SELECT * FROM drafts WHERE id = ?", (draft_id,)).fetchone()
         assert row is not None
@@ -1741,3 +1872,461 @@ class ResearchRepository:
                 seen_indices.add(idx)
                 latest_results.append(self._hydrate_audit_result(conn, row))
         return latest_results
+
+    # --- Faz 9: Projects, PRISMA Screening & Human-in-the-Loop Editing ---
+
+    @staticmethod
+    def _row_to_project(row: sqlite3.Row) -> Project:
+        keys = set(row.keys())
+        return Project(
+            id=row["id"],
+            name=row["name"],
+            description=row["description"],
+            color=row["color"] or "#935711",
+            paper_count=int(row["paper_count"] or 0) if "paper_count" in keys else 0,
+            included_count=int(row["included_count"] or 0) if "included_count" in keys else 0,
+            excluded_count=int(row["excluded_count"] or 0) if "excluded_count" in keys else 0,
+            maybe_count=int(row["maybe_count"] or 0) if "maybe_count" in keys else 0,
+            unscreened_count=int(row["unscreened_count"] or 0) if "unscreened_count" in keys else 0,
+            created_at=row["created_at"],
+            updated_at=row["updated_at"],
+        )
+
+    @staticmethod
+    def _row_to_membership(row: sqlite3.Row) -> ProjectPaperMembership:
+        return ProjectPaperMembership(
+            project_id=row["project_id"],
+            paper_id=row["paper_id"],
+            screening_status=ScreeningStatus(row["screening_status"]),
+            screening_note=row["screening_note"],
+            added_at=row["added_at"],
+            updated_at=row["updated_at"],
+        )
+
+    _PROJECT_AGG_SQL = """
+        SELECT
+            pr.*,
+            COUNT(pp.paper_id) AS paper_count,
+            COALESCE(SUM(CASE WHEN pp.screening_status = 'included' THEN 1 ELSE 0 END), 0) AS included_count,
+            COALESCE(SUM(CASE WHEN pp.screening_status = 'excluded' THEN 1 ELSE 0 END), 0) AS excluded_count,
+            COALESCE(SUM(CASE WHEN pp.screening_status = 'maybe' THEN 1 ELSE 0 END), 0) AS maybe_count,
+            COALESCE(SUM(CASE WHEN pp.screening_status = 'unscreened' THEN 1 ELSE 0 END), 0) AS unscreened_count
+        FROM projects pr
+        LEFT JOIN project_papers pp ON pp.project_id = pr.id
+    """
+
+    def list_projects(self) -> list[Project]:
+        with self.db.connect() as conn:
+            rows = conn.execute(
+                f"{self._PROJECT_AGG_SQL} GROUP BY pr.id ORDER BY pr.updated_at DESC, pr.name COLLATE NOCASE"
+            ).fetchall()
+        return [self._row_to_project(r) for r in rows]
+
+    def get_project(self, project_id: str) -> Project:
+        with self.db.connect() as conn:
+            row = conn.execute(
+                f"{self._PROJECT_AGG_SQL} WHERE pr.id = ? GROUP BY pr.id",
+                (project_id,),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError(
+                error_code="PROJECT_NOT_FOUND",
+                message="Proje bulunamadı.",
+                details={"project_id": project_id},
+            )
+        return self._row_to_project(row)
+
+    def create_project(
+        self,
+        *,
+        name: str,
+        description: str | None = None,
+        color: str = "#935711",
+    ) -> Project:
+        project_id = str(uuid.uuid4())
+        now = utc_now_iso()
+        with self.db.connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO projects (id, name, description, color, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (project_id, name.strip(), description, color or "#935711", now, now),
+            )
+        return self.get_project(project_id)
+
+    def update_project(
+        self,
+        project_id: str,
+        *,
+        name: str | None = None,
+        description: str | None = None,
+        color: str | None = None,
+        fields_set: set[str] | None = None,
+    ) -> Project:
+        updates: list[str] = ["updated_at = ?"]
+        params: list[Any] = [utc_now_iso()]
+        fset = fields_set if fields_set is not None else set()
+        if ("name" in fset or name is not None) and name is not None:
+            updates.append("name = ?")
+            params.append(name.strip())
+        if "description" in fset or description is not None:
+            updates.append("description = ?")
+            params.append(description)
+        if ("color" in fset or color is not None) and color is not None:
+            updates.append("color = ?")
+            params.append(color)
+        params.append(project_id)
+
+        with self.db.connect() as conn:
+            existing = conn.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+            if existing is None:
+                raise NotFoundError(
+                    error_code="PROJECT_NOT_FOUND",
+                    message="Proje bulunamadı.",
+                    details={"project_id": project_id},
+                )
+            conn.execute(f"UPDATE projects SET {', '.join(updates)} WHERE id = ?", params)
+        return self.get_project(project_id)
+
+    def delete_project(self, project_id: str) -> None:
+        with self.db.connect() as conn:
+            existing = conn.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone()
+            if existing is None:
+                raise NotFoundError(
+                    error_code="PROJECT_NOT_FOUND",
+                    message="Silinecek proje bulunamadı.",
+                    details={"project_id": project_id},
+                )
+            conn.execute("DELETE FROM projects WHERE id = ?", (project_id,))
+
+    def add_paper_to_project(self, project_id: str, paper_id: str) -> ProjectPaperMembership:
+        now = utc_now_iso()
+        with self.db.connect() as conn:
+            if conn.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone() is None:
+                raise NotFoundError(
+                    error_code="PROJECT_NOT_FOUND",
+                    message="Proje bulunamadı.",
+                    details={"project_id": project_id},
+                )
+            if conn.execute("SELECT id FROM papers WHERE id = ?", (paper_id,)).fetchone() is None:
+                raise NotFoundError(
+                    error_code="PAPER_NOT_FOUND",
+                    message="Makale bulunamadı.",
+                    details={"paper_id": paper_id},
+                )
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO project_papers (
+                    project_id, paper_id, screening_status, screening_note, added_at, updated_at
+                ) VALUES (?, ?, 'unscreened', NULL, ?, ?)
+                """,
+                (project_id, paper_id, now, now),
+            )
+            conn.execute("UPDATE projects SET updated_at = ? WHERE id = ?", (now, project_id))
+            row = conn.execute(
+                "SELECT * FROM project_papers WHERE project_id = ? AND paper_id = ?",
+                (project_id, paper_id),
+            ).fetchone()
+        assert row is not None
+        return self._row_to_membership(row)
+
+    def remove_paper_from_project(self, project_id: str, paper_id: str) -> None:
+        with self.db.connect() as conn:
+            if conn.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone() is None:
+                raise NotFoundError(
+                    error_code="PROJECT_NOT_FOUND",
+                    message="Proje bulunamadı.",
+                    details={"project_id": project_id},
+                )
+            conn.execute(
+                "DELETE FROM project_papers WHERE project_id = ? AND paper_id = ?",
+                (project_id, paper_id),
+            )
+            conn.execute("UPDATE projects SET updated_at = ? WHERE id = ?", (utc_now_iso(), project_id))
+
+    def update_paper_screening(
+        self,
+        project_id: str,
+        paper_id: str,
+        *,
+        screening_status: ScreeningStatus,
+        screening_note: str | None = None,
+    ) -> ProjectPaperMembership:
+        now = utc_now_iso()
+        cleaned_note = screening_note.strip() if isinstance(screening_note, str) and screening_note.strip() else None
+        with self.db.connect() as conn:
+            if conn.execute("SELECT id FROM projects WHERE id = ?", (project_id,)).fetchone() is None:
+                raise NotFoundError(
+                    error_code="PROJECT_NOT_FOUND",
+                    message="Proje bulunamadı.",
+                    details={"project_id": project_id},
+                )
+            if conn.execute("SELECT id FROM papers WHERE id = ?", (paper_id,)).fetchone() is None:
+                raise NotFoundError(
+                    error_code="PAPER_NOT_FOUND",
+                    message="Makale bulunamadı.",
+                    details={"paper_id": paper_id},
+                )
+            existing = conn.execute(
+                "SELECT 1 FROM project_papers WHERE project_id = ? AND paper_id = ?",
+                (project_id, paper_id),
+            ).fetchone()
+            if existing is None:
+                conn.execute(
+                    """
+                    INSERT INTO project_papers (
+                        project_id, paper_id, screening_status, screening_note, added_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (project_id, paper_id, screening_status.value, cleaned_note, now, now),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE project_papers
+                    SET screening_status = ?, screening_note = ?, updated_at = ?
+                    WHERE project_id = ? AND paper_id = ?
+                    """,
+                    (screening_status.value, cleaned_note, now, project_id, paper_id),
+                )
+            conn.execute("UPDATE projects SET updated_at = ? WHERE id = ?", (now, project_id))
+            row = conn.execute(
+                "SELECT * FROM project_papers WHERE project_id = ? AND paper_id = ?",
+                (project_id, paper_id),
+            ).fetchone()
+        assert row is not None
+        return self._row_to_membership(row)
+
+    def get_project_prisma_summary(self, project_id: str) -> ProjectPrismaSummary:
+        project = self.get_project(project_id)
+        identified = project.paper_count
+        included = project.included_count
+        excluded = project.excluded_count
+        maybe = project.maybe_count
+        unscreened = project.unscreened_count
+        screened = included + excluded + maybe
+
+        with self.db.connect() as conn:
+            reason_rows = conn.execute(
+                """
+                SELECT COALESCE(NULLIF(TRIM(screening_note), ''), 'Unspecified') AS reason,
+                       COUNT(*) AS cnt
+                FROM project_papers
+                WHERE project_id = ? AND screening_status = 'excluded'
+                GROUP BY reason
+                ORDER BY cnt DESC, reason ASC
+                """,
+                (project_id,),
+            ).fetchall()
+
+        return ProjectPrismaSummary(
+            project_id=project.id,
+            project_name=project.name,
+            identified=identified,
+            screened=screened,
+            unscreened=unscreened,
+            included=included,
+            excluded=excluded,
+            maybe=maybe,
+            exclusion_reasons=[
+                PrismaExclusionReason(reason=str(r["reason"]), count=int(r["cnt"]))
+                for r in reason_rows
+            ],
+        )
+
+    def update_paper(self, paper_id: str, payload: PaperUpdateRequest) -> Paper:
+        now = utc_now_iso()
+        fset = payload.model_fields_set
+        updates: list[str] = ["updated_at = ?"]
+        params: list[Any] = [now]
+
+        if "title" in fset and payload.title is not None:
+            updates.append("title = ?")
+            params.append(payload.title.strip())
+        if "authors" in fset and payload.authors is not None:
+            updates.append("authors_json = ?")
+            params.append(json.dumps([a.strip() for a in payload.authors if a.strip()], ensure_ascii=False))
+        if "year" in fset:
+            updates.append("year = ?")
+            params.append(payload.year)
+        if "journal" in fset:
+            updates.append("journal = ?")
+            params.append(payload.journal.strip() if isinstance(payload.journal, str) and payload.journal.strip() else None)
+        if "doi" in fset:
+            updates.append("doi = ?")
+            params.append(payload.doi.strip() if isinstance(payload.doi, str) and payload.doi.strip() else None)
+        if "abstract" in fset:
+            updates.append("abstract = ?")
+            params.append(payload.abstract.strip() if isinstance(payload.abstract, str) and payload.abstract.strip() else None)
+        if "sample_size" in fset:
+            updates.append("sample_size = ?")
+            params.append(payload.sample_size)
+        if "sample_population" in fset:
+            updates.append("sample_population = ?")
+            params.append(payload.sample_population.strip() if isinstance(payload.sample_population, str) and payload.sample_population.strip() else None)
+        if "sampling_method" in fset:
+            updates.append("sampling_method = ?")
+            params.append(payload.sampling_method.strip() if isinstance(payload.sampling_method, str) and payload.sampling_method.strip() else None)
+        if "study_context" in fset:
+            updates.append("study_context = ?")
+            params.append(payload.study_context.strip() if isinstance(payload.study_context, str) and payload.study_context.strip() else None)
+        if "statistical_methods" in fset and payload.statistical_methods is not None:
+            updates.append("statistical_methods_json = ?")
+            params.append(json.dumps([m.strip() for m in payload.statistical_methods if m.strip()], ensure_ascii=False))
+        if "research_design" in fset:
+            updates.append("research_design = ?")
+            params.append(payload.research_design.strip() if isinstance(payload.research_design, str) and payload.research_design.strip() else None)
+
+        params.append(paper_id)
+        with self.db.connect() as conn:
+            existing = conn.execute("SELECT id FROM papers WHERE id = ?", (paper_id,)).fetchone()
+            if existing is None:
+                raise NotFoundError(
+                    error_code="PAPER_NOT_FOUND",
+                    message="Makale bulunamadı.",
+                    details={"paper_id": paper_id},
+                )
+            conn.execute(f"UPDATE papers SET {', '.join(updates)} WHERE id = ?", params)
+            row = conn.execute("SELECT * FROM papers WHERE id = ?", (paper_id,)).fetchone()
+            assert row is not None
+            # FTS5 senkronizasyonu
+            conn.execute("DELETE FROM papers_fts WHERE paper_id = ?", (paper_id,))
+            conn.execute(
+                """
+                INSERT INTO papers_fts (paper_id, title, abstract, sample_population, study_context)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    paper_id,
+                    row["title"] or "",
+                    row["abstract"] or "",
+                    row["sample_population"] or "",
+                    row["study_context"] or "",
+                ),
+            )
+            if not row["citation_key"]:
+                taken = {
+                    str(r["citation_key"])
+                    for r in conn.execute(
+                        "SELECT citation_key FROM papers WHERE citation_key IS NOT NULL AND id != ?",
+                        (paper_id,),
+                    ).fetchall()
+                }
+                base = base_citation_key(
+                    json.loads(row["authors_json"] or "[]"), row["year"], row["title"]
+                )
+                key = disambiguate_citation_key(base, taken)
+                conn.execute("UPDATE papers SET citation_key = ? WHERE id = ?", (key, paper_id))
+                row = conn.execute("SELECT * FROM papers WHERE id = ?", (paper_id,)).fetchone()
+        assert row is not None
+        return self._row_to_paper(row)
+
+    def update_scale(
+        self,
+        scale_id: str,
+        payload: ScaleUpdateRequest,
+        *,
+        verified_note: str = "Manually verified by researcher",
+    ) -> Scale:
+        fset = payload.model_fields_set
+        updates: list[str] = []
+        params: list[Any] = []
+
+        if "name" in fset and payload.name is not None:
+            updates.append("name = ?")
+            params.append(payload.name.strip())
+        if "original_authors" in fset:
+            updates.append("original_authors = ?")
+            params.append(payload.original_authors.strip() if isinstance(payload.original_authors, str) and payload.original_authors.strip() else None)
+        if "original_year" in fset:
+            updates.append("original_year = ?")
+            params.append(payload.original_year)
+        if "item_count" in fset:
+            updates.append("item_count = ?")
+            params.append(payload.item_count)
+        if "cronbach_alpha" in fset:
+            updates.append("cronbach_alpha = ?")
+            params.append(payload.cronbach_alpha)
+        if "composite_reliability" in fset:
+            updates.append("composite_reliability = ?")
+            params.append(payload.composite_reliability)
+        if "ave" in fset:
+            updates.append("ave = ?")
+            params.append(payload.ave)
+        if "response_format" in fset:
+            updates.append("response_format = ?")
+            params.append(payload.response_format.strip() if isinstance(payload.response_format, str) and payload.response_format.strip() else None)
+        if "language" in fset:
+            updates.append("language = ?")
+            params.append(payload.language.strip() if isinstance(payload.language, str) and payload.language.strip() else None)
+        if "adaptation_notes" in fset:
+            updates.append("adaptation_notes = ?")
+            params.append(payload.adaptation_notes.strip() if isinstance(payload.adaptation_notes, str) and payload.adaptation_notes.strip() else None)
+        if payload.mark_verified:
+            updates.extend(["grounding_status = ?", "grounding_score = ?", "grounding_note = ?"])
+            params.extend(["verified", 1.0, verified_note])
+
+        with self.db.connect() as conn:
+            existing = conn.execute("SELECT * FROM scales WHERE id = ?", (scale_id,)).fetchone()
+            if existing is None:
+                raise NotFoundError(
+                    error_code="SCALE_NOT_FOUND",
+                    message="Ölçek kaydı bulunamadı.",
+                    details={"scale_id": scale_id},
+                )
+            if updates:
+                conn.execute(f"UPDATE scales SET {', '.join(updates)} WHERE id = ?", [*params, scale_id])
+            row = conn.execute("SELECT * FROM scales WHERE id = ?", (scale_id,)).fetchone()
+        assert row is not None
+        return self._row_to_scale(row)
+
+    def update_relationship(
+        self,
+        relationship_id: str,
+        payload: RelationshipUpdateRequest,
+        *,
+        verified_note: str = "Manually verified by researcher",
+    ) -> Relationship:
+        fset = payload.model_fields_set
+        updates: list[str] = []
+        params: list[Any] = []
+
+        if "direction" in fset and payload.direction is not None:
+            updates.append("direction = ?")
+            params.append(payload.direction.value)
+        if "effect_size" in fset:
+            updates.append("effect_size = ?")
+            params.append(payload.effect_size)
+        if "effect_metric" in fset:
+            updates.append("effect_metric = ?")
+            params.append(payload.effect_metric.strip() if isinstance(payload.effect_metric, str) and payload.effect_metric.strip() else None)
+        if "p_value" in fset:
+            updates.append("p_value = ?")
+            params.append(payload.p_value.strip() if isinstance(payload.p_value, str) and payload.p_value.strip() else None)
+        if "statistical_method" in fset:
+            updates.append("statistical_method = ?")
+            params.append(payload.statistical_method.strip() if isinstance(payload.statistical_method, str) and payload.statistical_method.strip() else None)
+        if "sample_subgroup" in fset:
+            updates.append("sample_subgroup = ?")
+            params.append(payload.sample_subgroup.strip() if isinstance(payload.sample_subgroup, str) and payload.sample_subgroup.strip() else None)
+        if payload.mark_verified:
+            updates.extend(["grounding_status = ?", "grounding_score = ?", "grounding_note = ?"])
+            params.extend(["verified", 1.0, verified_note])
+
+        with self.db.connect() as conn:
+            existing = conn.execute("SELECT * FROM relationships WHERE id = ?", (relationship_id,)).fetchone()
+            if existing is None:
+                raise NotFoundError(
+                    error_code="RELATIONSHIP_NOT_FOUND",
+                    message="İlişki kaydı bulunamadı.",
+                    details={"relationship_id": relationship_id},
+                )
+            if updates:
+                conn.execute(
+                    f"UPDATE relationships SET {', '.join(updates)} WHERE id = ?",
+                    [*params, relationship_id],
+                )
+            row = conn.execute("SELECT * FROM relationships WHERE id = ?", (relationship_id,)).fetchone()
+        assert row is not None
+        return self._row_to_relationship(row)

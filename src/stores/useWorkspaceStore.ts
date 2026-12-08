@@ -3,11 +3,13 @@ import type {
   IngestionJob,
   RelationshipDirection,
   ScaleMatrixFilter,
+  ScreeningStatus,
   UiLocale,
 } from "@/types/contracts";
 
 export const LOCALE_STORAGE_KEY = "academic_research_ide.locale";
 export const LAYOUT_STORAGE_KEY = "academic_research_ide.layout";
+export const ACTIVE_PROJECT_STORAGE_KEY = "academic_research_ide.active_project";
 
 export type EditorFont = "sans" | "serif";
 export type DraftViewMode = "edit" | "split" | "preview";
@@ -103,6 +105,32 @@ function persistLocale(locale: UiLocale): void {
   }
 }
 
+function getInitialActiveProjectId(): string | null {
+  if (typeof window !== "undefined") {
+    try {
+      const saved = window.localStorage?.getItem?.(ACTIVE_PROJECT_STORAGE_KEY);
+      if (saved && saved.trim()) return saved;
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }
+  return null;
+}
+
+function persistActiveProjectId(projectId: string | null): void {
+  if (typeof window !== "undefined") {
+    try {
+      if (projectId) {
+        window.localStorage?.setItem?.(ACTIVE_PROJECT_STORAGE_KEY, projectId);
+      } else {
+        window.localStorage?.removeItem?.(ACTIVE_PROJECT_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }
+}
+
 export type WorkspaceTabId = "graph" | "matrix" | "draft";
 export type GraphInspectorTab = "contradictions" | "gaps" | "node";
 
@@ -176,6 +204,10 @@ interface WorkspaceState {
   isAuditDrawerCollapsed: boolean;
   isZenMode: boolean;
   isCommandPaletteOpen: boolean;
+  activeProjectId: string | null;
+  screeningFilter: ScreeningStatus | "all";
+  isProjectModalOpen: boolean;
+  isPrismaModalOpen: boolean;
 
   setLocale: (locale: UiLocale) => void;
   setActiveTab: (tab: WorkspaceTabId) => void;
@@ -217,6 +249,10 @@ interface WorkspaceState {
   setZenMode: (zen: boolean) => void;
   toggleZenMode: () => void;
   setCommandPaletteOpen: (open: boolean) => void;
+  setActiveProjectId: (projectId: string | null) => void;
+  setScreeningFilter: (status: ScreeningStatus | "all") => void;
+  setProjectModalOpen: (open: boolean) => void;
+  setPrismaModalOpen: (open: boolean) => void;
 }
 
 export const useWorkspaceStore = create<WorkspaceState>((set) => ({
@@ -246,6 +282,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   isAuditDrawerCollapsed: false,
   isZenMode: false,
   isCommandPaletteOpen: false,
+  activeProjectId: getInitialActiveProjectId(),
+  screeningFilter: "all",
+  isProjectModalOpen: false,
+  isPrismaModalOpen: false,
 
   setLocale: (locale) => {
     persistLocale(locale);
@@ -433,4 +473,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   setZenMode: (isZenMode) => set({ isZenMode }),
   toggleZenMode: () => set((state) => ({ isZenMode: !state.isZenMode })),
   setCommandPaletteOpen: (isCommandPaletteOpen) => set({ isCommandPaletteOpen }),
+  setActiveProjectId: (activeProjectId) => {
+    persistActiveProjectId(activeProjectId);
+    set({ activeProjectId, screeningFilter: "all" });
+  },
+  setScreeningFilter: (screeningFilter) => set({ screeningFilter }),
+  setProjectModalOpen: (isProjectModalOpen) => set({ isProjectModalOpen }),
+  setPrismaModalOpen: (isPrismaModalOpen) => set({ isPrismaModalOpen }),
 }));

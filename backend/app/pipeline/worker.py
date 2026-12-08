@@ -5,7 +5,7 @@ import json
 from collections.abc import AsyncIterator
 from pathlib import Path
 
-from app.core.errors import AppError
+from app.core.errors import AppError, NotFoundError
 from app.core.i18n import Locale, t
 from app.db.sqlite import ResearchRepository, utc_now_iso
 from app.db.vector_store import EmbeddingProvider, VectorStore
@@ -72,11 +72,18 @@ class IngestionManager:
         file_path: Path,
         *,
         reprocess_paper_id: str | None = None,
+        project_id: str | None = None,
         locale: Locale = "en",
     ) -> IngestionJob:
         job = self.repo.create_job(str(file_path), paper_id=reprocess_paper_id)
         task = asyncio.create_task(
-            self.process_job(job.id, file_path, reprocess_paper_id=reprocess_paper_id, locale=locale)
+            self.process_job(
+                job.id,
+                file_path,
+                reprocess_paper_id=reprocess_paper_id,
+                project_id=project_id,
+                locale=locale,
+            )
         )
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
@@ -88,6 +95,7 @@ class IngestionManager:
         file_path: Path,
         *,
         reprocess_paper_id: str | None = None,
+        project_id: str | None = None,
         locale: Locale = "en",
     ) -> IngestionJob:
         async with self._semaphore:
@@ -95,6 +103,7 @@ class IngestionManager:
                 job_id,
                 file_path,
                 reprocess_paper_id=reprocess_paper_id,
+                project_id=project_id,
                 locale=locale,
             )
 
@@ -104,6 +113,7 @@ class IngestionManager:
         file_path: Path,
         *,
         reprocess_paper_id: str | None = None,
+        project_id: str | None = None,
         locale: Locale = "en",
     ) -> IngestionJob:
         paper_id: str | None = reprocess_paper_id
@@ -143,6 +153,11 @@ class IngestionManager:
                 paper_id=paper_id,
             )
             paper_id = paper.id
+            if project_id:
+                try:
+                    self.repo.add_paper_to_project(project_id, paper_id)
+                except NotFoundError:
+                    pass
 
             job = self.repo.update_job(
                 job_id,

@@ -44,6 +44,8 @@ export type Severity = "info" | "warning" | "error";
 
 export type GroundingStatus = "verified" | "partial" | "unverified";
 
+export type ScreeningStatus = "unscreened" | "included" | "excluded" | "maybe";
+
 export type JobStatus =
   | "queued"
   | "extracting_text"
@@ -77,6 +79,8 @@ export interface Paper {
   research_design: string | null;
   ingestion_status: IngestionStatus;
   ingestion_error: string | null;
+  screening_status?: ScreeningStatus | null;
+  screening_note?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -186,6 +190,7 @@ export interface Draft {
   title: string;
   content_markdown: string;
   style_profile_id: string | null;
+  project_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -344,6 +349,8 @@ export interface ScaleMatrixFilter {
   year_from?: number | null;
   year_to?: number | null;
   grounding_status?: GroundingStatus | null;
+  project_id?: string | null;
+  include_excluded?: boolean;
   sort_by?: string;
   sort_dir?: "asc" | "desc";
   limit?: number;
@@ -442,6 +449,7 @@ export interface ConnectionTestResponse {
 
 export interface IngestPathsRequest {
   file_paths: string[];
+  project_id?: string | null;
 }
 
 export interface PaperDetailResponse {
@@ -471,12 +479,14 @@ export interface DraftCreateRequest {
   title: string;
   content_markdown?: string;
   style_profile_id?: string | null;
+  project_id?: string | null;
 }
 
 export interface DraftUpdateRequest {
   title?: string | null;
   content_markdown?: string | null;
   style_profile_id?: string | null;
+  project_id?: string | null;
 }
 
 export interface DeleteDraftResponse {
@@ -585,4 +595,130 @@ export interface PdfPageRenderResponse {
   quote_query: string | null;
   match_found: boolean;
   highlights: PdfHighlightBox[];
+}
+
+// --- Faz 9: Projects, PRISMA, Inline Editing & DOI/OpenAlex ---
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string | null;
+  color: string;
+  paper_count: number;
+  included_count: number;
+  excluded_count: number;
+  maybe_count: number;
+  unscreened_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectCreateRequest {
+  name: string;
+  description?: string | null;
+  color?: string;
+}
+
+export interface ProjectUpdateRequest {
+  name?: string | null;
+  description?: string | null;
+  color?: string | null;
+}
+
+export interface ProjectDeleteResponse {
+  deleted: boolean;
+  project_id: string;
+}
+
+export interface ProjectPaperMembership {
+  project_id: string;
+  paper_id: string;
+  screening_status: ScreeningStatus;
+  screening_note: string | null;
+  added_at: string;
+  updated_at: string;
+}
+
+export interface ProjectPaperRemoveResponse {
+  removed: boolean;
+  project_id: string;
+  paper_id: string;
+}
+
+export interface ScreeningUpdateRequest {
+  screening_status: ScreeningStatus;
+  screening_note?: string | null;
+}
+
+export interface PrismaExclusionReason {
+  reason: string;
+  count: number;
+}
+
+export interface ProjectPrismaSummary {
+  project_id: string;
+  project_name: string;
+  identified: number;
+  screened: number;
+  unscreened: number;
+  included: number;
+  excluded: number;
+  maybe: number;
+  exclusion_reasons: PrismaExclusionReason[];
+}
+
+export interface PaperUpdateRequest {
+  title?: string | null;
+  authors?: string[] | null;
+  year?: number | null;
+  journal?: string | null;
+  doi?: string | null;
+  abstract?: string | null;
+  sample_size?: number | null;
+  sample_population?: string | null;
+  sampling_method?: string | null;
+  study_context?: string | null;
+  statistical_methods?: string[] | null;
+  research_design?: string | null;
+}
+
+export interface ScaleUpdateRequest {
+  name?: string | null;
+  original_authors?: string | null;
+  original_year?: number | null;
+  item_count?: number | null;
+  cronbach_alpha?: number | null;
+  composite_reliability?: number | null;
+  ave?: number | null;
+  response_format?: string | null;
+  language?: string | null;
+  adaptation_notes?: string | null;
+  mark_verified?: boolean;
+}
+
+export interface RelationshipUpdateRequest {
+  direction?: RelationshipDirection | null;
+  effect_size?: number | null;
+  effect_metric?: string | null;
+  p_value?: string | null;
+  statistical_method?: string | null;
+  sample_subgroup?: string | null;
+  mark_verified?: boolean;
+}
+
+export interface MetadataEnrichResponse {
+  paper: Paper;
+  source: "crossref" | "openalex" | "none";
+  updated_fields: string[];
+  citation_count: number | null;
+  open_access_url: string | null;
+  message: string;
+}
+
+export interface DoiLookupResponse {
+  reference: ExternalReference;
+  source: "crossref" | "openalex";
+  citation_count: number | null;
+  open_access_url: string | null;
+  already_existed: boolean;
 }

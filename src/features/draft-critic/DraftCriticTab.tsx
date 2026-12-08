@@ -64,6 +64,7 @@ export function DraftCriticTab() {
   const setAuditDrawerCollapsed = useWorkspaceStore((s) => s.setAuditDrawerCollapsed);
   const isZenMode = useWorkspaceStore((s) => s.isZenMode);
   const toggleZenMode = useWorkspaceStore((s) => s.toggleZenMode);
+  const activeProjectId = useWorkspaceStore((s) => s.activeProjectId);
 
   const [title, setTitle] = useState("");
   const [markdown, setMarkdown] = useState("");
@@ -85,8 +86,8 @@ export function DraftCriticTab() {
   const pendingCursorRef = useRef<number | null>(null);
 
   const draftsQuery = useQuery({
-    queryKey: ["drafts"],
-    queryFn: () => apiClient.getDrafts(),
+    queryKey: ["drafts", activeProjectId],
+    queryFn: () => apiClient.getDrafts(activeProjectId),
   });
 
   const profilesQuery = useQuery({
@@ -158,7 +159,7 @@ export function DraftCriticTab() {
       }),
     onSuccess: (updated) => {
       setIsDirty(false);
-      queryClient.setQueryData(["drafts"], (prev: typeof drafts | undefined) =>
+      queryClient.setQueryData(["drafts", activeProjectId], (prev: typeof drafts | undefined) =>
         (prev ?? []).map((d) => (d.id === updated.id ? updated : d))
       );
     },
@@ -181,6 +182,7 @@ export function DraftCriticTab() {
       apiClient.createDraft({
         title: draftTitle.trim() || t("draft.defaultFirstTitle"),
         content_markdown: "",
+        project_id: activeProjectId,
       }),
     onSuccess: (created) => {
       setShowNewDraftForm(false);

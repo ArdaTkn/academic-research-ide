@@ -15,10 +15,10 @@
 
 ## 2. Mevcut Durum Özeti
 
-- **Aktif Faz:** `Faz 0–8B Tamamlandı (Warm Academic Parchment Tasarım Sistemi + Ferah IDE Yerleşimi, v0.2.1)`
-- **Son Güncelleyen Ajan:** `[Agent-Architect]`, `[Agent-Frontend-Core]`, `[Agent-Graph-Vis]`, `[Agent-Editor-Critic]`, `[Agent-QA-Reviewer]`
+- **Aktif Faz:** `Faz 0–9 Tamamlandı (Projeler/Koleksiyonlar, PRISMA Eleme, Satır İçi Düzenleme & DOI/OpenAlex Zenginleştirme, v0.3.0)`
+- **Son Güncelleyen Ajan:** `[Agent-Architect]`, `[Agent-Backend-NLP]`, `[Agent-Frontend-Core]`, `[Agent-QA-Reviewer]`
 - **Tarih:** `2026-12-08`
-- **Sıradaki İlk Adım:** Faz 8B (`v0.2.1` sıcak akademik parşömen arayüz yenilemesi) tamamlandı ve doğrulandı; sıradaki faz (Faz 9 — Çoklu Proje/Koleksiyon ve Satır İçi Veri Düzenleme) planlanmaya hazırdır.
+- **Sıradaki İlk Adım:** Faz 10 ("Havuzuna Sor" Kanıtlı Literatür Sohbeti, Derin LLM Denetçi & Stil Uyumlu Yeniden Yazım, Araştırma Boşluğu → Hipotez Önericisi) ve ardından Faz 11 (**Nöron Haritası / Synaptic Neural Literature Map**, Grafik Keşif Araçları, Forest Plot Meta-Analiz & Özet Dashboard) ile Faz 12'nin sırayla yürütülmesi.
 
 ---
 
@@ -123,3 +123,15 @@
 - [x] Tekil Sıcak Akademik Parşömen Teması (`index.html`, `src/styles/globals.css`, `useWorkspaceStore.ts`, `contracts.ts`): Karanlık/aydınlık mod geçişi tamamen kaldırıldı (`ADR-023`); Tailwind v4 `@theme` ile göz yormayan sıcak parşömen/krem (`#F3ECE0`), fildişi kart (`#FAF6EE`), sepya mürekkep (`#2B241B`) ve sıcak kehribar/bronz (`#935711`) paleti uygulandı, taslak editörü varsayılan olarak akademik serif (`editorFont: "serif"`) başlatıldı.
 - [x] Çakışma & Sıkışıklık Giderimi (`TopNavBar.tsx`, `DraftCriticTab.tsx`, `GraphMapTab.tsx`, `ConceptNode.tsx`, `ScaleMatrixTab.tsx`, `IngestionSidebar.tsx`, `SettingsModal.tsx`, `StartupReadinessGate.tsx`, `CommandPalette.tsx`): Üst çubukta tek satır marka/sekme/araç hizalaması (`whitespace-nowrap`, `h-16`), Taslak Editöründe 2 katmanlı ferah başlık şeridi, Grafik/Matris/Havuz panellerinde geniş nefes alanı ve `v0.2.1` sürüm eşitlemesi tamamlandı.
 - [x] `[Agent-QA-Reviewer]` Faz 8B Doğrulama: Backend `pytest`, Frontend `tsc --noEmit`, Vitest, `vite build` ve Tauri `cargo check` ile doğrulandı.
+
+### Faz 9 — Çalışma Alanları (Projeler/Koleksiyonlar), PRISMA Eleme, Satır İçi Düzenleme & DOI/OpenAlex Zenginleştirme (`v0.3.0`)
+- [x] Şema & İdempotent Migrasyon (`schema.sql`, `SCHEMA_AND_CONTRACTS.md`, `sqlite.py`): `projects` ve `project_papers` (PRISMA eleme durumu + dışlama notu) tabloları ile `drafts.project_id` sütunu ve ön-DDL `_ensure_project_columns()` göçü eklendi (`ADR-024`).
+- [x] Backend Proje & PRISMA API (`api/projects.py`, `sqlite.py`, `graph_service.py`, `worker.py`, `papers.py`, `matrix.py`, `drafts.py`): Proje CRUD, üye atama/çıkarma, PRISMA eleme güncelleme, `GET /projects/{id}/prisma` özeti ve tüm list/grafik/matris/taslak/ingestion uçlarında opsiyonel `project_id` kapsamlama (`'excluded'` dışlama kuralı dahil) tamamlandı.
+- [x] İnsan Döngülü Satır İçi Düzenleme (`papers.py`, `sqlite.py`, `PaperDetailDrawer.tsx`): `PATCH /papers/{id}` (FTS5 senkronizasyonlu), `PATCH /scales/{id}` ve `PATCH /relationships/{id}` uçları + çekmece içi düzenleme ve `Save & Verify` akışı eklendi (`ADR-025`).
+- [x] CrossRef / OpenAlex DOI Zenginleştirici (`metadata_service.py`, `citations.py`, `papers.py`, `IngestionSidebar.tsx`, `PaperDetailDrawer.tsx`): `POST /papers/{id}/enrich-metadata` ve `POST /references/lookup-doi` uçları ile makale künye tamamlama ve hızlı DOI→Referans kaydı eklendi (`ADR-026`, `ADR-027`).
+- [x] Ön Yüz Proje/PRISMA Araçları (`ProjectManagerModal.tsx`, `PrismaSummaryModal.tsx`, `IngestionSidebar.tsx`, `CommandPalette.tsx`, `useWorkspaceStore.ts`, `i18n/{en,tr}.ts`): Proje seçici, PRISMA 2020 akış diyagramı ve yöntem özeti kopyalama tamamlandı.
+
+### Planlanan Sıradaki Fazlar (Faz 10 → Faz 12)
+- [ ] **Faz 10 (`v0.4.0`) — Kanıtlı Literatür Asistanı & Akıllı Denetim:** Hybrid FTS5 + LanceDB "Havuzuna Sor" kanıtlı Q&A sohbeti, iki kademeli Derin LLM Denetçi + `style_chunks` stil uyumlu yeniden yazım, Araştırma Boşluğu → Hipotez & Ölçek Önerisi.
+- [ ] **Faz 11 (`v0.5.0`) — Nöron Haritası (Synaptic Neural Literature Map), Grafik Keşif, Mini Meta-Analiz & Özet Dashboard:** Organik nöron/sinaps literatür ağı (tıklamada 1. ve 2. derece sinyal dalgası yayılımı, kavram+makale+iddia+anlamsal LanceDB bağlantıları), ego-ağ & yıl zaman çizelgesi, SVG/PNG/Mermaid dışa aktarım, seçili ilişki için Forest Plot ve Genel Bakış Dashboard.
+- [ ] **Faz 12 (`v0.6.0`) — Yayın Çıktısı & Gelişmiş PDF İş Akışı:** Çoklu atıf stilleri (IEEE/Chicago/MLA/Vancouver), Word (`.docx`) & LaTeX (`.tex` + `.bib`) dışa aktarım, APA tablo kopyalama, aktif PDF sayfa/metin arama + kenar notları ve uzun PDF parça bazlı çıkarım / izleme klasörü.

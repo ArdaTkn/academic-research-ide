@@ -77,6 +77,13 @@ class GroundingStatus(StrEnum):
     UNVERIFIED = "unverified"
 
 
+class ScreeningStatus(StrEnum):
+    UNSCREENED = "unscreened"
+    INCLUDED = "included"
+    EXCLUDED = "excluded"
+    MAYBE = "maybe"
+
+
 class ContractModel(BaseModel):
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
@@ -109,6 +116,8 @@ class Paper(ContractModel):
     research_design: str | None = None
     ingestion_status: IngestionStatus
     ingestion_error: str | None = None
+    screening_status: ScreeningStatus | None = None
+    screening_note: str | None = None
     created_at: str
     updated_at: str
 
@@ -218,6 +227,7 @@ class Draft(ContractModel):
     title: str
     content_markdown: str
     style_profile_id: str | None = None
+    project_id: str | None = None
     created_at: str
     updated_at: str
 
@@ -493,6 +503,8 @@ class ScaleMatrixFilter(ContractModel):
     year_from: int | None = Field(default=None, ge=1800, le=2100)
     year_to: int | None = Field(default=None, ge=1800, le=2100)
     grounding_status: GroundingStatus | None = None
+    project_id: str | None = None
+    include_excluded: bool = False
     sort_by: str = "year"
     sort_dir: Literal["asc", "desc"] = "desc"
     limit: int = Field(default=50, ge=1, le=500)
@@ -613,6 +625,7 @@ class ConnectionTestResponse(ContractModel):
 
 class IngestPathsRequest(ContractModel):
     file_paths: list[str] = Field(min_length=1)
+    project_id: str | None = None
 
 
 class PaperDetailResponse(ContractModel):
@@ -642,12 +655,14 @@ class DraftCreateRequest(ContractModel):
     title: str = Field(min_length=1)
     content_markdown: str = ""
     style_profile_id: str | None = None
+    project_id: str | None = None
 
 
 class DraftUpdateRequest(ContractModel):
     title: str | None = None
     content_markdown: str | None = None
     style_profile_id: str | None = None
+    project_id: str | None = None
 
 
 class DeleteDraftResponse(ContractModel):
@@ -734,3 +749,139 @@ class BibliographyResponse(ContractModel):
 class DeleteReferenceResponse(ContractModel):
     deleted: bool
     reference_id: str
+
+
+# --- Faz 9: Projeler / PRISMA / Satır İçi Düzenleme / DOI-OpenAlex Zenginleştirme ---
+
+
+class Project(ContractModel):
+    id: str
+    name: str
+    description: str | None = None
+    color: str = "#935711"
+    paper_count: int = 0
+    included_count: int = 0
+    excluded_count: int = 0
+    maybe_count: int = 0
+    unscreened_count: int = 0
+    created_at: str
+    updated_at: str
+
+
+class ProjectCreateRequest(ContractModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = None
+    color: str = "#935711"
+
+    @field_validator("name")
+    @classmethod
+    def _validate_project_name(cls, v: str) -> str:
+        return _require_non_blank(v)
+
+
+class ProjectUpdateRequest(ContractModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = None
+    color: str | None = None
+
+
+class ProjectDeleteResponse(ContractModel):
+    deleted: bool
+    project_id: str
+
+
+class ProjectPaperMembership(ContractModel):
+    project_id: str
+    paper_id: str
+    screening_status: ScreeningStatus
+    screening_note: str | None = None
+    added_at: str
+    updated_at: str
+
+
+class ProjectPaperRemoveResponse(ContractModel):
+    removed: bool
+    project_id: str
+    paper_id: str
+
+
+class ScreeningUpdateRequest(ContractModel):
+    screening_status: ScreeningStatus
+    screening_note: str | None = None
+
+
+class PrismaExclusionReason(ContractModel):
+    reason: str
+    count: int
+
+
+class ProjectPrismaSummary(ContractModel):
+    project_id: str
+    project_name: str
+    identified: int
+    screened: int
+    unscreened: int
+    included: int
+    excluded: int
+    maybe: int
+    exclusion_reasons: list[PrismaExclusionReason] = Field(default_factory=list)
+
+
+class PaperUpdateRequest(ContractModel):
+    title: str | None = Field(default=None, min_length=1)
+    authors: list[str] | None = None
+    year: int | None = Field(default=None, ge=1800, le=2100)
+    journal: str | None = None
+    doi: str | None = None
+    abstract: str | None = None
+    sample_size: int | None = Field(default=None, ge=0)
+    sample_population: str | None = None
+    sampling_method: str | None = None
+    study_context: str | None = None
+    statistical_methods: list[str] | None = None
+    research_design: str | None = None
+
+
+class ScaleUpdateRequest(ContractModel):
+    name: str | None = Field(default=None, min_length=1)
+    original_authors: str | None = None
+    original_year: int | None = Field(default=None, ge=1800, le=2100)
+    item_count: int | None = Field(default=None, gt=0)
+    cronbach_alpha: float | None = Field(default=None, ge=0.0, le=1.0)
+    composite_reliability: float | None = Field(default=None, ge=0.0, le=1.0)
+    ave: float | None = Field(default=None, ge=0.0, le=1.0)
+    response_format: str | None = None
+    language: str | None = None
+    adaptation_notes: str | None = None
+    mark_verified: bool = True
+
+
+class RelationshipUpdateRequest(ContractModel):
+    direction: RelationshipDirection | None = None
+    effect_size: float | None = None
+    effect_metric: str | None = None
+    p_value: str | None = None
+    statistical_method: str | None = None
+    sample_subgroup: str | None = None
+    mark_verified: bool = True
+
+
+class MetadataEnrichResponse(ContractModel):
+    paper: Paper
+    source: Literal["crossref", "openalex", "none"]
+    updated_fields: list[str] = Field(default_factory=list)
+    citation_count: int | None = None
+    open_access_url: str | None = None
+    message: str
+
+
+class DoiLookupRequest(ContractModel):
+    doi: str = Field(min_length=3)
+
+
+class DoiLookupResponse(ContractModel):
+    reference: ExternalReference
+    source: Literal["crossref", "openalex"]
+    citation_count: int | None = None
+    open_access_url: str | None = None
+    already_existed: bool = False

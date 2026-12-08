@@ -1,7 +1,7 @@
 # SCHEMA_AND_CONTRACTS.md — Tek Hakikat Kaynağı (Single Source of Truth)
 
 > **Proje:** Academic Research IDE (Tauri v2 + React/TypeScript + Python FastAPI + SQLite/LanceDB)  
-> **Son Güncelleme:** 2026-11-24 | **Faz:** Faz 7 (Atıf Tamamlama + BibTeX/RIS + Kaynakça) | **Sorumlu:** `[Agent-Architect]`  
+> **Son Güncelleme:** 2026-12-08 | **Faz:** Faz 9 (Projeler, PRISMA Eleme, Satır İçi Düzenleme & DOI/OpenAlex Zenginleştirme) | **Sorumlu:** `[Agent-Architect]`  
 > **Kural:** Tüm ajanlar ve LLM oturumları veritabanı, Pydantic v2, FastAPI HTTP/SSE ve TypeScript tiplerini yalnızca bu dosyadaki tanımlara birebir sadık kalarak üretir. Şema değişikliği gerektiğinde önce bu dosya güncellenir, ardından `DECISION_LOG.md` içine kayıt düşülür.
 
 ---
@@ -177,6 +177,7 @@ CREATE TABLE IF NOT EXISTS drafts (
     title TEXT NOT NULL,
     content_markdown TEXT NOT NULL DEFAULT '',
     style_profile_id TEXT REFERENCES style_profiles(id) ON DELETE SET NULL,
+    project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -251,10 +252,36 @@ CREATE TABLE IF NOT EXISTS external_references (
     updated_at TEXT NOT NULL
 );
 
+-- 13. Araştırma Projeleri / Koleksiyonlar (Projects — Faz 9)
+CREATE TABLE IF NOT EXISTS projects (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    color TEXT NOT NULL DEFAULT '#935711',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+-- 14. Proje-Makale Üyeliği ve PRISMA Eleme Durumu (Project Papers — Faz 9)
+CREATE TABLE IF NOT EXISTS project_papers (
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    paper_id TEXT NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+    screening_status TEXT NOT NULL DEFAULT 'unscreened'
+        CHECK (screening_status IN ('unscreened', 'included', 'excluded', 'maybe')),
+    screening_note TEXT,
+    added_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (project_id, paper_id)
+);
+
 -- İndeksler
 CREATE UNIQUE INDEX IF NOT EXISTS idx_papers_citation_key ON papers(citation_key) WHERE citation_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_external_references_doi ON external_references(doi);
 CREATE INDEX IF NOT EXISTS idx_external_references_matched ON external_references(matched_paper_id);
+CREATE INDEX IF NOT EXISTS idx_project_papers_project ON project_papers(project_id);
+CREATE INDEX IF NOT EXISTS idx_project_papers_paper ON project_papers(paper_id);
+CREATE INDEX IF NOT EXISTS idx_project_papers_screening ON project_papers(project_id, screening_status);
+CREATE INDEX IF NOT EXISTS idx_drafts_project ON drafts(project_id);
 CREATE INDEX IF NOT EXISTS idx_papers_status ON papers(ingestion_status);
 CREATE INDEX IF NOT EXISTS idx_papers_year ON papers(year);
 CREATE INDEX IF NOT EXISTS idx_claims_paper ON claims(paper_id);
@@ -1573,3 +1600,25 @@ export interface PdfPageRenderResponse {
 2. **Satır içi atıf işareti (inline token):** Taslak markdown içinde `[@citation_key]`, çoklu `[@key1; @key2]`, opsiyonel sayfa `[@key, p. 45]`. `@` otomatik tamamlama yalnızca bu biçimi ekler; serbest metin `@` kullanımı bozulmaz.
 3. **Kaynakça üretimi:** `BibliographyResponse.entries` alfabetik (yazar soyadı, ardından yıl) sıralıdır; `unresolved_keys` hiçbir makale veya referansla eşleşmeyen anahtarları aynen raporlar — asla uydurma kaynakça girdisi üretilmez.
 4. **BibTeX/RIS içe aktarım eşleşme sırası:** (1) normalize DOI, (2) normalize başlık. Eşleşen kayıt `matched_paper_id` ile bağlanır; eşleşmeyen kayıt `external_references` satırı olarak saklanır ve kaynakça üretiminde `source="external_reference"` olarak yer alır.
+
+---
+
+## 10. Bölüm I — Projeler, PRISMA Eleme, Satır İçi Düzenleme & DOI/OpenAlex Sözleşmesi (Faz 9)
+
+- **Proje Yönetimi (`backend/app/api/projects.py`):**
+  - `GET /projects` → `list[Project]` (proje başı toplam ve PRISMA sayaçlarıyla)
+  - `POST /projects` (201) → `Project`
+  - `PATCH /projects/{project_id}` → `Project`
+  - `DELETE /projects/{project_id}` → `ProjectDeleteResponse` (makaleler tam havuzda korunur; `drafts.project_id` NULL olur)
+  - `POST /projects/{project_id}/papers/{paper_id}` (201) → `ProjectPaperMembership`
+  - `DELETE /projects/{project_id}/papers/{paper_id}` → `ProjectPaperRemoveResponse`
+  - `PATCH /projects/{project_id}/papers/{paper_id}/screening` → `ProjectPaperMembership` (`unscreened | included | excluded | maybe` + `screening_note`)
+  - `GET /projects/{project_id}/prisma` → `ProjectPrismaSummary` (PRISMA 2020 akış sayıları + dışlama nedenleri dağılımı)
+- **Proje Kapsamlama (Scoping):** `GET /papers`, `POST /papers/ingest`, `GET /graph`, `GET /graph/gaps`, `GET /graph/contradictions`, `GET /matrix/scales`, `GET /matrix/methods`, `GET /matrix/export` ve `GET/POST/PUT /drafts` opsiyonel `project_id` parametresini destekler; aktif proje içinde `'excluded'` işaretlenen makaleler Grafik ve Ölçek Matrisinden dışlanır.
+- **İnsan Döngülü Satır İçi Düzenleme (`backend/app/api/papers.py`):**
+  - `PATCH /papers/{paper_id}` → `Paper` (`papers_fts` senkronizasyonu dahil)
+  - `PATCH /scales/{scale_id}` → `Scale` (`mark_verified=true` ise `grounding_status="verified"`, `grounding_score=1.0`)
+  - `PATCH /relationships/{relationship_id}` → `Relationship` (`mark_verified=true` ise `grounding_status="verified"`, `grounding_score=1.0`)
+- **CrossRef / OpenAlex Meta Veri Zenginleştirme (`backend/app/services/metadata_service.py`):**
+  - `POST /papers/{paper_id}/enrich-metadata` → `MetadataEnrichResponse` (önce DOI, yoksa başlık benzerliği `>= 0.80`; yalnızca eksik alanları doldurur; ağ yoksa `source="none"` döner)
+  - `POST /references/lookup-doi` (201) → `DoiLookupResponse` (CrossRef → OpenAlex yedeği; `external_references` kaydı oluşturur veya mevcut olanı döner).

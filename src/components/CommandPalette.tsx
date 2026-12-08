@@ -2,7 +2,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
   FileText,
+  FolderKanban,
   GitFork,
+  GitMerge,
   Languages,
   Maximize2,
   PanelLeft,
@@ -39,26 +41,36 @@ export function CommandPalette() {
   const focusPaperDetail = useWorkspaceStore((s) => s.focusPaperDetail);
   const focusVariableInGraph = useWorkspaceStore((s) => s.focusVariableInGraph);
   const setSelectedDraftId = useWorkspaceStore((s) => s.setSelectedDraftId);
+  const activeProjectId = useWorkspaceStore((s) => s.activeProjectId);
+  const setActiveProjectId = useWorkspaceStore((s) => s.setActiveProjectId);
+  const setProjectModalOpen = useWorkspaceStore((s) => s.setProjectModalOpen);
+  const setPrismaModalOpen = useWorkspaceStore((s) => s.setPrismaModalOpen);
 
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  const projectsQuery = useQuery({
+    queryKey: ["projects"],
+    queryFn: () => apiClient.getProjects(),
+    enabled: isOpen,
+  });
+
   const papersQuery = useQuery({
-    queryKey: ["papers", ""],
-    queryFn: () => apiClient.getPapers({ limit: 100 }),
+    queryKey: ["papers", "", activeProjectId, "all"],
+    queryFn: () => apiClient.getPapers({ project_id: activeProjectId ?? undefined, limit: 100 }),
     enabled: isOpen,
   });
 
   const graphQuery = useQuery({
-    queryKey: ["graph", locale],
-    queryFn: () => apiClient.getGraph(),
+    queryKey: ["graph", locale, activeProjectId],
+    queryFn: () => apiClient.getGraph({ project_id: activeProjectId }),
     enabled: isOpen,
   });
 
   const draftsQuery = useQuery({
-    queryKey: ["drafts"],
-    queryFn: () => apiClient.getDrafts(),
+    queryKey: ["drafts", activeProjectId],
+    queryFn: () => apiClient.getDrafts(activeProjectId),
     enabled: isOpen,
   });
 
@@ -127,6 +139,42 @@ export function CommandPalette() {
         },
       },
       {
+        id: "act-projects",
+        group: "actions",
+        label: t("cmd.action.openProjects"),
+        icon: FolderKanban,
+        onSelect: () => setProjectModalOpen(true),
+      },
+      ...(activeProjectId
+        ? [
+            {
+              id: "act-prisma",
+              group: "actions" as const,
+              label: t("cmd.action.openPrisma"),
+              icon: GitMerge,
+              onSelect: () => setPrismaModalOpen(true),
+            },
+            {
+              id: "act-all-papers",
+              group: "actions" as const,
+              label: t("cmd.action.allPapers"),
+              icon: BookOpen,
+              onSelect: () => setActiveProjectId(null),
+            },
+          ]
+        : []),
+      ...(Array.isArray(projectsQuery.data)
+        ? projectsQuery.data
+            .filter((proj) => proj.id !== activeProjectId)
+            .map((proj) => ({
+              id: `act-proj-${proj.id}`,
+              group: "actions" as const,
+              label: t("cmd.action.switchProject", { name: proj.name }),
+              icon: FolderKanban,
+              onSelect: () => setActiveProjectId(proj.id),
+            }))
+        : []),
+      {
         id: "act-settings",
         group: "actions",
         label: t("cmd.action.openSettings"),
@@ -177,6 +225,7 @@ export function CommandPalette() {
       )
       .slice(0, 24);
   }, [
+    activeProjectId,
     draftsQuery.data,
     focusPaperDetail,
     focusVariableInGraph,
@@ -184,10 +233,14 @@ export function CommandPalette() {
     isSidebarCollapsed,
     locale,
     papersQuery.data?.items,
+    projectsQuery.data,
     query,
     queryClient,
+    setActiveProjectId,
     setActiveTab,
     setLocale,
+    setPrismaModalOpen,
+    setProjectModalOpen,
     setSelectedDraftId,
     setSettingsOpen,
     setSidebarCollapsed,

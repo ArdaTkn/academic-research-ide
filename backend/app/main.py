@@ -6,7 +6,7 @@ from typing import AsyncIterator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import citations, drafts, graph, matrix, papers, system
+from app.api import citations, drafts, graph, matrix, papers, projects, system
 from app.core.config import Settings
 from app.core.errors import RequestIDMiddleware, register_exception_handlers
 from app.db.sqlite import ResearchRepository, SQLiteDatabase
@@ -16,6 +16,7 @@ from app.pipeline.worker import IngestionManager
 from app.services.citation_service import CitationService
 from app.services.critic_service import CriticService
 from app.services.graph_service import GraphService
+from app.services.metadata_service import MetadataService
 from app.services.style_service import StyleService
 
 
@@ -73,6 +74,7 @@ def create_app(
     application.state.style_service = StyleService(repo, vector_store, active_embedder)
     application.state.critic_service = CriticService(repo, vector_store, active_embedder)
     application.state.citation_service = CitationService(repo)
+    application.state.metadata_service = MetadataService(repo)
     application.state.preserve_custom_providers = (llm_extractor is not None or embedder is not None)
 
     application.add_middleware(RequestIDMiddleware)
@@ -96,6 +98,7 @@ def create_app(
     api_prefix = "/api/v1"
     application.include_router(system.router, prefix=api_prefix)
     application.include_router(papers.router, prefix=api_prefix)
+    application.include_router(projects.router, prefix=api_prefix)
     application.include_router(graph.router, prefix=api_prefix)
     application.include_router(matrix.router, prefix=api_prefix)
     application.include_router(drafts.router, prefix=api_prefix)

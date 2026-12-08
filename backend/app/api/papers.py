@@ -9,7 +9,14 @@ from fastapi import APIRouter, Depends, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import ValidationError
 
-from app.api.deps import get_ingestion_manager, get_repo, get_request_locale, get_settings, get_vector_store
+from app.api.deps import (
+    get_ingestion_manager,
+    get_metadata_service,
+    get_repo,
+    get_request_locale,
+    get_settings,
+    get_vector_store,
+)
 from app.core.config import Settings
 from app.core.errors import BadRequestError, NotFoundError, PDFExtractionError
 from app.core.i18n import Locale, t
@@ -20,14 +27,22 @@ from app.models.schemas import (
     IngestPathsRequest,
     IngestionJob,
     IngestionStatus,
+    MetadataEnrichResponse,
     PaginatedResponse,
     Paper,
     PaperDetailResponse,
+    PaperUpdateRequest,
     PdfHighlightBox,
     PdfPageRenderResponse,
+    Relationship,
+    RelationshipUpdateRequest,
+    Scale,
+    ScaleUpdateRequest,
+    ScreeningStatus,
 )
 from app.pipeline.grounding import normalize_for_matching
 from app.pipeline.worker import IngestionManager
+from app.services.metadata_service import MetadataService
 
 router = APIRouter(tags=["papers"])
 
@@ -35,15 +50,20 @@ router = APIRouter(tags=["papers"])
 @router.post("/papers/ingest", response_model=list[IngestionJob], status_code=status.HTTP_202_ACCEPTED)
 async def ingest_papers(
     request: Request,
+    project_id: str | None = Query(default=None),
     settings: Settings = Depends(get_settings),
     locale: Locale = Depends(get_request_locale),
     manager: IngestionManager = Depends(get_ingestion_manager),
 ) -> list[IngestionJob]:
     content_type = (request.headers.get("content-type") or "").lower()
     paths_to_process: list[Path] = []
+    target_project_id = project_id
 
     if "multipart/form-data" in content_type:
         form = await request.form()
+        form_project_id = form.get("project_id")
+        if isinstance(form_project_id, str) and form_project_id.strip():
+            target_project_id = form_project_id.strip()
         uploads = [v for v in form.getlist("files") if hasattr(v, "read")]
         if not uploads:
             raise BadRequestError(
@@ -73,8 +93,10 @@ async def ingest_papers(
                 details={"error": str(exc)},
             ) from exc
         paths_to_process = [Path(p) for p in parsed.file_paths]
+        if parsed.project_id:
+            target_project_id = parsed.project_id
 
-    jobs = [manager.enqueue_path(path, locale=locale) for path in paths_to_process]
+    jobs = [manager.enqueue_path(path, project_id=target_project_id, locale=locale) for path in paths_to_process]
     return jobs
 
 
@@ -102,11 +124,20 @@ async def stream_job(
 def list_papers(
     status_filter: IngestionStatus | None = Query(default=None, alias="status"),
     search: str | None = Query(default=None),
+    project_id: str | None = Query(default=None),
+    screening_status: ScreeningStatus | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     repo: ResearchRepository = Depends(get_repo),
 ) -> PaginatedResponse[Paper]:
-    items, total = repo.list_papers(status=status_filter, search=search, limit=limit, offset=offset)
+    items, total = repo.list_papers(
+        status=status_filter,
+        search=search,
+        project_id=project_id,
+        screening_status=screening_status,
+        limit=limit,
+        offset=offset,
+    )
     return PaginatedResponse[Paper](items=items, total=total, limit=limit, offset=offset)
 
 
@@ -116,6 +147,46 @@ def get_paper_detail(
     repo: ResearchRepository = Depends(get_repo),
 ) -> PaperDetailResponse:
     return repo.get_paper_detail(paper_id)
+
+
+@router.patch("/papers/{paper_id}", response_model=Paper)
+def update_paper(
+    paper_id: str,
+    body: PaperUpdateRequest,
+    repo: ResearchRepository = Depends(get_repo),
+) -> Paper:
+    return repo.update_paper(paper_id, body)
+
+
+@router.post("/papers/{paper_id}/enrich-metadata", response_model=MetadataEnrichResponse)
+def enrich_paper_metadata(
+    paper_id: str,
+    locale: Locale = Depends(get_request_locale),
+    metadata_service: MetadataService = Depends(get_metadata_service),
+) -> MetadataEnrichResponse:
+    return metadata_service.enrich_paper(paper_id, locale=locale)
+
+
+@router.patch("/scales/{scale_id}", response_model=Scale)
+def update_scale(
+    scale_id: str,
+    body: ScaleUpdateRequest,
+    locale: Locale = Depends(get_request_locale),
+    repo: ResearchRepository = Depends(get_repo),
+) -> Scale:
+    return repo.update_scale(scale_id, body, verified_note=t(locale, "metadata.manual_verified"))
+
+
+@router.patch("/relationships/{relationship_id}", response_model=Relationship)
+def update_relationship(
+    relationship_id: str,
+    body: RelationshipUpdateRequest,
+    locale: Locale = Depends(get_request_locale),
+    repo: ResearchRepository = Depends(get_repo),
+) -> Relationship:
+    return repo.update_relationship(
+        relationship_id, body, verified_note=t(locale, "metadata.manual_verified")
+    )
 
 
 def _search_quote_boxes(page_obj: pymupdf.Page, quote: str) -> list[pymupdf.Rect]:

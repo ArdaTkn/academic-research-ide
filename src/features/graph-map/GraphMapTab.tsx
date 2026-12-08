@@ -69,6 +69,7 @@ export function GraphMapTab() {
   const setGraphInspectorWidth = useWorkspaceStore((s) => s.setGraphInspectorWidth);
   const isGraphInspectorCollapsed = useWorkspaceStore((s) => s.isGraphInspectorCollapsed);
   const setGraphInspectorCollapsed = useWorkspaceStore((s) => s.setGraphInspectorCollapsed);
+  const activeProjectId = useWorkspaceStore((s) => s.activeProjectId);
 
   const [isMergeOpen, setMergeOpen] = useState(false);
 
@@ -76,6 +77,7 @@ export function GraphMapTab() {
     queryKey: [
       "graph",
       locale,
+      activeProjectId,
       graphFilters.min_paper_count,
       graphFilters.direction,
       graphFilters.year_from,
@@ -87,6 +89,7 @@ export function GraphMapTab() {
         direction: graphFilters.direction,
         year_from: graphFilters.year_from,
         year_to: graphFilters.year_to,
+        project_id: activeProjectId,
       }),
   });
 

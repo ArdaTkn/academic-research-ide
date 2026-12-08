@@ -42,9 +42,10 @@ class GraphService:
         year_from: int | None = None,
         year_to: int | None = None,
         variable_ids: list[str] | None = None,
+        project_id: str | None = None,
         locale: Locale = "en",
     ) -> GraphResponse:
-        snapshot = self.repo.fetch_graph_snapshot()
+        snapshot = self.repo.fetch_graph_snapshot(project_id=project_id)
         var_map: dict[str, dict[str, Any]] = {v["id"]: v for v in snapshot.variables}
         selected_var_set = set(variable_ids) if variable_ids else None
 
@@ -259,13 +260,16 @@ class GraphService:
         *,
         limit: int = 20,
         min_gap_score: float = 0.0,
+        project_id: str | None = None,
         locale: Locale = "en",
     ) -> list[ResearchGap]:
-        graph = self.build_graph(locale=locale)
+        graph = self.build_graph(project_id=project_id, locale=locale)
         return [g for g in graph.gaps if g.gap_score >= min_gap_score][:limit]
 
-    def compute_contradictions(self, edge_key: str | None = None) -> list[ContradictionCluster]:
-        graph = self.build_graph()
+    def compute_contradictions(
+        self, edge_key: str | None = None, *, project_id: str | None = None
+    ) -> list[ContradictionCluster]:
+        graph = self.build_graph(project_id=project_id)
         if edge_key:
             return [c for c in graph.contradictions if c.edge_key == edge_key]
         return graph.contradictions

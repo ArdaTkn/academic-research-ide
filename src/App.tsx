@@ -3,6 +3,8 @@ import { Minimize2 } from "lucide-react";
 import { CommandPalette } from "@/components/CommandPalette";
 import { PaperDetailDrawer } from "@/components/PaperDetailDrawer";
 import { PdfReaderPanel } from "@/components/PdfReaderPanel";
+import { PrismaSummaryModal } from "@/components/PrismaSummaryModal";
+import { ProjectManagerModal } from "@/components/ProjectManagerModal";
 import { ResizeHandle } from "@/components/ResizeHandle";
 import { SettingsModal } from "@/components/SettingsModal";
 import { StartupReadinessGate } from "@/components/StartupReadinessGate";
@@ -117,6 +119,8 @@ export default function App() {
 
         <PaperDetailDrawer />
         <SettingsModal />
+        <ProjectManagerModal />
+        <PrismaSummaryModal />
         <CommandPalette />
       </div>
     </StartupReadinessGate>

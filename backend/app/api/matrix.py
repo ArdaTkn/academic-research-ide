@@ -26,6 +26,7 @@ def _build_filter(
     year_from: int | None,
     year_to: int | None,
     grounding_status: GroundingStatus | None,
+    project_id: str | None,
     sort_by: str,
     sort_dir: Literal["asc", "desc"],
     limit: int,
@@ -41,6 +42,7 @@ def _build_filter(
         year_from=year_from,
         year_to=year_to,
         grounding_status=grounding_status,
+        project_id=project_id,
         sort_by=sort_by,
         sort_dir=sort_dir,
         limit=limit,
@@ -59,6 +61,7 @@ def get_scale_matrix(
     year_from: int | None = Query(default=None, ge=1800, le=2100),
     year_to: int | None = Query(default=None, ge=1800, le=2100),
     grounding_status: GroundingStatus | None = Query(default=None),
+    project_id: str | None = Query(default=None),
     sort_by: str = Query(default="year"),
     sort_dir: Literal["asc", "desc"] = Query(default="desc"),
     limit: int = Query(default=50, ge=1, le=500),
@@ -75,6 +78,7 @@ def get_scale_matrix(
         year_from=year_from,
         year_to=year_to,
         grounding_status=grounding_status,
+        project_id=project_id,
         sort_by=sort_by,
         sort_dir=sort_dir,
         limit=limit,
@@ -85,9 +89,10 @@ def get_scale_matrix(
 
 @router.get("/matrix/methods", response_model=list[MethodCountItem])
 def get_matrix_methods(
+    project_id: str | None = Query(default=None),
     repo: ResearchRepository = Depends(get_repo),
 ) -> list[MethodCountItem]:
-    return repo.list_statistical_methods()
+    return repo.list_statistical_methods(project_id=project_id)
 
 
 @router.get("/matrix/export")
@@ -102,6 +107,7 @@ def export_scale_matrix(
     year_from: int | None = Query(default=None, ge=1800, le=2100),
     year_to: int | None = Query(default=None, ge=1800, le=2100),
     grounding_status: GroundingStatus | None = Query(default=None),
+    project_id: str | None = Query(default=None),
     sort_by: str = Query(default="year"),
     sort_dir: Literal["asc", "desc"] = Query(default="desc"),
     locale: Locale = Depends(get_request_locale),
@@ -117,6 +123,7 @@ def export_scale_matrix(
         year_from=year_from,
         year_to=year_to,
         grounding_status=grounding_status,
+        project_id=project_id,
         sort_by=sort_by,
         sort_dir=sort_dir,
         limit=500,

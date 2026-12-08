@@ -15,6 +15,7 @@ import type {
   DeleteDraftResponse,
   DeletePaperResponse,
   DeleteReferenceResponse,
+  DoiLookupResponse,
   Draft,
   DraftCreateRequest,
   DraftUpdateRequest,
@@ -23,15 +24,30 @@ import type {
   HealthResponse,
   IngestionJob,
   IngestionStatus,
+  MetadataEnrichResponse,
   MethodCountItem,
   PaginatedResponse,
   Paper,
   PaperDetailResponse,
+  PaperUpdateRequest,
   PdfPageRenderResponse,
+  Project,
+  ProjectCreateRequest,
+  ProjectDeleteResponse,
+  ProjectPaperMembership,
+  ProjectPaperRemoveResponse,
+  ProjectPrismaSummary,
+  ProjectUpdateRequest,
+  Relationship,
   RelationshipDirection,
+  RelationshipUpdateRequest,
   ResearchGap,
+  Scale,
   ScaleMatrixFilter,
   ScaleMatrixResponse,
+  ScaleUpdateRequest,
+  ScreeningStatus,
+  ScreeningUpdateRequest,
   StyleExtractRequest,
   StyleProfile,
   Variable,
@@ -46,6 +62,7 @@ export interface GraphFilterParams {
   year_from?: number | null;
   year_to?: number | null;
   variable_ids?: string[];
+  project_id?: string | null;
 }
 
 const DEFAULT_API_BASE_URL = "http://127.0.0.1:8765/api/v1";
@@ -202,6 +219,9 @@ export function buildMatrixQueryParams(filters: ScaleMatrixFilter): URLSearchPar
   if (filters.grounding_status) {
     params.set("grounding_status", filters.grounding_status);
   }
+  if (filters.project_id) {
+    params.set("project_id", filters.project_id);
+  }
   if (filters.sort_by) params.set("sort_by", filters.sort_by);
   if (filters.sort_dir) params.set("sort_dir", filters.sort_dir);
   if (filters.limit !== undefined) params.set("limit", String(filters.limit));
@@ -234,10 +254,13 @@ export const apiClient = {
     });
   },
 
-  ingestFiles(files: File[]): Promise<IngestionJob[]> {
+  ingestFiles(files: File[], projectId?: string | null): Promise<IngestionJob[]> {
     const formData = new FormData();
     for (const file of files) {
       formData.append("files", file, file.name);
+    }
+    if (projectId) {
+      formData.append("project_id", projectId);
     }
     return requestJson<IngestionJob[]>("/papers/ingest", {
       method: "POST",
@@ -245,11 +268,11 @@ export const apiClient = {
     });
   },
 
-  ingestPaths(file_paths: string[]): Promise<IngestionJob[]> {
+  ingestPaths(file_paths: string[], projectId?: string | null): Promise<IngestionJob[]> {
     return requestJson<IngestionJob[]>("/papers/ingest", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_paths }),
+      body: JSON.stringify({ file_paths, project_id: projectId ?? null }),
     });
   },
 
@@ -260,12 +283,16 @@ export const apiClient = {
   getPapers(params?: {
     status?: IngestionStatus;
     search?: string;
+    project_id?: string | null;
+    screening_status?: ScreeningStatus;
     limit?: number;
     offset?: number;
   }): Promise<PaginatedResponse<Paper>> {
     const qs = new URLSearchParams();
     if (params?.status) qs.set("status", params.status);
     if (params?.search && params.search.trim()) qs.set("search", params.search.trim());
+    if (params?.project_id) qs.set("project_id", params.project_id);
+    if (params?.screening_status) qs.set("screening_status", params.screening_status);
     if (params?.limit !== undefined) qs.set("limit", String(params.limit));
     if (params?.offset !== undefined) qs.set("offset", String(params.offset));
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
@@ -274,6 +301,40 @@ export const apiClient = {
 
   getPaperDetail(paper_id: string): Promise<PaperDetailResponse> {
     return requestJson<PaperDetailResponse>(`/papers/${encodeURIComponent(paper_id)}`);
+  },
+
+  updatePaper(paper_id: string, payload: PaperUpdateRequest): Promise<Paper> {
+    return requestJson<Paper>(`/papers/${encodeURIComponent(paper_id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  enrichPaperMetadata(paper_id: string): Promise<MetadataEnrichResponse> {
+    return requestJson<MetadataEnrichResponse>(
+      `/papers/${encodeURIComponent(paper_id)}/enrich-metadata`,
+      { method: "POST" },
+    );
+  },
+
+  updateScale(scale_id: string, payload: ScaleUpdateRequest): Promise<Scale> {
+    return requestJson<Scale>(`/scales/${encodeURIComponent(scale_id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateRelationship(
+    relationship_id: string,
+    payload: RelationshipUpdateRequest,
+  ): Promise<Relationship> {
+    return requestJson<Relationship>(`/relationships/${encodeURIComponent(relationship_id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
   },
 
   getPaperPageRender(
@@ -311,8 +372,9 @@ export const apiClient = {
     return requestJson<ScaleMatrixResponse>(`/matrix/scales${qs ? `?${qs}` : ""}`);
   },
 
-  getMatrixMethods(): Promise<MethodCountItem[]> {
-    return requestJson<MethodCountItem[]>("/matrix/methods");
+  getMatrixMethods(projectId?: string | null): Promise<MethodCountItem[]> {
+    const suffix = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
+    return requestJson<MethodCountItem[]>(`/matrix/methods${suffix}`);
   },
 
   async downloadMatrixExport(format: "csv" | "json", filters: ScaleMatrixFilter): Promise<void> {
@@ -375,22 +437,36 @@ export const apiClient = {
         qs.append("variable_ids", vid);
       }
     }
+    if (params?.project_id) {
+      qs.set("project_id", params.project_id);
+    }
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
     return requestJson<GraphResponse>(`/graph${suffix}`);
   },
 
-  getGraphGaps(params?: { limit?: number; min_gap_score?: number }): Promise<ResearchGap[]> {
+  getGraphGaps(params?: {
+    limit?: number;
+    min_gap_score?: number;
+    project_id?: string | null;
+  }): Promise<ResearchGap[]> {
     const locale = useWorkspaceStore.getState().locale;
     const qs = new URLSearchParams();
     qs.set("locale", locale);
     if (params?.limit !== undefined) qs.set("limit", String(params.limit));
     if (params?.min_gap_score !== undefined) qs.set("min_gap_score", String(params.min_gap_score));
+    if (params?.project_id) qs.set("project_id", params.project_id);
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
     return requestJson<ResearchGap[]>(`/graph/gaps${suffix}`);
   },
 
-  getGraphContradictions(edge_key?: string): Promise<ContradictionCluster[]> {
-    const suffix = edge_key ? `?edge_key=${encodeURIComponent(edge_key)}` : "";
+  getGraphContradictions(
+    edge_key?: string,
+    projectId?: string | null,
+  ): Promise<ContradictionCluster[]> {
+    const qs = new URLSearchParams();
+    if (edge_key) qs.set("edge_key", edge_key);
+    if (projectId) qs.set("project_id", projectId);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
     return requestJson<ContradictionCluster[]>(`/graph/contradictions${suffix}`);
   },
 
@@ -402,8 +478,9 @@ export const apiClient = {
     });
   },
 
-  getDrafts(): Promise<Draft[]> {
-    return requestJson<Draft[]>("/drafts");
+  getDrafts(projectId?: string | null): Promise<Draft[]> {
+    const suffix = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
+    return requestJson<Draft[]>(`/drafts${suffix}`);
   },
 
   createDraft(payload: DraftCreateRequest): Promise<Draft> {
@@ -544,6 +621,77 @@ export const apiClient = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ citation_style: citation_style ?? null }),
+    });
+  },
+
+  // --- Faz 9: Projects, PRISMA & DOI Lookup ---
+
+  getProjects(): Promise<Project[]> {
+    return requestJson<Project[]>("/projects");
+  },
+
+  createProject(payload: ProjectCreateRequest): Promise<Project> {
+    return requestJson<Project>("/projects", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateProject(project_id: string, payload: ProjectUpdateRequest): Promise<Project> {
+    return requestJson<Project>(`/projects/${encodeURIComponent(project_id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteProject(project_id: string): Promise<ProjectDeleteResponse> {
+    return requestJson<ProjectDeleteResponse>(`/projects/${encodeURIComponent(project_id)}`, {
+      method: "DELETE",
+    });
+  },
+
+  addPaperToProject(project_id: string, paper_id: string): Promise<ProjectPaperMembership> {
+    return requestJson<ProjectPaperMembership>(
+      `/projects/${encodeURIComponent(project_id)}/papers/${encodeURIComponent(paper_id)}`,
+      { method: "POST" },
+    );
+  },
+
+  removePaperFromProject(project_id: string, paper_id: string): Promise<ProjectPaperRemoveResponse> {
+    return requestJson<ProjectPaperRemoveResponse>(
+      `/projects/${encodeURIComponent(project_id)}/papers/${encodeURIComponent(paper_id)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  updatePaperScreening(
+    project_id: string,
+    paper_id: string,
+    payload: ScreeningUpdateRequest,
+  ): Promise<ProjectPaperMembership> {
+    return requestJson<ProjectPaperMembership>(
+      `/projects/${encodeURIComponent(project_id)}/papers/${encodeURIComponent(paper_id)}/screening`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  getProjectPrisma(project_id: string): Promise<ProjectPrismaSummary> {
+    return requestJson<ProjectPrismaSummary>(
+      `/projects/${encodeURIComponent(project_id)}/prisma`,
+    );
+  },
+
+  lookupDoiReference(doi: string): Promise<DoiLookupResponse> {
+    return requestJson<DoiLookupResponse>("/references/lookup-doi", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ doi }),
     });
   },
 };

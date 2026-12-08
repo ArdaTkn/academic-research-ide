@@ -41,6 +41,7 @@ export function ScaleMatrixTab() {
   const resetMatrixFilters = useWorkspaceStore((s) => s.resetMatrixFilters);
   const focusPaperDetail = useWorkspaceStore((s) => s.focusPaperDetail);
   const openPdfAtPage = useWorkspaceStore((s) => s.openPdfAtPage);
+  const activeProjectId = useWorkspaceStore((s) => s.activeProjectId);
 
   const formatDecimal = (value: number | null, digits = 2): string =>
     value === null || value === undefined
@@ -50,19 +51,21 @@ export function ScaleMatrixTab() {
   const [exportError, setExportError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState<"csv" | "json" | null>(null);
 
+  const scopedFilters = { ...matrixFilters, project_id: activeProjectId };
+
   const matrixQuery = useQuery({
-    queryKey: ["matrix", matrixFilters],
-    queryFn: () => apiClient.getScaleMatrix(matrixFilters),
+    queryKey: ["matrix", scopedFilters],
+    queryFn: () => apiClient.getScaleMatrix(scopedFilters),
   });
 
   const methodsQuery = useQuery({
-    queryKey: ["matrix-methods"],
-    queryFn: () => apiClient.getMatrixMethods(),
+    queryKey: ["matrix-methods", activeProjectId],
+    queryFn: () => apiClient.getMatrixMethods(activeProjectId),
   });
 
   const graphQuery = useQuery({
-    queryKey: ["graph", locale],
-    queryFn: () => apiClient.getGraph(),
+    queryKey: ["graph", locale, activeProjectId],
+    queryFn: () => apiClient.getGraph({ project_id: activeProjectId }),
   });
 
   const toggleSort = (field: string) => {
@@ -291,7 +294,7 @@ export function ScaleMatrixTab() {
     setExportError(null);
     setIsExporting(format);
     try {
-      await apiClient.downloadMatrixExport(format, matrixFilters);
+      await apiClient.downloadMatrixExport(format, scopedFilters);
     } catch (err) {
       setExportError(
         err instanceof ApiClientError ? `${err.error_code}: ${err.message}` : t("matrix.exportFailed")

@@ -25,6 +25,7 @@ def get_graph(
     year_from: int | None = Query(default=None, ge=1800, le=2100),
     year_to: int | None = Query(default=None, ge=1800, le=2100),
     variable_ids: list[str] | None = Query(default=None),
+    project_id: str | None = Query(default=None),
     locale: Locale = Depends(get_request_locale),
     graph_service: GraphService = Depends(get_graph_service),
 ) -> GraphResponse:
@@ -34,6 +35,7 @@ def get_graph(
         year_from=year_from,
         year_to=year_to,
         variable_ids=variable_ids,
+        project_id=project_id,
         locale=locale,
     )
 
@@ -42,18 +44,22 @@ def get_graph(
 def get_graph_gaps(
     limit: int = Query(default=20, ge=1, le=200),
     min_gap_score: float = Query(default=0.0, ge=0.0, le=1.0),
+    project_id: str | None = Query(default=None),
     locale: Locale = Depends(get_request_locale),
     graph_service: GraphService = Depends(get_graph_service),
 ) -> list[ResearchGap]:
-    return graph_service.compute_research_gaps(limit=limit, min_gap_score=min_gap_score, locale=locale)
+    return graph_service.compute_research_gaps(
+        limit=limit, min_gap_score=min_gap_score, project_id=project_id, locale=locale
+    )
 
 
 @router.get("/graph/contradictions", response_model=list[ContradictionCluster])
 def get_graph_contradictions(
     edge_key: str | None = Query(default=None),
+    project_id: str | None = Query(default=None),
     graph_service: GraphService = Depends(get_graph_service),
 ) -> list[ContradictionCluster]:
-    return graph_service.compute_contradictions(edge_key=edge_key)
+    return graph_service.compute_contradictions(edge_key=edge_key, project_id=project_id)
 
 
 @router.post("/variables/merge", response_model=Variable)
