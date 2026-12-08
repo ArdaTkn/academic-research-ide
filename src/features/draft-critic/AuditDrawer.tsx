@@ -94,7 +94,7 @@ export function AuditDrawer({
       style={{ width }}
       className="flex shrink-0 flex-col border-l border-slate-200 bg-white"
     >
-      <div className="border-b border-slate-200 px-4 py-3">
+      <div className="border-b border-slate-200 px-5 py-3.5">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
@@ -275,7 +275,7 @@ export function AuditDrawer({
                                   onClick={() =>
                                     onInsertCitation(finding.related_paper_id!, finding.page_number)
                                   }
-                                  className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100"
                                 >
                                   <PlusCircle className="h-3 w-3" />
                                   <span>{t("audit.insertCitation")}</span>

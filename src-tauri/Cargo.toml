@@ -1,6 +1,6 @@
 [package]
 name = "academic-research-ide"
-version = "0.2.0"
+version = "0.2.1"
 description = "Cross-platform Academic Research IDE powered by Tauri v2, React, and local FastAPI"
 authors = ["Academic Research IDE Contributors"]
 edition = "2021"

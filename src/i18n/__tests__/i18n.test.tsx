@@ -121,7 +121,7 @@ describe("i18n dictionaries & live EN/TR toggle", () => {
 
     expect(screen.getByRole("heading", { name: "Scale & Method Matrix" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Model Settings" })).toBeInTheDocument();
-    expect(screen.getByText("v0.2.0")).toBeInTheDocument();
+    expect(screen.getByText("v0.2.1")).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en");
 
     fireEvent.click(screen.getByRole("button", { name: "tr" }));
@@ -138,17 +138,9 @@ describe("i18n dictionaries & live EN/TR toggle", () => {
       expect(screen.getByRole("heading", { name: "Scale & Method Matrix" })).toBeInTheDocument();
     });
 
-    // Default theme is dark; switching to light and back updates document.documentElement.classList
-    expect(useWorkspaceStore.getState().theme).toBe("dark");
-    expect(document.documentElement.classList.contains("dark")).toBe(true);
-
-    fireEvent.click(screen.getByRole("button", { name: "Switch to Light Mode" }));
-    expect(useWorkspaceStore.getState().theme).toBe("light");
+    // Unified warm academic theme (no dark class)
     expect(document.documentElement.classList.contains("dark")).toBe(false);
-
-    fireEvent.click(screen.getByRole("button", { name: "Switch to Dark Mode" }));
-    expect(useWorkspaceStore.getState().theme).toBe("dark");
-    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(document.documentElement.dataset.theme).toBe("warm-academic");
 
     fetchSpy.mockRestore();
   });

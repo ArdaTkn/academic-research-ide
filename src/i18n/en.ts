@@ -358,12 +358,6 @@ export const en = {
   "startup.retry": "Retry & Restart Backend",
   "startup.retrying": "Restarting backend...",
 
-  // Theme
-  "theme.label": "Theme",
-  "theme.dark": "Dark (Default)",
-  "theme.light": "Light",
-  "theme.switchToLight": "Switch to Light Mode",
-  "theme.switchToDark": "Switch to Dark Mode",
   "grounding.verified": "Verified",
   "grounding.partial": "Partial Match",
   "grounding.unverified": "Unverified",
@@ -416,7 +410,6 @@ export const en = {
   "cmd.action.openGraph": "Switch to Concept & Contradiction Map",
   "cmd.action.openMatrix": "Switch to Scale & Method Matrix",
   "cmd.action.openDraft": "Switch to Draft & Evidence Critic",
-  "cmd.action.toggleTheme": "Toggle Dark / Light Theme",
   "cmd.action.toggleLanguage": "Switch Language (EN / TR)",
   "cmd.action.toggleZen": "Toggle Zen Mode",
   "cmd.action.toggleSidebar": "Toggle Paper Pool Sidebar",

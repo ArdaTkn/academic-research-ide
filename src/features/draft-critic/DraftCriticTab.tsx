@@ -446,260 +446,270 @@ export function DraftCriticTab() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-slate-50">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            aria-label={t("draft.selectAria")}
-            value={selectedDraftId ?? ""}
-            onChange={(e) => {
-              loadedDraftIdRef.current = null;
-              setSelectedDraftId(e.target.value || null);
-            }}
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
-          >
-            {drafts.length === 0 && <option value="">{t("draft.none")}</option>}
-            {drafts.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.title}
-              </option>
-            ))}
-          </select>
+      <div className="border-b border-slate-200 bg-white">
+        {/* Tier 1: Document Selector & View Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              aria-label={t("draft.selectAria")}
+              value={selectedDraftId ?? ""}
+              onChange={(e) => {
+                loadedDraftIdRef.current = null;
+                setSelectedDraftId(e.target.value || null);
+              }}
+              className="max-w-[240px] rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-none"
+            >
+              {drafts.length === 0 && <option value="">{t("draft.none")}</option>}
+              {drafts.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.title}
+                </option>
+              ))}
+            </select>
 
-          <button
-            type="button"
-            onClick={() => setShowNewDraftForm((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <FilePlus2 className="h-3.5 w-3.5 text-indigo-600" />
-            <span>{t("draft.newDraft")}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setShowNewDraftForm((v) => !v)}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              <FilePlus2 className="h-3.5 w-3.5 text-indigo-600" />
+              <span>{t("draft.newDraft")}</span>
+            </button>
 
-          {selectedDraftId &&
-            (confirmDeleteDraft ? (
-              <div className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px]">
-                <span className="font-medium text-rose-800">{t("draft.confirmDelete")}</span>
+            {selectedDraftId &&
+              (confirmDeleteDraft ? (
+                <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px]">
+                  <span className="font-medium text-rose-800">{t("draft.confirmDelete")}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDeleteDraft(false);
+                      deleteDraftMutation.mutate(selectedDraftId);
+                    }}
+                    disabled={deleteDraftMutation.isPending}
+                    className="rounded-lg bg-rose-600 px-2 py-0.5 font-medium text-white hover:bg-rose-700 disabled:opacity-60"
+                  >
+                    {t("common.confirm")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteDraft(false)}
+                    className="rounded-lg px-1.5 py-0.5 text-slate-600 hover:bg-slate-200/70"
+                  >
+                    {t("common.cancel")}
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    setConfirmDeleteDraft(false);
-                    deleteDraftMutation.mutate(selectedDraftId);
-                  }}
+                  onClick={() => setConfirmDeleteDraft(true)}
                   disabled={deleteDraftMutation.isPending}
-                  className="rounded bg-rose-600 px-2 py-0.5 font-medium text-white hover:bg-rose-700 disabled:opacity-60"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-xs font-medium text-rose-600 transition hover:bg-rose-50"
+                  title={t("draft.deleteTooltip")}
                 >
-                  {t("common.confirm")}
+                  <Trash2 className="h-3.5 w-3.5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDeleteDraft(false)}
-                  className="rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-200/70"
-                >
-                  {t("common.cancel")}
-                </button>
-              </div>
-            ) : (
+              ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedDraftId && (
+              <span className="inline-flex items-center gap-1 whitespace-nowrap px-1 text-[11px] text-slate-500">
+                {saveMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-3 w-3 animate-spin" /> {t("draft.saving")}
+                  </>
+                ) : isDirty ? (
+                  t("draft.unsaved")
+                ) : (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-600" /> {t("draft.saved")}
+                  </>
+                )}
+              </span>
+            )}
+
+            <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-xs font-medium">
               <button
                 type="button"
-                onClick={() => setConfirmDeleteDraft(true)}
-                disabled={deleteDraftMutation.isPending}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
-                title={t("draft.deleteTooltip")}
+                onClick={() => setDraftViewMode("edit")}
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 transition ${
+                  draftViewMode === "edit"
+                    ? "bg-white text-indigo-700 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Pencil className="h-3 w-3" />
+                <span>{t("draft.edit")}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDraftViewMode("split")}
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 transition ${
+                  draftViewMode === "split"
+                    ? "bg-white text-indigo-700 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Columns2 className="h-3 w-3" />
+                <span>{t("draft.split")}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDraftViewMode("preview")}
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 transition ${
+                  draftViewMode === "preview"
+                    ? "bg-white text-indigo-700 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Eye className="h-3 w-3" />
+                <span>{t("draft.preview")}</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setEditorFont(editorFont === "sans" ? "serif" : "sans")}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Type className="h-3.5 w-3.5 text-slate-500" />
+              <span>{editorFont === "serif" ? t("draft.fontSerif") : t("draft.fontSans")}</span>
+            </button>
+
+            {!isZenMode && (
+              <button
+                type="button"
+                onClick={() => setAuditDrawerCollapsed(!isAuditDrawerCollapsed)}
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                title={t("layout.toggleAuditDrawer")}
+              >
+                {isAuditDrawerCollapsed ? (
+                  <PanelRightOpen className="h-3.5 w-3.5 text-slate-500" />
+                ) : (
+                  <PanelRightClose className="h-3.5 w-3.5 text-slate-500" />
+                )}
+                <span>{t("layout.toggleAuditDrawer")}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={toggleZenMode}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              title={t("layout.zenMode")}
+            >
+              <Maximize2 className="h-3.5 w-3.5 text-slate-500" />
+            </button>
+          </div>
+        </div>
+
+        {/* Tier 2: Research Citations, Style & Evidence Critic Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 bg-slate-50/80 px-6 py-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setStyleModalOpen(true)}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-medium text-indigo-800 hover:bg-indigo-100/70"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>{t("draft.styleBtn", { name: activeProfile ? activeProfile.name : t("draft.styleDefine") })}</span>
+            </button>
+
+            {selectedDraftId && (
+              <button
+                type="button"
+                onClick={() => bibliographyMutation.mutate(selectedDraftId)}
+                disabled={bibliographyMutation.isPending}
+                title={t("cite.insertHint")}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100/70 disabled:opacity-50"
+              >
+                {bibliographyMutation.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <BookMarked className="h-3.5 w-3.5" />
+                )}
+                <span>{t("cite.bibliographyBtn")}</span>
+              </button>
+            )}
+
+            <span className="mx-1 hidden h-4 w-px bg-slate-200 sm:inline-block" />
+
+            {(["bibtex", "ris"] as const).map((format) => (
+              <button
+                key={format}
+                type="button"
+                onClick={() => exportMutation.mutate(format)}
+                disabled={exportMutation.isPending}
+                title={t("cite.exportTooltip", { format: format.toUpperCase() })}
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                <FileDown className="h-3.5 w-3.5 text-slate-500" />
+                <span>{format === "bibtex" ? t("cite.exportBibtex") : t("cite.exportRis")}</span>
               </button>
             ))}
 
-          <button
-            type="button"
-            onClick={() => setStyleModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-medium text-indigo-800 hover:bg-indigo-100/70"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>{t("draft.styleBtn", { name: activeProfile ? activeProfile.name : t("draft.styleDefine") })}</span>
-          </button>
-
-          {selectedDraftId && (
             <button
               type="button"
-              onClick={() => bibliographyMutation.mutate(selectedDraftId)}
-              disabled={bibliographyMutation.isPending}
-              title={t("cite.insertHint")}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100/70 disabled:opacity-50"
+              onClick={() => importFileRef.current?.click()}
+              disabled={importMutation.isPending}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
-              {bibliographyMutation.isPending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              {importMutation.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-500" />
               ) : (
-                <BookMarked className="h-3.5 w-3.5" />
+                <FileUp className="h-3.5 w-3.5 text-slate-500" />
               )}
-              <span>{t("cite.bibliographyBtn")}</span>
+              <span>{t("cite.importBtn")}</span>
             </button>
-          )}
-
-          <span className="mx-1 hidden h-5 w-px bg-slate-200 sm:inline-block" />
-
-          {(["bibtex", "ris"] as const).map((format) => (
-            <button
-              key={format}
-              type="button"
-              onClick={() => exportMutation.mutate(format)}
-              disabled={exportMutation.isPending}
-              title={t("cite.exportTooltip", { format: format.toUpperCase() })}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-            >
-              <FileDown className="h-3.5 w-3.5 text-slate-500" />
-              <span>{format === "bibtex" ? t("cite.exportBibtex") : t("cite.exportRis")}</span>
-            </button>
-          ))}
-
-          <button
-            type="button"
-            onClick={() => importFileRef.current?.click()}
-            disabled={importMutation.isPending}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          >
-            {importMutation.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-500" />
-            ) : (
-              <FileUp className="h-3.5 w-3.5 text-slate-500" />
-            )}
-            <span>{t("cite.importBtn")}</span>
-          </button>
-          <input
-            ref={importFileRef}
-            type="file"
-            accept=".bib,.ris"
-            aria-label={t("cite.importAria")}
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) importMutation.mutate(file);
-              e.target.value = "";
-            }}
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          {selectedDraftId && (
-            <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-              {saveMutation.isPending ? (
-                <>
-                  <Loader2 className="h-3 w-3 animate-spin" /> {t("draft.saving")}
-                </>
-              ) : isDirty ? (
-                t("draft.unsaved")
-              ) : (
-                <>
-                  <Check className="h-3 w-3 text-emerald-600" /> {t("draft.saved")}
-                </>
-              )}
-            </span>
-          )}
-
-          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => setDraftViewMode("edit")}
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition ${
-                draftViewMode === "edit"
-                  ? "bg-white text-indigo-700 shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Pencil className="h-3 w-3" />
-              <span>{t("draft.edit")}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setDraftViewMode("split")}
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition ${
-                draftViewMode === "split"
-                  ? "bg-white text-indigo-700 shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Columns2 className="h-3 w-3" />
-              <span>{t("draft.split")}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setDraftViewMode("preview")}
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition ${
-                draftViewMode === "preview"
-                  ? "bg-white text-indigo-700 shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Eye className="h-3 w-3" />
-              <span>{t("draft.preview")}</span>
-            </button>
+            <input
+              ref={importFileRef}
+              type="file"
+              accept=".bib,.ris"
+              aria-label={t("cite.importAria")}
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) importMutation.mutate(file);
+                e.target.value = "";
+              }}
+            />
           </div>
 
-          <button
-            type="button"
-            onClick={() => setEditorFont(editorFont === "sans" ? "serif" : "sans")}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <Type className="h-3.5 w-3.5 text-slate-500" />
-            <span>{editorFont === "serif" ? t("draft.fontSerif") : t("draft.fontSans")}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={!selectedDraftId || !activeParagraph || auditMutation.isPending || Boolean(auditAllProgress)}
-            onClick={() => handleTriggerAudit(false)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-2xs hover:bg-indigo-700 disabled:opacity-50"
-          >
-            {auditMutation.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <ShieldCheck className="h-3.5 w-3.5" />
-            )}
-            <span>{t("draft.auditParagraph")}</span>
-          </button>
-
-          {selectedDraftId && paragraphs.length > 1 && (
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={Boolean(auditAllProgress) || auditMutation.isPending}
-              onClick={() => void handleAuditAll()}
-              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5 text-xs font-medium text-indigo-800 hover:bg-indigo-100/70 disabled:opacity-50"
+              disabled={!selectedDraftId || !activeParagraph || auditMutation.isPending || Boolean(auditAllProgress)}
+              onClick={() => handleTriggerAudit(false)}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-2xs hover:bg-indigo-700 disabled:opacity-50"
             >
-              {auditAllProgress && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              <span>
-                {auditAllProgress
-                  ? t("draft.auditingAllProgress", {
-                      current: auditAllProgress.current,
-                      total: auditAllProgress.total,
-                    })
-                  : t("draft.auditAll")}
-              </span>
-            </button>
-          )}
-
-          {!isZenMode && (
-            <button
-              type="button"
-              onClick={() => setAuditDrawerCollapsed(!isAuditDrawerCollapsed)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              title={t("layout.toggleAuditDrawer")}
-            >
-              {isAuditDrawerCollapsed ? (
-                <PanelRightOpen className="h-3.5 w-3.5 text-slate-500" />
+              {auditMutation.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <PanelRightClose className="h-3.5 w-3.5 text-slate-500" />
+                <ShieldCheck className="h-3.5 w-3.5" />
               )}
-              <span>{t("layout.toggleAuditDrawer")}</span>
+              <span>{t("draft.auditParagraph")}</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={toggleZenMode}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            title={t("layout.zenMode")}
-          >
-            <Maximize2 className="h-3.5 w-3.5 text-slate-500" />
-          </button>
+            {selectedDraftId && paragraphs.length > 1 && (
+              <button
+                type="button"
+                disabled={Boolean(auditAllProgress) || auditMutation.isPending}
+                onClick={() => void handleAuditAll()}
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-medium text-indigo-800 hover:bg-indigo-100/70 disabled:opacity-50"
+              >
+                {auditAllProgress && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>
+                  {auditAllProgress
+                    ? t("draft.auditingAllProgress", {
+                        current: auditAllProgress.current,
+                        total: auditAllProgress.total,
+                      })
+                    : t("draft.auditAll")}
+                </span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -744,7 +754,7 @@ export function DraftCriticTab() {
       )}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-6 py-5">
+        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-8 py-6">
           {draftsQuery.isLoading ? (
             <div className="flex h-64 items-center justify-center text-sm text-slate-500">
               <Loader2 className="mr-2 h-5 w-5 animate-spin text-indigo-600" />
@@ -766,7 +776,7 @@ export function DraftCriticTab() {
             </div>
           ) : (
             <div
-              className={`mx-auto flex w-full flex-1 flex-col gap-3 ${
+              className={`mx-auto flex w-full flex-1 flex-col gap-4 ${
                 draftViewMode === "split" ? "max-w-6xl" : "max-w-3xl"
               }`}
             >
@@ -779,7 +789,7 @@ export function DraftCriticTab() {
                   setIsDirty(true);
                 }}
                 placeholder={t("draft.titlePlaceholder")}
-                className="border-b border-slate-200 bg-transparent pb-2 text-xl font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="font-academic border-b border-slate-200 bg-transparent pb-2.5 text-2xl font-semibold tracking-tight text-slate-900 focus:border-indigo-500 focus:outline-none"
               />
 
               {paragraphs.length > 0 && (
@@ -874,7 +884,7 @@ export function DraftCriticTab() {
                         }
                       }}
                       placeholder={t("draft.editorPlaceholder")}
-                      className={`min-h-[460px] flex-1 resize-none rounded-xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xs focus:border-indigo-500 focus:outline-none ${editorFontClass}`}
+                      className={`min-h-[460px] flex-1 resize-none rounded-2xl border border-slate-200 bg-white p-7 text-slate-900 shadow-xs focus:border-indigo-500 focus:outline-none ${editorFontClass}`}
                     />
 
                     {citeTrigger && (

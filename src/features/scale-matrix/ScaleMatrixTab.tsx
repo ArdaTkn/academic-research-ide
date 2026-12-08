@@ -321,11 +321,13 @@ export function ScaleMatrixTab() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-slate-50">
-      <div className="border-b border-slate-200 bg-white px-5 py-4">
+      <div className="border-b border-slate-200 bg-white px-6 py-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-base font-semibold text-slate-900">{t("matrix.title")}</h1>
-            <p className="text-xs text-slate-500">{t("matrix.subtitle")}</p>
+            <h1 className="font-academic text-lg font-semibold tracking-tight text-slate-900">
+              {t("matrix.title")}
+            </h1>
+            <p className="mt-0.5 text-xs text-slate-500">{t("matrix.subtitle")}</p>
           </div>
 
           <div className="flex items-center gap-2">
@@ -333,7 +335,7 @@ export function ScaleMatrixTab() {
               type="button"
               onClick={() => void handleExport("csv")}
               disabled={isExporting !== null}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
             >
               {isExporting === "csv" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
               <span>{t("matrix.exportCsv")}</span>
@@ -342,7 +344,7 @@ export function ScaleMatrixTab() {
               type="button"
               onClick={() => void handleExport("json")}
               disabled={isExporting !== null}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
             >
               {isExporting === "json" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
               <span>{t("matrix.exportJson")}</span>
@@ -350,7 +352,7 @@ export function ScaleMatrixTab() {
           </div>
         </div>
 
-        <div className="mt-3.5 grid grid-cols-1 gap-2.5 md:grid-cols-6">
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-6">
           <div className="relative md:col-span-2">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
             <input
@@ -521,14 +523,14 @@ export function ScaleMatrixTab() {
         </div>
       )}
 
-      <div className="flex-1 overflow-auto p-5">
+      <div className="flex-1 overflow-auto p-6">
         {matrixQuery.isLoading ? (
-          <div className="flex h-64 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm text-slate-500">
+          <div className="flex h-64 items-center justify-center rounded-2xl border border-slate-200 bg-white text-sm text-slate-500">
             <Loader2 className="mr-2 h-5 w-5 animate-spin text-indigo-600" />
             {t("matrix.loading")}
           </div>
         ) : rows.length === 0 ? (
-          <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 text-center">
+          <div className="flex h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 text-center">
             <FileSpreadsheet className="mb-2.5 h-8 w-8 text-slate-400" />
             <div className="text-sm font-medium text-slate-800">{t("matrix.emptyTitle")}</div>
             <p className="mt-1 max-w-md text-xs text-slate-500">
@@ -536,7 +538,7 @@ export function ScaleMatrixTab() {
             </p>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
                 <thead className="border-b border-slate-200 bg-slate-50/90 text-slate-700">

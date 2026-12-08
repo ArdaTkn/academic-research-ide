@@ -360,12 +360,6 @@ export const tr: Record<TranslationKey, string> = {
   "startup.retry": "Yeniden Dene ve Arka Ucu Başlat",
   "startup.retrying": "Arka uç yeniden başlatılıyor...",
 
-  // Theme
-  "theme.label": "Tema",
-  "theme.dark": "Karanlık (Varsayılan)",
-  "theme.light": "Aydınlık",
-  "theme.switchToLight": "Aydınlık Moda Geç",
-  "theme.switchToDark": "Karanlık Moda Geç",
   "grounding.verified": "Doğrulandı",
   "grounding.partial": "Kısmi Eşleşme",
   "grounding.unverified": "Doğrulanamadı",
@@ -418,7 +412,6 @@ export const tr: Record<TranslationKey, string> = {
   "cmd.action.openGraph": "Kavram & Çelişki Haritasına Geç",
   "cmd.action.openMatrix": "Ölçek & Yöntem Matrisine Geç",
   "cmd.action.openDraft": "Taslak & Kanıt Denetçisine Geç",
-  "cmd.action.toggleTheme": "Karanlık / Aydınlık Temayı Değiştir",
   "cmd.action.toggleLanguage": "Dili Değiştir (EN / TR)",
   "cmd.action.toggleZen": "Odak Modunu Aç/Kapat",
   "cmd.action.toggleSidebar": "Makale Havuzu Panelini Aç/Kapat",

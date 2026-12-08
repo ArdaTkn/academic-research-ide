@@ -5,15 +5,12 @@ import {
   BookOpenCheck,
   FileText,
   GitFork,
-  Languages,
   Maximize2,
-  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
   Search,
   Settings,
-  Sun,
   Table2,
 } from "lucide-react";
 import { useEffect } from "react";
@@ -34,8 +31,6 @@ export function TopNavBar() {
   const queryClient = useQueryClient();
   const activeTab = useWorkspaceStore((s) => s.activeTab);
   const setActiveTab = useWorkspaceStore((s) => s.setActiveTab);
-  const theme = useWorkspaceStore((s) => s.theme);
-  const toggleTheme = useWorkspaceStore((s) => s.toggleTheme);
   const isSidebarCollapsed = useWorkspaceStore((s) => s.isSidebarCollapsed);
   const setSidebarCollapsed = useWorkspaceStore((s) => s.setSidebarCollapsed);
   const setSettingsOpen = useWorkspaceStore((s) => s.setSettingsOpen);
@@ -96,36 +91,39 @@ export function TopNavBar() {
         : null;
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4">
-      <div className="flex items-center gap-3">
+    <header className="flex h-16 shrink-0 items-center justify-between gap-4 overflow-x-auto border-b border-slate-200 bg-white px-5 shadow-[0_1px_2px_rgba(56,47,37,0.04)]">
+      <div className="flex shrink-0 items-center gap-3.5">
         <button
           type="button"
           onClick={() => setSidebarCollapsed(!isSidebarCollapsed)}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50/70 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
           title={isSidebarCollapsed ? t("nav.toggleSidebarOpen") : t("nav.toggleSidebarClose")}
+          aria-label={isSidebarCollapsed ? t("nav.toggleSidebarOpen") : t("nav.toggleSidebarClose")}
         >
           {isSidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
         </button>
 
-        <div className="flex items-center gap-2 pr-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
-            <BookOpenCheck className="h-4 w-4" />
+        <div className="flex shrink-0 items-center gap-2.5 pr-1">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
+            <BookOpenCheck className="h-4.5 w-4.5" />
           </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm font-semibold leading-none text-slate-900">{t("app.title")}</span>
-              <span
-                className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-indigo-700"
-                title={t("app.versionTooltip", { ui: APP_VERSION, api: health?.version ?? "—" })}
-              >
-                v{APP_VERSION}
-              </span>
-            </div>
-            <div className="mt-0.5 text-[11px] text-slate-500">{t("app.subtitle")}</div>
+          <div className="flex items-center gap-2 whitespace-nowrap">
+            <span className="font-academic text-[15px] font-semibold tracking-tight text-slate-900">
+              {t("app.title")}
+            </span>
+            <span
+              className="rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-indigo-700"
+              title={t("app.versionTooltip", { ui: APP_VERSION, api: health?.version ?? "—" })}
+            >
+              v{APP_VERSION}
+            </span>
           </div>
         </div>
 
-        <nav className="flex items-center gap-1 rounded-lg bg-slate-100 p-1" aria-label={t("nav.modulesAria")}>
+        <nav
+          className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-100/90 p-1"
+          aria-label={t("nav.modulesAria")}
+        >
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -134,13 +132,13 @@ export function TopNavBar() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
                   active
                     ? "bg-white text-indigo-700 shadow-xs"
                     : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-900"
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className="h-3.5 w-3.5 shrink-0" />
                 <span>{t(tab.labelKey)}</span>
               </button>
             );
@@ -148,56 +146,55 @@ export function TopNavBar() {
         </nav>
       </div>
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex shrink-0 items-center gap-2">
         <button
           type="button"
           onClick={() => setCommandPaletteOpen(true)}
-          className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 lg:inline-flex"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 text-xs text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
           title={t("cmd.trigger")}
+          aria-label={t("cmd.trigger")}
         >
-          <Search className="h-3.5 w-3.5 text-slate-400" />
-          <span>{t("cmd.trigger")}</span>
-          <kbd className="rounded border border-slate-200 bg-white px-1 py-0.2 font-mono text-[10px] text-slate-500">
+          <Search className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+          <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
             ⌘K
           </kbd>
         </button>
 
         {healthQuery.isLoading ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600">
+          <span className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-3 text-xs text-slate-600">
             <Activity className="h-3.5 w-3.5 animate-pulse text-slate-400" />
-            {t("nav.connecting")}
+            <span>{t("nav.connecting")}</span>
           </span>
         ) : isHealthy && health ? (
           <div
-            className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs text-emerald-800"
+            className="hidden h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-3 text-xs text-emerald-800 xl:inline-flex"
             title={t("nav.backendHealthyTooltip", { provider: health.active_llm_provider })}
           >
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            <span className="font-medium">{t("nav.backendReady")}</span>
-            <span className="text-emerald-600">·</span>
-            <span className="font-mono text-[11px]">{health.active_llm_model}</span>
+            <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+            <span className="max-w-[140px] truncate font-mono text-[11px] font-medium">
+              {health.active_llm_model}
+            </span>
           </div>
         ) : (
           <button
             type="button"
             onClick={() => void healthQuery.refetch()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-medium text-rose-800 hover:bg-rose-100"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-rose-200 bg-rose-50 px-3 text-xs font-medium text-rose-800 hover:bg-rose-100"
             title={errorMsg ?? t("nav.retryConnection")}
           >
-            <AlertTriangle className="h-3.5 w-3.5 text-rose-600" />
-            <span>{errorMsg ?? t("nav.backendOffline")}</span>
-            <RefreshCw className="h-3 w-3" />
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+            <span className="max-w-[140px] truncate">{errorMsg ?? t("nav.backendOffline")}</span>
+            <RefreshCw className="h-3 w-3 shrink-0" />
           </button>
         )}
 
         {/* EN / TR Dil Seçici */}
         <div
-          className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold"
+          className="inline-flex h-9 shrink-0 items-center rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-[11px] font-semibold"
           title={t("nav.switchLanguageTooltip")}
           role="group"
           aria-label={t("settings.uiLanguage")}
         >
-          <Languages className="mx-1.5 h-3.5 w-3.5 text-slate-400" />
           {(["en", "tr"] as const).map((code) => {
             const active = locale === code;
             return (
@@ -205,7 +202,7 @@ export function TopNavBar() {
                 key={code}
                 type="button"
                 onClick={() => handleToggleLocale(code)}
-                className={`rounded-md px-2 py-1 uppercase transition ${
+                className={`rounded-lg px-2 py-1 uppercase transition ${
                   active ? "bg-white text-indigo-700 shadow-2xs" : "text-slate-500 hover:text-slate-900"
                 }`}
               >
@@ -218,7 +215,7 @@ export function TopNavBar() {
         <button
           type="button"
           onClick={toggleZenMode}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
           title={t("layout.zenMode")}
           aria-label={t("layout.zenMode")}
         >
@@ -227,20 +224,10 @@ export function TopNavBar() {
 
         <button
           type="button"
-          onClick={toggleTheme}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
-          title={theme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark")}
-          aria-label={theme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark")}
-        >
-          {theme === "dark" ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
-        </button>
-
-        <button
-          type="button"
           onClick={() => setSettingsOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
         >
-          <Settings className="h-3.5 w-3.5" />
+          <Settings className="h-3.5 w-3.5 shrink-0" />
           <span>{t("nav.modelSettings")}</span>
         </button>
       </div>

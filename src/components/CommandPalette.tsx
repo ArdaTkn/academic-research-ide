@@ -5,11 +5,9 @@ import {
   GitFork,
   Languages,
   Maximize2,
-  Moon,
   PanelLeft,
   Search,
   Settings,
-  Sun,
   Table2,
   Zap,
 } from "lucide-react";
@@ -34,8 +32,6 @@ export function CommandPalette() {
   const isOpen = useWorkspaceStore((s) => s.isCommandPaletteOpen);
   const setOpen = useWorkspaceStore((s) => s.setCommandPaletteOpen);
   const setActiveTab = useWorkspaceStore((s) => s.setActiveTab);
-  const theme = useWorkspaceStore((s) => s.theme);
-  const toggleTheme = useWorkspaceStore((s) => s.toggleTheme);
   const toggleZenMode = useWorkspaceStore((s) => s.toggleZenMode);
   const isSidebarCollapsed = useWorkspaceStore((s) => s.isSidebarCollapsed);
   const setSidebarCollapsed = useWorkspaceStore((s) => s.setSidebarCollapsed);
@@ -117,13 +113,6 @@ export function CommandPalette() {
         onSelect: () => setSidebarCollapsed(!isSidebarCollapsed),
       },
       {
-        id: "act-theme",
-        group: "actions",
-        label: t("cmd.action.toggleTheme"),
-        icon: theme === "dark" ? Sun : Moon,
-        onSelect: () => toggleTheme(),
-      },
-      {
         id: "act-lang",
         group: "actions",
         label: t("cmd.action.toggleLanguage"),
@@ -203,8 +192,6 @@ export function CommandPalette() {
     setSettingsOpen,
     setSidebarCollapsed,
     t,
-    theme,
-    toggleTheme,
     toggleZenMode,
   ]);
 
@@ -237,9 +224,9 @@ export function CommandPalette() {
         role="dialog"
         aria-modal="true"
         aria-label={t("cmd.trigger")}
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"
+        className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
       >
-        <div className="flex items-center gap-2.5 border-b border-slate-200 px-4 py-3">
+        <div className="flex items-center gap-2.5 border-b border-slate-200 px-4 py-3.5">
           <Search className="h-4 w-4 shrink-0 text-slate-400" />
           <input
             ref={inputRef}

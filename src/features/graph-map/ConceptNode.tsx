@@ -34,7 +34,7 @@ function ConceptNodeComponent({ data, selected }: NodeProps<ConceptFlowNode>) {
 
   return (
     <div
-      className={`min-w-[196px] max-w-[230px] rounded-xl border bg-white px-3.5 py-2.5 transition ${scaleRing}`}
+      className={`min-w-[206px] max-w-[240px] rounded-xl border bg-white px-4 py-3 transition ${scaleRing}`}
     >
       <Handle type="target" position={Position.Left} className="!h-2.5 !w-2.5 !bg-slate-400" />
       <div className="flex items-start justify-between gap-2">

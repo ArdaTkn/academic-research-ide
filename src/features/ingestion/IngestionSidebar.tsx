@@ -189,13 +189,13 @@ export function IngestionSidebar() {
       style={{ width: sidebarWidth }}
       className="flex shrink-0 flex-col border-r border-slate-200 bg-white"
     >
-      <div className="border-b border-slate-200 p-3.5">
-        <div className="mb-2 flex items-center justify-between">
+      <div className="border-b border-slate-200 p-4">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">{t("sidebar.title")}</h2>
           <button
             type="button"
             onClick={() => setShowPathInput((v) => !v)}
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
+            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
             title={t("sidebar.addByPathTooltip")}
           >
             <FolderPlus className="h-3.5 w-3.5" />
@@ -353,13 +353,13 @@ export function IngestionSidebar() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-2">
+      <div className="flex-1 overflow-y-auto p-3">
         {papersQuery.isLoading ? (
           <div className="flex items-center justify-center py-8 text-xs text-slate-500">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("sidebar.loadingPapers")}
           </div>
         ) : papersQuery.isError ? (
-          <div className="m-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+          <div className="m-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
             {papersQuery.error instanceof ApiClientError
               ? `${papersQuery.error.error_code}: ${papersQuery.error.message}`
               : t("sidebar.loadFailed")}
@@ -369,14 +369,14 @@ export function IngestionSidebar() {
             {t("sidebar.emptyPool")}
           </div>
         ) : (
-          <ul className="space-y-1.5">
+          <ul className="space-y-2.5">
             {papers.map((paper) => {
               const badge = STATUS_STYLE[paper.ingestion_status];
               const isSelected = selectedPaperId === paper.id;
               return (
                 <li
                   key={paper.id}
-                  className={`group rounded-lg border p-2.5 transition ${
+                  className={`group rounded-xl border p-3 transition ${
                     isSelected
                       ? "border-indigo-300 bg-indigo-50/50"
                       : "border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50/70"

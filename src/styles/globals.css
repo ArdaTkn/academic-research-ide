@@ -1,18 +1,121 @@
 @import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   Warm Academic Parchment Theme System (Unified, Eye-Friendly)
+   Single coherent warm parchment palette replacing dark/light toggles.
+   ========================================================================== */
+@theme {
+  /* Soft Warm Ivory instead of harsh #FFFFFF glare */
+  --color-white: #faf6ee;
+
+  /* Warm Parchment & Linen Neutrals (replaces cold slate) */
+  --color-slate-50: #f3ece0;
+  --color-slate-100: #ece3d2;
+  --color-slate-200: #dfd5c3;
+  --color-slate-300: #cfc2ac;
+  --color-slate-400: #968772;
+  --color-slate-500: #746653;
+  --color-slate-600: #5f5242;
+  --color-slate-700: #4c4134;
+  --color-slate-800: #382f25;
+  --color-slate-900: #2b241b;
+  --color-slate-950: #1e1912;
+
+  /* Burnished Amber-Bronze Primary Accent (replaces cold indigo/purple) */
+  --color-indigo-50: #f7ebd4;
+  --color-indigo-100: #efdcb7;
+  --color-indigo-200: #dfc088;
+  --color-indigo-300: #cca059;
+  --color-indigo-400: #b88132;
+  --color-indigo-500: #a66a1d;
+  --color-indigo-600: #935711;
+  --color-indigo-700: #7b460c;
+  --color-indigo-800: #65380a;
+  --color-indigo-900: #4f2c08;
+
+  /* Warm Sage-Forest (Verified / Positive) */
+  --color-emerald-50: #ebf2ea;
+  --color-emerald-100: #d9e7d6;
+  --color-emerald-200: #bad2b5;
+  --color-emerald-300: #91b58b;
+  --color-emerald-400: #669460;
+  --color-emerald-500: #3d7a4f;
+  --color-emerald-600: #2f6842;
+  --color-emerald-700: #245233;
+  --color-emerald-800: #1d4229;
+
+  /* Warm Ochre-Gold (Warnings / Contradictions) */
+  --color-amber-50: #faf0d7;
+  --color-amber-100: #f4e1b3;
+  --color-amber-200: #e7c87e;
+  --color-amber-300: #d7ab4b;
+  --color-amber-400: #c49027;
+  --color-amber-500: #b07817;
+  --color-amber-600: #935f10;
+  --color-amber-700: #774b0d;
+  --color-amber-800: #613d0b;
+  --color-amber-900: #4c2f09;
+  --color-amber-950: #372105;
+
+  /* Warm Terracotta-Burgundy (Errors / Negative) */
+  --color-rose-50: #f7e9e6;
+  --color-rose-100: #efd5cf;
+  --color-rose-200: #dfb3aa;
+  --color-rose-300: #ca8b7f;
+  --color-rose-400: #b66253;
+  --color-rose-500: #b34234;
+  --color-rose-600: #a13428;
+  --color-rose-700: #87281e;
+  --color-rose-800: #6e2018;
+  --color-rose-900: #571812;
+
+  /* Warm Slate-Teal (Research Gaps / Discovery) */
+  --color-sky-50: #e6eff0;
+  --color-sky-100: #d2e2e4;
+  --color-sky-200: #b1cdd1;
+  --color-sky-300: #87b1b7;
+  --color-sky-400: #5a919a;
+  --color-sky-500: #3b7783;
+  --color-sky-600: #2f6773;
+  --color-sky-700: #26545e;
+  --color-sky-800: #20454e;
+
+  /* Warm Russet (Unsupported) */
+  --color-orange-50: #f7ece2;
+  --color-orange-100: #efd9c4;
+  --color-orange-200: #dfb792;
+  --color-orange-300: #cb915e;
+  --color-orange-400: #b77035;
+  --color-orange-500: #a4591f;
+  --color-orange-600: #8d4816;
+  --color-orange-700: #743a12;
+  --color-orange-800: #5c2e0f;
+
+  /* Muted Plum (Curvilinear) */
+  --color-violet-50: #efeaf2;
+  --color-violet-100: #dfd6e6;
+  --color-violet-200: #c4b5d1;
+  --color-violet-300: #a58fb8;
+  --color-violet-400: #876c9d;
+  --color-violet-500: #6d4c7d;
+  --color-violet-600: #5b3e69;
+  --color-violet-700: #4a3256;
+  --color-violet-800: #3b2745;
+}
 
 :root {
-  --surface-canvas: #f8fafc;
-  --surface-panel: #ffffff;
-  --surface-elevated: #ffffff;
-  --surface-subtle: #f1f5f9;
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #64748b;
-  --accent-primary: #4f46e5;
-  --accent-soft: rgb(79 70 229 / 0.1);
+  color-scheme: light;
+  --surface-canvas: #f3ece0;
+  --surface-panel: #faf6ee;
+  --surface-elevated: #fcf9f3;
+  --surface-subtle: #ece3d2;
+  --border-subtle: #dfd5c3;
+  --border-strong: #cfc2ac;
+  --text-primary: #2b241b;
+  --text-secondary: #4c4134;
+  --text-muted: #746653;
+  --accent-primary: #935711;
+  --accent-soft: rgb(147 87 17 / 0.12);
 }
 
 @layer base {
@@ -29,6 +132,10 @@
   }
 }
 
+.text-white {
+  color: #fffdf8;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
@@ -37,315 +144,65 @@
   font-family: "Source Serif 4", "Iowan Old Style", "Charter", Georgia, "Times New Roman", serif;
 }
 
-/* ==========================================================================
-   Default Dark Theme System (`html.dark`)
-   Calibrated slate surfaces + translucent semantic accents while preserving
-   `text-white` and saturated primary buttons.
-   ========================================================================== */
-html.dark {
-  color-scheme: dark;
-  --surface-canvas: #0b1120;
-  --surface-panel: #111827;
-  --surface-elevated: #0f172a;
-  --surface-subtle: #1e293b;
-  --border-subtle: #1e293b;
-  --border-strong: #334155;
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --accent-primary: #6366f1;
-  --accent-soft: rgb(99 102 241 / 0.16);
+/* Warm Tinted Editorial Shadows */
+.shadow-xs,
+.shadow-2xs,
+.shadow-sm {
+  --tw-shadow-color: rgb(56 47 37 / 0.08);
 }
 
-html.dark body {
-  background-color: #0b1120;
-  color: #e2e8f0;
+.shadow-md,
+.shadow-lg,
+.shadow-xl,
+.shadow-2xl {
+  --tw-shadow-color: rgb(43 36 27 / 0.14);
 }
 
-/* Core Slate Surfaces */
-html.dark .bg-slate-50,
-html.dark .bg-slate-50\/90,
-html.dark .bg-slate-50\/80,
-html.dark .bg-slate-50\/70,
-html.dark .bg-slate-50\/60 {
-  background-color: #0f172a;
+/* React Flow Warm Academic Surface Polish */
+.react-flow__controls {
+  border: 1px solid #cfc2ac;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgb(56 47 37 / 0.08);
 }
 
-html.dark .bg-white,
-html.dark .bg-white\/95,
-html.dark .bg-white\/80 {
-  background-color: #111827;
+.react-flow__controls-button {
+  background-color: #faf6ee;
+  border-bottom-color: #dfd5c3;
+  fill: #4c4134;
+  color: #4c4134;
 }
 
-html.dark .bg-slate-100 {
-  background-color: #1e293b;
+.react-flow__controls-button:hover {
+  background-color: #ece3d2;
 }
 
-html.dark .bg-slate-200 {
-  background-color: #334155;
+.react-flow__minimap {
+  background-color: #faf6ee;
+  border: 1px solid #cfc2ac;
+  border-radius: 10px;
 }
 
-/* Borders */
-html.dark .border-slate-100,
-html.dark .border-slate-200,
-html.dark .border-slate-200\/80 {
-  border-color: #1e293b;
+.react-flow__attribution {
+  background-color: rgb(243 236 224 / 0.8);
+  color: #746653;
 }
 
-html.dark .border-slate-300 {
-  border-color: #334155;
-}
-
-html.dark .divide-slate-100 > :not(:last-child) {
-  border-color: #1e293b;
-}
-
-/* Text Hierarchy */
-html.dark .text-slate-900 {
-  color: #f1f5f9;
-}
-
-html.dark .text-slate-800 {
-  color: #e2e8f0;
-}
-
-html.dark .text-slate-700 {
-  color: #cbd5e1;
-}
-
-html.dark .text-slate-600,
-html.dark .text-slate-500 {
-  color: #94a3b8;
-}
-
-html.dark .text-slate-400 {
-  color: #64748b;
-}
-
-/* Interactive Hover / Focus / Selection */
-html.dark .hover\:bg-slate-50:hover,
-html.dark .hover\:bg-slate-50\/70:hover,
-html.dark .hover\:bg-slate-100:hover {
-  background-color: #1e293b;
-}
-
-html.dark .hover\:bg-slate-200:hover,
-html.dark .hover\:bg-slate-200\/60:hover,
-html.dark .hover\:bg-slate-200\/70:hover {
-  background-color: #334155;
-}
-
-html.dark .hover\:text-slate-900:hover,
-html.dark .hover\:text-slate-800:hover,
-html.dark .hover\:text-slate-700:hover {
-  color: #f8fafc;
-}
-
-html.dark .hover\:border-slate-300:hover,
-html.dark .hover\:border-slate-400:hover {
-  border-color: #475569;
-}
-
-html.dark .focus\:bg-white:focus {
-  background-color: #0f172a;
-}
-
-html.dark input,
-html.dark textarea,
-html.dark select {
-  color-scheme: dark;
-}
-
-html.dark option {
-  background-color: #0f172a;
-  color: #e2e8f0;
-}
-
-/* Semantic Translucent Accents */
-html.dark .bg-indigo-50,
-html.dark .bg-indigo-50\/70,
-html.dark .bg-indigo-50\/50,
-html.dark .bg-indigo-50\/40,
-html.dark .bg-indigo-50\/30 {
-  background-color: rgb(99 102 241 / 0.14);
-}
-
-html.dark .bg-indigo-100,
-html.dark .bg-indigo-100\/70 {
-  background-color: rgb(99 102 241 / 0.22);
-}
-
-html.dark .border-indigo-100,
-html.dark .border-indigo-200,
-html.dark .border-indigo-300 {
-  border-color: rgb(99 102 241 / 0.42);
-}
-
-html.dark .text-indigo-700,
-html.dark .text-indigo-800,
-html.dark .text-indigo-900 {
-  color: #a5b4fc;
-}
-
-html.dark .hover\:bg-indigo-50\/40:hover {
-  background-color: rgb(99 102 241 / 0.12);
-}
-
-html.dark .hover\:bg-indigo-100\/70:hover {
-  background-color: rgb(99 102 241 / 0.28);
-}
-
-html.dark .hover\:text-indigo-700:hover,
-html.dark .hover\:text-indigo-900:hover {
-  color: #c7d2fe;
-}
-
-html.dark .bg-emerald-50,
-html.dark .bg-emerald-50\/40 {
-  background-color: rgb(16 185 129 / 0.14);
-}
-
-html.dark .border-emerald-200,
-html.dark .border-emerald-300 {
-  border-color: rgb(16 185 129 / 0.4);
-}
-
-html.dark .text-emerald-700,
-html.dark .text-emerald-800 {
-  color: #6ee7b7;
-}
-
-html.dark .bg-amber-50,
-html.dark .bg-amber-50\/70,
-html.dark .bg-amber-50\/60 {
-  background-color: rgb(245 158 11 / 0.14);
-}
-
-html.dark .bg-amber-100 {
-  background-color: rgb(245 158 11 / 0.22);
-}
-
-html.dark .border-amber-200,
-html.dark .border-amber-200\/80,
-html.dark .border-amber-300,
-html.dark .border-amber-400 {
-  border-color: rgb(245 158 11 / 0.42);
-}
-
-html.dark .text-amber-800,
-html.dark .text-amber-900,
-html.dark .text-amber-900\/90,
-html.dark .text-amber-950 {
-  color: #fcd34d;
-}
-
-html.dark .bg-rose-50 {
-  background-color: rgb(244 63 94 / 0.14);
-}
-
-html.dark .border-rose-200,
-html.dark .border-rose-300 {
-  border-color: rgb(244 63 94 / 0.42);
-}
-
-html.dark .text-rose-600,
-html.dark .text-rose-700,
-html.dark .text-rose-800,
-html.dark .text-rose-900 {
-  color: #fda4af;
-}
-
-html.dark .hover\:bg-rose-50:hover {
-  background-color: rgb(244 63 94 / 0.2);
-}
-
-html.dark .bg-sky-50,
-html.dark .bg-sky-50\/70 {
-  background-color: rgb(14 165 233 / 0.14);
-}
-
-html.dark .bg-sky-100 {
-  background-color: rgb(14 165 233 / 0.22);
-}
-
-html.dark .border-sky-200,
-html.dark .border-sky-300,
-html.dark .border-sky-400,
-html.dark .hover\:border-sky-200:hover {
-  border-color: rgb(14 165 233 / 0.42);
-}
-
-html.dark .text-sky-800 {
-  color: #7dd3fc;
-}
-
-html.dark .bg-orange-50 {
-  background-color: rgb(249 115 22 / 0.14);
-}
-
-html.dark .border-orange-200,
-html.dark .border-orange-300 {
-  border-color: rgb(249 115 22 / 0.42);
-}
-
-html.dark .text-orange-800 {
-  color: #fdba74;
-}
-
-html.dark .bg-violet-50 {
-  background-color: rgb(139 92 246 / 0.14);
-}
-
-html.dark .border-violet-200 {
-  border-color: rgb(139 92 246 / 0.42);
-}
-
-html.dark .text-violet-800 {
-  color: #c4b5fd;
-}
-
-/* React Flow Dark Surface Polish */
-html.dark .react-flow__controls {
-  border: 1px solid #334155;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.4);
-}
-
-html.dark .react-flow__controls-button {
-  background-color: #111827;
-  border-bottom-color: #1e293b;
-  fill: #cbd5e1;
-  color: #cbd5e1;
-}
-
-html.dark .react-flow__controls-button:hover {
-  background-color: #1e293b;
-}
-
-html.dark .react-flow__minimap {
-  background-color: #0f172a;
-  border: 1px solid #334155;
-}
-
-html.dark .react-flow__attribution {
-  background-color: rgb(15 23 42 / 0.75);
-  color: #64748b;
-}
-
-/* Subtle Dark Scrollbars */
-html.dark ::-webkit-scrollbar {
+/* Calm Warm Scrollbars */
+::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
-html.dark ::-webkit-scrollbar-track {
-  background: #0b1120;
+::-webkit-scrollbar-track {
+  background: #f3ece0;
 }
 
-html.dark ::-webkit-scrollbar-thumb {
-  background: #334155;
+::-webkit-scrollbar-thumb {
+  background: #cfc2ac;
   border-radius: 9999px;
 }
 
-html.dark ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+::-webkit-scrollbar-thumb:hover {
+  background: #b0a089;
 }

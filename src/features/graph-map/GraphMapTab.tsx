@@ -36,11 +36,11 @@ import type { RelationshipDirection } from "@/types/contracts";
 const NODE_TYPES = { concept: ConceptNode };
 
 const EDGE_COLOR: Record<RelationshipDirection, string> = {
-  positive: "#059669",
-  negative: "#e11d48",
-  insignificant: "#64748b",
-  mixed: "#d97706",
-  curvilinear: "#7c3aed",
+  positive: "#2f6842",
+  negative: "#a13428",
+  insignificant: "#746653",
+  mixed: "#b07817",
+  curvilinear: "#6d4c7d",
 };
 
 const EDGE_SIGN: Record<RelationshipDirection, string> = {
@@ -53,8 +53,6 @@ const EDGE_SIGN: Record<RelationshipDirection, string> = {
 
 export function GraphMapTab() {
   const { t, locale, formatNumber } = useI18n();
-  const theme = useWorkspaceStore((s) => s.theme);
-  const isDark = theme === "dark";
   const graphFilters = useWorkspaceStore((s) => s.graphFilters);
   const setGraphFilters = useWorkspaceStore((s) => s.setGraphFilters);
   const resetGraphFilters = useWorkspaceStore((s) => s.resetGraphFilters);
@@ -138,7 +136,7 @@ export function GraphMapTab() {
     if (!data) return [];
     const empirical: Edge[] = visibleGraphEdges.map((edge) => {
       const isSelected = selectedEdgeKey === edge.edge_key;
-      const stroke = edge.has_contradiction ? "#d97706" : EDGE_COLOR[edge.dominant_direction];
+      const stroke = edge.has_contradiction ? "#b07817" : EDGE_COLOR[edge.dominant_direction];
       const label = edge.has_contradiction
         ? t("graph.edgeContradiction", { count: edge.total_studies })
         : `${EDGE_SIGN[edge.dominant_direction]} (${edge.total_studies})`;
@@ -158,11 +156,11 @@ export function GraphMapTab() {
         labelStyle: {
           fontSize: 11,
           fontWeight: edge.has_contradiction ? 700 : 600,
-          fill: edge.has_contradiction ? (isDark ? "#fcd34d" : "#92400e") : isDark ? "#e2e8f0" : "#334155",
+          fill: edge.has_contradiction ? "#54340a" : "#382f25",
         },
         labelBgStyle: {
-          fill: edge.has_contradiction ? (isDark ? "#451a03" : "#fef3c7") : isDark ? "#111827" : "#ffffff",
-          fillOpacity: 0.92,
+          fill: edge.has_contradiction ? "#faf0d7" : "#faf6ee",
+          fillOpacity: 0.94,
         },
       };
     });
@@ -184,13 +182,13 @@ export function GraphMapTab() {
           score: formatNumber(gap.gap_score, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
         }),
         style: {
-          stroke: "#0284c7",
+          stroke: "#2f6773",
           strokeWidth: isPairSelected ? 2.8 : 1.5,
           strokeDasharray: "6 5",
-          opacity: isPairSelected ? 1 : 0.7,
+          opacity: isPairSelected ? 1 : 0.78,
         },
-        labelStyle: { fontSize: 10, fontWeight: 600, fill: isDark ? "#7dd3fc" : "#0369a1" },
-        labelBgStyle: { fill: isDark ? "#0c4a6e" : "#e0f2fe", fillOpacity: 0.92 },
+        labelStyle: { fontSize: 10, fontWeight: 600, fill: "#20454e" },
+        labelBgStyle: { fill: "#e6eff0", fillOpacity: 0.94 },
       };
     });
 
@@ -202,7 +200,6 @@ export function GraphMapTab() {
     graphFilters.showGaps,
     graphFilters.onlyContradictions,
     selectedGapPair,
-    isDark,
     t,
     formatNumber,
   ]);
@@ -250,11 +247,13 @@ export function GraphMapTab() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-slate-50">
-      <div className="border-b border-slate-200 bg-white px-5 py-3">
+      <div className="border-b border-slate-200 bg-white px-6 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-base font-semibold text-slate-900">{t("graph.title")}</h1>
-            <p className="text-xs text-slate-500">{t("graph.subtitle")}</p>
+            <h1 className="font-academic text-lg font-semibold tracking-tight text-slate-900">
+              {t("graph.title")}
+            </h1>
+            <p className="mt-0.5 text-xs text-slate-500">{t("graph.subtitle")}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -262,7 +261,7 @@ export function GraphMapTab() {
               type="button"
               onClick={() => setMergeOpen(true)}
               disabled={!data || data.nodes.length < 2}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
             >
               <Merge className="h-3.5 w-3.5 text-indigo-600" />
               <span>{t("graph.mergeVariables")}</span>
@@ -273,7 +272,7 @@ export function GraphMapTab() {
               onClick={() =>
                 setGraphFilters({ layoutDirection: graphFilters.layoutDirection === "LR" ? "TB" : "LR" })
               }
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Compass className="h-3.5 w-3.5 text-slate-500" />
               <span>
@@ -287,7 +286,7 @@ export function GraphMapTab() {
             <button
               type="button"
               onClick={() => setGraphInspectorCollapsed(!isGraphInspectorCollapsed)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
               title={t("layout.toggleInspector")}
             >
               {isGraphInspectorCollapsed ? (
@@ -300,7 +299,7 @@ export function GraphMapTab() {
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2.5 text-xs">
+        <div className="mt-3.5 flex flex-wrap items-center gap-3 text-xs">
           <label className="inline-flex items-center gap-1.5 text-slate-600">
             <span>{t("graph.minPapers")}</span>
             <input
@@ -422,7 +421,6 @@ export function GraphMapTab() {
                 nodes={flowNodes}
                 edges={flowEdges}
                 nodeTypes={NODE_TYPES}
-                className={isDark ? "dark" : undefined}
                 onNodeClick={handleNodeClick}
                 onEdgeClick={handleEdgeClick}
                 fitView
@@ -430,12 +428,12 @@ export function GraphMapTab() {
                 minZoom={0.2}
                 maxZoom={2}
               >
-                <Background color={isDark ? "#334155" : "#cbd5e1"} gap={18} />
+                <Background color="#cfc2ac" gap={20} />
                 <Controls />
                 <MiniMap
                   pannable
                   zoomable
-                  nodeColor={(n) => (n.selected ? "#4f46e5" : "#94a3b8")}
+                  nodeColor={(n) => (n.selected ? "#935711" : "#b8ab96")}
                 />
               </ReactFlow>
 

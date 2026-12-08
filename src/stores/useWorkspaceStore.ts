@@ -4,11 +4,9 @@ import type {
   RelationshipDirection,
   ScaleMatrixFilter,
   UiLocale,
-  UiTheme,
 } from "@/types/contracts";
 
 export const LOCALE_STORAGE_KEY = "academic_research_ide.locale";
-export const THEME_STORAGE_KEY = "academic_research_ide.theme";
 export const LAYOUT_STORAGE_KEY = "academic_research_ide.layout";
 
 export type EditorFont = "sans" | "serif";
@@ -24,11 +22,11 @@ interface PersistedLayoutPrefs {
 }
 
 const DEFAULT_LAYOUT_PREFS: PersistedLayoutPrefs = {
-  sidebarWidth: 300,
+  sidebarWidth: 310,
   pdfPanelWidth: 440,
   graphInspectorWidth: 420,
   auditDrawerWidth: 400,
-  editorFont: "sans",
+  editorFont: "serif",
   draftViewMode: "edit",
 };
 
@@ -48,7 +46,7 @@ function getInitialLayoutPrefs(): PersistedLayoutPrefs {
           pdfPanelWidth: clampWidth(parsed.pdfPanelWidth ?? DEFAULT_LAYOUT_PREFS.pdfPanelWidth, 320, 720),
           graphInspectorWidth: clampWidth(parsed.graphInspectorWidth ?? DEFAULT_LAYOUT_PREFS.graphInspectorWidth, 300, 640),
           auditDrawerWidth: clampWidth(parsed.auditDrawerWidth ?? DEFAULT_LAYOUT_PREFS.auditDrawerWidth, 300, 620),
-          editorFont: parsed.editorFont === "serif" ? "serif" : "sans",
+          editorFont: parsed.editorFont === "sans" ? "sans" : "serif",
           draftViewMode:
             parsed.draftViewMode === "split" || parsed.draftViewMode === "preview"
               ? parsed.draftViewMode
@@ -86,38 +84,10 @@ function getInitialLocale(): UiLocale {
   return "en";
 }
 
-function getInitialTheme(): UiTheme {
-  if (typeof window !== "undefined") {
-    try {
-      const saved = window.localStorage?.getItem?.(THEME_STORAGE_KEY);
-      if (saved === "light" || saved === "dark") return saved;
-    } catch {
-      // Ignore storage access restrictions
-    }
-  }
-  return "dark";
-}
-
-function applyTheme(theme: UiTheme): void {
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage?.setItem?.(THEME_STORAGE_KEY, theme);
-    } catch {
-      // Ignore storage access restrictions
-    }
-    if (typeof document !== "undefined") {
-      document.documentElement.classList.toggle("dark", theme === "dark");
-      document.documentElement.dataset.theme = theme;
-      document.documentElement.style.colorScheme = theme;
-    }
-  }
-}
-
-const initialTheme = getInitialTheme();
 if (typeof document !== "undefined") {
-  document.documentElement.classList.toggle("dark", initialTheme === "dark");
-  document.documentElement.dataset.theme = initialTheme;
-  document.documentElement.style.colorScheme = initialTheme;
+  document.documentElement.classList.remove("dark");
+  document.documentElement.dataset.theme = "warm-academic";
+  document.documentElement.style.colorScheme = "light";
 }
 
 function persistLocale(locale: UiLocale): void {
@@ -181,7 +151,6 @@ export interface PdfViewerTarget {
 
 interface WorkspaceState {
   locale: UiLocale;
-  theme: UiTheme;
   activeTab: WorkspaceTabId;
   selectedPaperId: string | null;
   selectedVariableId: string | null;
@@ -209,8 +178,6 @@ interface WorkspaceState {
   isCommandPaletteOpen: boolean;
 
   setLocale: (locale: UiLocale) => void;
-  setTheme: (theme: UiTheme) => void;
-  toggleTheme: () => void;
   setActiveTab: (tab: WorkspaceTabId) => void;
   setSelectedPaperId: (paperId: string | null) => void;
   setSelectedVariableId: (variableId: string | null) => void;
@@ -254,7 +221,6 @@ interface WorkspaceState {
 
 export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   locale: getInitialLocale(),
-  theme: initialTheme,
   activeTab: "matrix",
   selectedPaperId: null,
   selectedVariableId: null,
@@ -285,16 +251,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     persistLocale(locale);
     set({ locale });
   },
-  setTheme: (theme) => {
-    applyTheme(theme);
-    set({ theme });
-  },
-  toggleTheme: () =>
-    set((state) => {
-      const next: UiTheme = state.theme === "dark" ? "light" : "dark";
-      applyTheme(next);
-      return { theme: next };
-    }),
   setActiveTab: (activeTab) => set({ activeTab }),
   setSelectedPaperId: (selectedPaperId) => set({ selectedPaperId }),
   setSelectedVariableId: (selectedVariableId) => set({ selectedVariableId }),

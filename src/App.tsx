@@ -94,7 +94,7 @@ export default function App() {
               side="left"
               ariaLabel={t("layout.resizeSidebar")}
               onResize={(dx) => setSidebarWidth(sidebarWidth + dx)}
-              onReset={() => setSidebarWidth(300)}
+              onReset={() => setSidebarWidth(310)}
             />
           )}
 

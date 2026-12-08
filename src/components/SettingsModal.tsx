@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
 import { useI18n } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
-import type { ConnectionTestResponse, HealthResponse, UiLocale, UiTheme } from "@/types/contracts";
+import type { ConnectionTestResponse, HealthResponse, UiLocale } from "@/types/contracts";
 import { APP_VERSION } from "@/version";
 
 const PROVIDER_DEFAULT_URLS: Record<string, string> = {
@@ -18,8 +18,6 @@ export function SettingsModal() {
   const isOpen = useWorkspaceStore((s) => s.isSettingsOpen);
   const setOpen = useWorkspaceStore((s) => s.setSettingsOpen);
   const currentLocale = useWorkspaceStore((s) => s.locale);
-  const theme = useWorkspaceStore((s) => s.theme);
-  const setTheme = useWorkspaceStore((s) => s.setTheme);
   const queryClient = useQueryClient();
 
   const configQuery = useQuery({
@@ -133,16 +131,16 @@ export function SettingsModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-      <div className="w-full max-w-xl rounded-xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+      <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-base font-semibold text-slate-900">{t("settings.title")}</h2>
+              <h2 className="font-academic text-base font-semibold text-slate-900">{t("settings.title")}</h2>
               <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700">
                 v{APP_VERSION}
               </span>
             </div>
-            <p className="text-xs text-slate-500">{t("settings.subtitle")}</p>
+            <p className="mt-0.5 text-xs text-slate-500">{t("settings.subtitle")}</p>
           </div>
           <button
             type="button"
@@ -154,7 +152,7 @@ export function SettingsModal() {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-5">
+        <form onSubmit={handleSubmit} className="space-y-5 p-6">
           {configQuery.isLoading ? (
             <div className="flex items-center gap-2 py-8 text-sm text-slate-500">
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -162,28 +160,16 @@ export function SettingsModal() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <label className="block text-xs font-medium text-slate-700">
                   {t("settings.uiLanguage")}
                   <select
                     value={uiLocale}
                     onChange={(e) => setUiLocale(e.target.value as UiLocale)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
                   >
                     <option value="en">English (EN)</option>
                     <option value="tr">Türkçe (TR)</option>
-                  </select>
-                </label>
-
-                <label className="block text-xs font-medium text-slate-700">
-                  {t("theme.label")}
-                  <select
-                    value={theme}
-                    onChange={(e) => setTheme(e.target.value as UiTheme)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-                  >
-                    <option value="dark">{t("theme.dark")}</option>
-                    <option value="light">{t("theme.light")}</option>
                   </select>
                 </label>
 
@@ -192,7 +178,7 @@ export function SettingsModal() {
                   <select
                     value={llmProvider}
                     onChange={(e) => handleProviderChange(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
                   >
                     <option value="ollama">{t("settings.provider.ollama")}</option>
                     <option value="lm_studio">{t("settings.provider.lmStudio")}</option>

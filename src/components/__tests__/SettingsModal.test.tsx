@@ -15,7 +15,6 @@ describe("SettingsModal", () => {
   beforeEach(() => {
     useWorkspaceStore.setState({
       locale: "en",
-      theme: "dark",
       isSettingsOpen: true,
     });
   });

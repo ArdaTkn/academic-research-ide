@@ -15,10 +15,10 @@
 
 ## 2. Mevcut Durum Özeti
 
-- **Aktif Faz:** `Faz 0–8 Tamamlandı (Versiyon Görünürlüğü + Sürüklenebilir IDE Yerleşimi + Odak Modu + Gelişmiş Markdown Editörü + ⌘K Komut Paleti)`
-- **Son Güncelleyen Ajan:** `[Agent-Architect]`, `[Agent-Backend-NLP]`, `[Agent-Frontend-Core]`, `[Agent-Editor-Critic]`, `[Agent-QA-Reviewer]`
+- **Aktif Faz:** `Faz 0–8B Tamamlandı (Warm Academic Parchment Tasarım Sistemi + Ferah IDE Yerleşimi, v0.2.1)`
+- **Son Güncelleyen Ajan:** `[Agent-Architect]`, `[Agent-Frontend-Core]`, `[Agent-Graph-Vis]`, `[Agent-Editor-Critic]`, `[Agent-QA-Reviewer]`
 - **Tarih:** `2026-12-08`
-- **Sıradaki İlk Adım:** Faz 8 (`v0.2.0`) tamamlandı ve doğrulandı; sıradaki faz (Faz 9 — Çoklu Proje/Koleksiyon ve Satır İçi Veri Düzenleme) planlanmaya hazırdır.
+- **Sıradaki İlk Adım:** Faz 8B (`v0.2.1` sıcak akademik parşömen arayüz yenilemesi) tamamlandı ve doğrulandı; sıradaki faz (Faz 9 — Çoklu Proje/Koleksiyon ve Satır İçi Veri Düzenleme) planlanmaya hazırdır.
 
 ---
 
@@ -118,3 +118,8 @@
 - [x] Gelişmiş Taslak Editörü & Tek Tıkla Atıf (`caret.ts`, `MarkdownPreview.tsx`, `DraftCriticTab.tsx`, `AuditDrawer.tsx`): İmleç konumlu yüzen `@` atıf açılır menüsü, güvenli React Markdown önizleyici (tıklanabilir `[@key]` haplarıyla), `Edit | Split | Preview` modları, `Sans / Serif` geçişi, alt durum çubuğu (kelime/karakter/paragraf/atıf/okuma süresi), sıralı **Tümünü Denetle** ve `AuditDrawer` üzerinden tek tıkla **Atıf Ekle**.
 - [x] Global Komut Paleti (`CommandPalette.tsx`, `TopNavBar.tsx`, `App.tsx`): `Cmd/Ctrl + K` ile eylem, makale, kavram ve taslak arama + `Cmd/Ctrl + 1/2/3` sekme kısayolları eklendi (`ADR-022`).
 - [x] `[Agent-QA-Reviewer]` Faz 8 Doğrulama: Backend `pytest`, Frontend `tsc --noEmit`, Vitest (`CommandPalette.test.tsx`, `MarkdownPreview.test.tsx` dahil), `vite build` ve Tauri `cargo check` ile doğrulandı.
+
+### Faz 8B — Sıcak Akademik Parşömen Tasarımı, Karanlık/Aydınlık Mod Kaldırma & Ferah Yerleşim (`v0.2.1`) (`[Agent-Frontend-Core]`, `[Agent-Graph-Vis]`, `[Agent-Editor-Critic]`, `[Agent-QA-Reviewer]`)
+- [x] Tekil Sıcak Akademik Parşömen Teması (`index.html`, `src/styles/globals.css`, `useWorkspaceStore.ts`, `contracts.ts`): Karanlık/aydınlık mod geçişi tamamen kaldırıldı (`ADR-023`); Tailwind v4 `@theme` ile göz yormayan sıcak parşömen/krem (`#F3ECE0`), fildişi kart (`#FAF6EE`), sepya mürekkep (`#2B241B`) ve sıcak kehribar/bronz (`#935711`) paleti uygulandı, taslak editörü varsayılan olarak akademik serif (`editorFont: "serif"`) başlatıldı.
+- [x] Çakışma & Sıkışıklık Giderimi (`TopNavBar.tsx`, `DraftCriticTab.tsx`, `GraphMapTab.tsx`, `ConceptNode.tsx`, `ScaleMatrixTab.tsx`, `IngestionSidebar.tsx`, `SettingsModal.tsx`, `StartupReadinessGate.tsx`, `CommandPalette.tsx`): Üst çubukta tek satır marka/sekme/araç hizalaması (`whitespace-nowrap`, `h-16`), Taslak Editöründe 2 katmanlı ferah başlık şeridi, Grafik/Matris/Havuz panellerinde geniş nefes alanı ve `v0.2.1` sürüm eşitlemesi tamamlandı.
+- [x] `[Agent-QA-Reviewer]` Faz 8B Doğrulama: Backend `pytest`, Frontend `tsc --noEmit`, Vitest, `vite build` ve Tauri `cargo check` ile doğrulandı.

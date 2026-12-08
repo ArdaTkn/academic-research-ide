@@ -1,8 +1,7 @@
-import { AlertTriangle, BookOpenCheck, CheckCircle2, ChevronDown, ChevronUp, Loader2, Moon, RefreshCw, Sun, Terminal } from "lucide-react";
+import { AlertTriangle, BookOpenCheck, CheckCircle2, ChevronDown, ChevronUp, Loader2, RefreshCw, Terminal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { apiClient, getBackendDiagnostics, restartBackend } from "@/api/client";
 import { useI18n } from "@/i18n";
-import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import type { BackendDiagnostics } from "@/types/contracts";
 import { APP_VERSION } from "@/version";
 
@@ -18,8 +17,6 @@ export function StartupReadinessGate({
   timeoutMs = 45_000,
 }: StartupReadinessGateProps) {
   const { t, locale, setLocale } = useI18n();
-  const theme = useWorkspaceStore((s) => s.theme);
-  const toggleTheme = useWorkspaceStore((s) => s.toggleTheme);
   const [phase, setPhase] = useState<"checking" | "ready" | "error">("checking");
   const [errorKind, setErrorKind] = useState<"timeout" | "custom" | null>(null);
   const [customErrorMessage, setCustomErrorMessage] = useState<string | null>(null);
@@ -150,15 +147,15 @@ export function StartupReadinessGate({
 
   return (
     <div className="flex min-h-screen w-screen flex-col items-center justify-center bg-slate-50 p-6 text-slate-900">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-7 shadow-lg">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
+      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 shadow-lg">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
               <BookOpenCheck className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-semibold text-slate-900">{t("startup.title")}</h1>
+                <h1 className="font-academic text-lg font-semibold text-slate-900">{t("startup.title")}</h1>
                 <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700">
                   v{APP_VERSION}
                 </span>
@@ -167,35 +164,23 @@ export function StartupReadinessGate({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-              title={theme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark")}
-              aria-label={theme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark")}
-            >
-              {theme === "dark" ? <Sun className="h-3.5 w-3.5 text-amber-400" /> : <Moon className="h-3.5 w-3.5" />}
-            </button>
-
-            <div
-              className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold"
-              role="group"
-              aria-label={t("settings.uiLanguage")}
-            >
-              {(["en", "tr"] as const).map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => setLocale(code)}
-                  className={`rounded-md px-2 py-0.5 uppercase transition ${
-                    locale === code ? "bg-white text-indigo-700 shadow-2xs" : "text-slate-500 hover:text-slate-900"
-                  }`}
-                >
-                  {code}
-                </button>
-              ))}
-            </div>
+          <div
+            className="inline-flex shrink-0 items-center rounded-xl border border-slate-200 bg-slate-100 p-1 text-[11px] font-semibold"
+            role="group"
+            aria-label={t("settings.uiLanguage")}
+          >
+            {(["en", "tr"] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setLocale(code)}
+                className={`rounded-lg px-2 py-0.5 uppercase transition ${
+                  locale === code ? "bg-white text-indigo-700 shadow-2xs" : "text-slate-500 hover:text-slate-900"
+                }`}
+              >
+                {code}
+              </button>
+            ))}
           </div>
         </div>
 
