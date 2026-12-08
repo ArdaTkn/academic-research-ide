@@ -7,6 +7,7 @@ from app.core.i18n import Locale, resolve_locale
 from app.db.sqlite import ResearchRepository, SQLiteDatabase
 from app.db.vector_store import EmbeddingProvider, VectorStore
 from app.pipeline.worker import IngestionManager
+from app.services.analytics_service import AnalyticsService
 from app.services.citation_service import CitationService
 from app.services.critic_service import CriticService
 from app.services.graph_service import GraphService
@@ -66,6 +67,10 @@ def get_qa_service(request: Request) -> QAService:
 
 def get_hypothesis_service(request: Request) -> HypothesisService:
     return request.app.state.hypothesis_service  # type: ignore[no-any-return]
+
+
+def get_analytics_service(request: Request) -> AnalyticsService:
+    return request.app.state.analytics_service  # type: ignore[no-any-return]
 
 
 def get_request_locale(request: Request) -> Locale:

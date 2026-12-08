@@ -1,7 +1,7 @@
 # SCHEMA_AND_CONTRACTS.md — Tek Hakikat Kaynağı (Single Source of Truth)
 
 > **Proje:** Academic Research IDE (Tauri v2 + React/TypeScript + Python FastAPI + SQLite/LanceDB)  
-> **Son Güncelleme:** 2026-12-08 | **Faz:** Faz 10 (Kanıtlı Literatür Q&A, Derin Denetçi & Stil Yeniden Yazım, Boşluk → Hipotez) | **Sorumlu:** `[Agent-Architect]`  
+> **Son Güncelleme:** 2026-12-08 | **Faz:** Faz 11 (Nöron Haritası, Grafik Keşif & Export, Forest Plot Meta-Analiz, Özet Dashboard) | **Sorumlu:** `[Agent-Architect]`  
 > **Kural:** Tüm ajanlar ve LLM oturumları veritabanı, Pydantic v2, FastAPI HTTP/SSE ve TypeScript tiplerini yalnızca bu dosyadaki tanımlara birebir sadık kalarak üretir. Şema değişikliği gerektiğinde önce bu dosya güncellenir, ardından `DECISION_LOG.md` içine kayıt düşülür.
 
 ---
@@ -1634,3 +1634,14 @@ export interface PdfPageRenderResponse {
   - `POST /drafts/{draft_id}/rewrite` (`RewriteParagraphRequest` → `RewriteParagraphResponse`): `style_profiles` ve LanceDB `style_chunks` örneklerini kullanarak paragrafı kullanıcının akademik üslubuna uygun revize eder (`[@key]` atıf tokenlarını korur); LLM yoksa deterministik kesinlik-yumuşatma (`rule_fallback`) uygular.
 - **Araştırma Boşluğu → Hipotez & Ölçek Önericisi (`backend/app/api/graph.py`, `hypothesis_service.py`):**
   - `POST /graph/gaps/propose` (`GapProposalRequest` → `GapProposalResponse`): İki değişken arasındaki ortak komşu aracıları, havuzdaki geçerli ölçekleri (`Cronbach α` sıralı) ve gözlemlenen yöntemleri temel alarak araştırma soruları, test edilebilir hipotezler (`H1`, `H2`, `H3`) ve yöntem önerisi döner.
+
+---
+
+## 12. Bölüm K — Nöron Haritası, Edge Forest Plot Meta-Analiz & Genel Bakış Dashboard (Faz 11)
+
+- **Nöron Haritası (`backend/app/api/analytics.py`, `analytics_service.py`, `VectorStore.compute_paper_centroids`):**
+  - `GET /graph/neural-map` (`project_id`, `include_claims`, `semantic_threshold`, `max_papers`, `locale`) → `NeuralMapResponse`: `var:*` (kavram), `paper:*` (makale) ve `claim:*` (çekirdek bulgu) nöronlarını + `causal`, `mentions`, `supports_claim` ve LanceDB makale centroid kosinüs yakınlığından türetilen `semantic_bridge` sinapslarını döner.
+- **Seçili İlişki Forest Plot Meta-Analizi:**
+  - `GET /graph/meta-analysis` (`edge_key`, `project_id`) → `EdgeMetaAnalysisResponse`: `effect_size` ve `sample_size` bulunan ampirik bulgular üzerinde Fisher/d-varyans ağırlıklı sabit-etkili birleştirilmiş etki (`pooled_effect`), `%95 CI` (`ci_low`, `ci_high`) ve heterojenlik istatistikleri (`heterogeneity_q`, `heterogeneity_i2`) hesaplar; farklı etki metrikleri bir aradaysa `mixed_metrics_warning=true` bayrağı işaretler.
+- **Genel Bakış Dashboard Analitiği:**
+  - `GET /analytics/overview` (`project_id`, `locale`) → `OverviewAnalyticsResponse`: Makale/kavram/ilişki/ölçek/deneyimli kanıt sayıları, yayın yılı dağılımı, en sık kullanılan yöntemler, en yüksek dereceli kavramlar ve ilk 5 araştırma boşluğunu döner.

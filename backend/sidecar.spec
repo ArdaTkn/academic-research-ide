@@ -14,6 +14,7 @@ datas = [
 binaries = []
 hiddenimports = [
     "app.main",
+    "app.api.analytics",
     "app.api.assistant",
     "app.api.citations",
     "app.api.deps",
@@ -35,6 +36,7 @@ hiddenimports = [
     "app.pipeline.normalizer",
     "app.pipeline.pdf_extractor",
     "app.pipeline.worker",
+    "app.services.analytics_service",
     "app.services.chat_client",
     "app.services.citation_service",
     "app.services.critic_service",

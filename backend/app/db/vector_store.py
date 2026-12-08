@@ -226,6 +226,46 @@ class VectorStore:
             for r in results
         ]
 
+    def compute_paper_centroids(
+        self, paper_ids: set[str] | None = None
+    ) -> dict[str, list[float]]:
+        """Compute L2-normalized centroid vectors per paper from LanceDB paper_chunks."""
+        try:
+            db = self._connect()
+            if self.PAPER_CHUNKS_TABLE not in self._table_names(db):
+                return {}
+            table = db.open_table(self.PAPER_CHUNKS_TABLE)
+            rows = table.to_arrow().select(["paper_id", "vector"]).to_pylist()
+        except Exception:
+            return {}
+
+        sums: dict[str, list[float]] = {}
+        counts: dict[str, int] = {}
+        for row in rows:
+            pid = str(row.get("paper_id") or "")
+            if not pid or (paper_ids is not None and pid not in paper_ids):
+                continue
+            vec = row.get("vector")
+            if not isinstance(vec, list) or not vec:
+                continue
+            if pid not in sums:
+                sums[pid] = [float(x) for x in vec]
+                counts[pid] = 1
+            else:
+                acc = sums[pid]
+                for i, val in enumerate(vec):
+                    if i < len(acc):
+                        acc[i] += float(val)
+                counts[pid] += 1
+
+        centroids: dict[str, list[float]] = {}
+        for pid, acc in sums.items():
+            cnt = max(1, counts[pid])
+            avg = [v / cnt for v in acc]
+            norm = math.sqrt(sum(v * v for v in avg)) or 1.0
+            centroids[pid] = [v / norm for v in avg]
+        return centroids
+
     def upsert_style_chunks(
         self,
         style_profile_id: str,

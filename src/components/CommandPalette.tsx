@@ -6,8 +6,10 @@ import {
   GitFork,
   GitMerge,
   Languages,
+  LayoutDashboard,
   Maximize2,
   MessageSquareText,
+  Network,
   PanelLeft,
   Search,
   Settings,
@@ -47,6 +49,7 @@ export function CommandPalette() {
   const setProjectModalOpen = useWorkspaceStore((s) => s.setProjectModalOpen);
   const setPrismaModalOpen = useWorkspaceStore((s) => s.setPrismaModalOpen);
   const setChatDrawerOpen = useWorkspaceStore((s) => s.setChatDrawerOpen);
+  const setGraphViewMode = useWorkspaceStore((s) => s.setGraphViewMode);
 
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -87,6 +90,24 @@ export function CommandPalette() {
   const items = useMemo<PaletteItem[]>(() => {
     const nextLocale = locale === "en" ? "tr" : "en";
     const actions: PaletteItem[] = [
+      {
+        id: "act-overview",
+        group: "actions",
+        label: t("cmd.action.openOverview"),
+        badge: "⌘4",
+        icon: LayoutDashboard,
+        onSelect: () => setActiveTab("overview"),
+      },
+      {
+        id: "act-neural",
+        group: "actions",
+        label: t("cmd.action.openNeuralMap"),
+        icon: Network,
+        onSelect: () => {
+          setGraphViewMode("neural");
+          setActiveTab("graph");
+        },
+      },
       {
         id: "act-graph",
         group: "actions",

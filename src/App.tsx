@@ -10,6 +10,7 @@ import { ResizeHandle } from "@/components/ResizeHandle";
 import { SettingsModal } from "@/components/SettingsModal";
 import { StartupReadinessGate } from "@/components/StartupReadinessGate";
 import { TopNavBar } from "@/components/TopNavBar";
+import { DashboardTab } from "@/features/dashboard/DashboardTab";
 import { DraftCriticTab } from "@/features/draft-critic/DraftCriticTab";
 import { GraphMapTab } from "@/features/graph-map/GraphMapTab";
 import { IngestionSidebar } from "@/features/ingestion/IngestionSidebar";
@@ -63,6 +64,11 @@ export default function App() {
           setActiveTab("draft");
           return;
         }
+        if (e.key === "4") {
+          e.preventDefault();
+          setActiveTab("overview");
+          return;
+        }
       }
       if (e.key === "Escape" && isZenMode && !isCommandPaletteOpen && !isSettingsOpen) {
         setZenMode(false);
@@ -102,6 +108,7 @@ export default function App() {
           )}
 
           <main className="min-w-0 flex-1 overflow-hidden">
+            {activeTab === "overview" && <DashboardTab />}
             {activeTab === "matrix" && <ScaleMatrixTab />}
             {activeTab === "graph" && <GraphMapTab />}
             {activeTab === "draft" && <DraftCriticTab />}

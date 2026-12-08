@@ -19,6 +19,7 @@ import type {
   Draft,
   DraftCreateRequest,
   DraftUpdateRequest,
+  EdgeMetaAnalysisResponse,
   ExternalReference,
   GapProposalRequest,
   GapProposalResponse,
@@ -28,6 +29,8 @@ import type {
   IngestionStatus,
   MetadataEnrichResponse,
   MethodCountItem,
+  NeuralMapResponse,
+  OverviewAnalyticsResponse,
   PaginatedResponse,
   Paper,
   PaperDetailResponse,
@@ -734,5 +737,47 @@ export const apiClient = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...payload, locale }),
     });
+  },
+
+  // --- Faz 11: Neural Map, Forest Plot Meta-Analysis & Overview Dashboard ---
+
+  getNeuralMap(params?: {
+    project_id?: string | null;
+    include_claims?: boolean;
+    semantic_threshold?: number;
+    max_papers?: number;
+  }): Promise<NeuralMapResponse> {
+    const locale = useWorkspaceStore.getState().locale;
+    const qs = new URLSearchParams();
+    qs.set("locale", locale);
+    if (params?.project_id) qs.set("project_id", params.project_id);
+    if (params?.include_claims !== undefined) {
+      qs.set("include_claims", String(params.include_claims));
+    }
+    if (params?.semantic_threshold !== undefined) {
+      qs.set("semantic_threshold", String(params.semantic_threshold));
+    }
+    if (params?.max_papers !== undefined) {
+      qs.set("max_papers", String(params.max_papers));
+    }
+    return requestJson<NeuralMapResponse>(`/graph/neural-map?${qs.toString()}`);
+  },
+
+  getEdgeMetaAnalysis(
+    edge_key: string,
+    project_id?: string | null,
+  ): Promise<EdgeMetaAnalysisResponse> {
+    const qs = new URLSearchParams();
+    qs.set("edge_key", edge_key);
+    if (project_id) qs.set("project_id", project_id);
+    return requestJson<EdgeMetaAnalysisResponse>(`/graph/meta-analysis?${qs.toString()}`);
+  },
+
+  getOverviewAnalytics(project_id?: string | null): Promise<OverviewAnalyticsResponse> {
+    const locale = useWorkspaceStore.getState().locale;
+    const qs = new URLSearchParams();
+    qs.set("locale", locale);
+    if (project_id) qs.set("project_id", project_id);
+    return requestJson<OverviewAnalyticsResponse>(`/analytics/overview?${qs.toString()}`);
   },
 };

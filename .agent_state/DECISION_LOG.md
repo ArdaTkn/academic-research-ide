@@ -129,3 +129,15 @@
 ### [2026-12-08] [Faz 10] [ADR-030] Araştırma Boşluğu → Hipotez, Aracı & Ölçek Önericisi
 - **Karar:** `HypothesisService` (`POST /api/v1/graph/gaps/propose`) seçili araştırma boşluğundaki iki değişken için grafikteki ortak komşuları (`bridging_variables`), SQLite'ta gerçekten kayıtlı en yüksek Cronbach `α` / doğrulanmış ölçekleri ve gözlemlenen istatistiksel yöntemleri toplayıp araştırma soruları + test edilebilir hipotezler (`H1`–`H3`) üretir; ön yüzde **Öneriden Taslak Oluştur** tek tıkla taslak editörüne aktarır.
 - **Gerekçe:** Kavram haritasında saptanan boşlukları uydurma ölçek veya literatür üretmeden doğrudan somut araştırma tasarımı ve taslağa dönüştürmek.
+
+### [2026-12-08] [Faz 11] [ADR-031] Nöron Haritası (Synaptic Neural Literature Map) & LanceDB Centroid Köprüleri
+- **Karar:** `AnalyticsService.build_neural_map` (`GET /api/v1/graph/neural-map`) SQLite düğümleri (`var:*`, `paper:*`, `claim:*`) ile LanceDB `paper_chunks` gömme vektörlerinden `VectorStore.compute_paper_centroids()` aracılığıyla hesaplanan makaleler arası kosinüs benzerliği köprülerini (`semantic_bridge`) birleştirir. Ön yüzde saf-SVG deterministik halka+yay yerleşimi (`neuralLayout.ts`) ve `NeuralMapCanvas` üzerinde 1. ve 2. derece sinaptik sinyal ateşleme vurgusu uygulanmıştır.
+- **Gerekçe:** Ağır ek canvas kütüphaneleri eklemeden hem yapısal hem anlamsal literatür bağlarını tek etkileşimli nöronal ağda göstermek.
+
+### [2026-12-08] [Faz 11] [ADR-032] Sabit-Etkili Forest Plot Mini Meta-Analiz, Ego-Ağ & SVG/Mermaid Dışa Aktarım
+- **Karar:** `AnalyticsService.compute_edge_meta_analysis` (`GET /api/v1/graph/meta-analysis`) seçili ilişki kenarı için yalnızca gerçek `effect_size` + `sample_size` kayıtlarını kullanarak ters-varyans birleştirilmiş etki (`pooled_effect`), `%95 CI` ve `Cochran Q` / `I²` hesaplar; farklı etki metrikleri bir aradaysa `mixed_metrics_warning=true` döner. `GraphMapTab` ayrıca düğüm arama, `1-hop | 2-hop` Ego-Ağ, yıl zaman çizelgesi ve harici kütüphanesiz SVG / Mermaid (`.mmd`) dışa aktarım sağlar.
+- **Gerekçe:** Makale veya sunumlara doğrudan aktarım sağlarken istatistiksel olarak uyumsuz metriklerin sessizce karıştırılmasını engellemek.
+
+### [2026-12-08] [Faz 11] [ADR-033] Proje Bazlı Genel Bakış (Overview) Araştırma Dashboard'u
+- **Karar:** `TopNavBar`, `App` (`Cmd/Ctrl+4`) ve `CommandPalette` üzerine `overview` sekmesi eklendi (`DashboardTab.tsx` → `GET /api/v1/analytics/overview`). Varsayılan açılış sekmesi mevcut çalışma akışını bozmamak için `"matrix"` olarak korunmuştur.
+- **Gerekçe:** Aktif araştırma projesinin büyüklüğünü, kanıt dayanak oranını, yıllık yayın dağılımını, yöntem yoğunluğunu ve en öncelikli araştırma boşluklarını tek ekranda özetlemek.

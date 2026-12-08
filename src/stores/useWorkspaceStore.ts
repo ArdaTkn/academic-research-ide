@@ -131,7 +131,8 @@ function persistActiveProjectId(projectId: string | null): void {
   }
 }
 
-export type WorkspaceTabId = "graph" | "matrix" | "draft";
+export type WorkspaceTabId = "overview" | "graph" | "matrix" | "draft";
+export type GraphViewMode = "causal" | "neural";
 export type GraphInspectorTab = "contradictions" | "gaps" | "node";
 
 export interface GraphFilterState {
@@ -209,6 +210,7 @@ interface WorkspaceState {
   isProjectModalOpen: boolean;
   isPrismaModalOpen: boolean;
   isChatDrawerOpen: boolean;
+  graphViewMode: GraphViewMode;
 
   setLocale: (locale: UiLocale) => void;
   setActiveTab: (tab: WorkspaceTabId) => void;
@@ -256,6 +258,7 @@ interface WorkspaceState {
   setPrismaModalOpen: (open: boolean) => void;
   setChatDrawerOpen: (open: boolean) => void;
   toggleChatDrawer: () => void;
+  setGraphViewMode: (mode: GraphViewMode) => void;
 }
 
 export const useWorkspaceStore = create<WorkspaceState>((set) => ({
@@ -290,6 +293,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   isProjectModalOpen: false,
   isPrismaModalOpen: false,
   isChatDrawerOpen: false,
+  graphViewMode: "causal",
 
   setLocale: (locale) => {
     persistLocale(locale);
@@ -486,4 +490,5 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   setPrismaModalOpen: (isPrismaModalOpen) => set({ isPrismaModalOpen }),
   setChatDrawerOpen: (isChatDrawerOpen) => set({ isChatDrawerOpen }),
   toggleChatDrawer: () => set((state) => ({ isChatDrawerOpen: !state.isChatDrawerOpen })),
+  setGraphViewMode: (graphViewMode) => set({ graphViewMode }),
 }));

@@ -46,7 +46,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="RESEARCH_IDE_", extra="ignore")
 
-    app_version: str = "0.4.0"
+    app_version: str = "0.5.0"
     api_host: str = "127.0.0.1"
     api_port: int = 8765
 

@@ -6,13 +6,14 @@ from typing import AsyncIterator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import assistant, citations, drafts, graph, matrix, papers, projects, system
+from app.api import analytics, assistant, citations, drafts, graph, matrix, papers, projects, system
 from app.core.config import Settings
 from app.core.errors import RequestIDMiddleware, register_exception_handlers
 from app.db.sqlite import ResearchRepository, SQLiteDatabase
 from app.db.vector_store import EmbeddingProvider, VectorStore
 from app.pipeline.llm_extractor import LLMExtractor
 from app.pipeline.worker import IngestionManager
+from app.services.analytics_service import AnalyticsService
 from app.services.chat_client import ChatLLMClient
 from app.services.citation_service import CitationService
 from app.services.critic_service import CriticService
@@ -76,13 +77,15 @@ def create_app(
     application.state.embedder = active_embedder
     application.state.chat_client = active_chat
     application.state.ingestion_manager = ingestion_manager
-    application.state.graph_service = GraphService(repo)
+    graph_service = GraphService(repo)
+    application.state.graph_service = graph_service
     application.state.style_service = StyleService(repo, vector_store, active_embedder)
     application.state.critic_service = CriticService(repo, vector_store, active_embedder, active_chat)
     application.state.citation_service = CitationService(repo)
     application.state.metadata_service = MetadataService(repo)
     application.state.qa_service = QAService(repo, vector_store, active_embedder, active_chat)
     application.state.hypothesis_service = HypothesisService(repo, active_chat)
+    application.state.analytics_service = AnalyticsService(repo, vector_store, graph_service)
     application.state.preserve_custom_providers = (
         llm_extractor is not None or embedder is not None or chat_client is not None
     )
@@ -114,6 +117,7 @@ def create_app(
     application.include_router(drafts.router, prefix=api_prefix)
     application.include_router(citations.router, prefix=api_prefix)
     application.include_router(assistant.router, prefix=api_prefix)
+    application.include_router(analytics.router, prefix=api_prefix)
 
     return application
 

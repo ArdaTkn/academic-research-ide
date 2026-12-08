@@ -824,3 +824,113 @@ export interface GapProposalResponse {
   mode_used: "llm" | "deterministic";
   model_used: string;
 }
+
+// --- Faz 11: Neural Map, Forest Plot Meta-Analysis & Overview Dashboard ---
+
+export type NeuralNodeKind = "concept" | "paper" | "claim";
+export type NeuralSynapseKind = "causal" | "mentions" | "supports_claim" | "semantic_bridge";
+
+export interface NeuralNode {
+  id: string;
+  kind: NeuralNodeKind;
+  label: string;
+  subtitle: string | null;
+  weight: number;
+  paper_id: string | null;
+  variable_id: string | null;
+  page_number: number | null;
+  year: number | null;
+  grounding_status: GroundingStatus | null;
+  quote_snippet: string | null;
+}
+
+export interface NeuralSynapse {
+  id: string;
+  source: string;
+  target: string;
+  kind: NeuralSynapseKind;
+  weight: number;
+  direction: RelationshipDirection | null;
+  has_contradiction: boolean;
+  label: string | null;
+}
+
+export interface NeuralMapStats {
+  concept_count: number;
+  paper_count: number;
+  claim_count: number;
+  synapse_count: number;
+  semantic_bridges: number;
+}
+
+export interface NeuralMapResponse {
+  nodes: NeuralNode[];
+  synapses: NeuralSynapse[];
+  stats: NeuralMapStats;
+}
+
+export interface ForestStudyEffect {
+  relationship_id: string;
+  paper_id: string;
+  paper_title: string;
+  authors: string[];
+  year: number | null;
+  sample_size: number | null;
+  effect_size: number;
+  effect_metric: string | null;
+  direction: RelationshipDirection;
+  standard_error: number;
+  ci_low: number;
+  ci_high: number;
+  weight_pct: number;
+  estimated_se: boolean;
+  page_number: number;
+}
+
+export interface EdgeMetaAnalysisResponse {
+  edge_key: string;
+  source_label: string;
+  target_label: string;
+  study_count: number;
+  total_sample_size: number;
+  pooled_effect: number | null;
+  ci_low: number | null;
+  ci_high: number | null;
+  heterogeneity_q: number | null;
+  heterogeneity_i2: number | null;
+  metrics_seen: string[];
+  mixed_metrics_warning: boolean;
+  studies: ForestStudyEffect[];
+}
+
+export interface YearCountItem {
+  year: number;
+  count: number;
+}
+
+export interface TopVariableItem {
+  variable_id: string;
+  display_label: string;
+  paper_count: number;
+}
+
+export interface OverviewAnalyticsResponse {
+  project_id: string | null;
+  total_papers: number;
+  completed_papers: number;
+  total_variables: number;
+  total_relationships: number;
+  total_scales: number;
+  total_claims: number;
+  total_drafts: number;
+  grounding_verified_pct: number;
+  grounding_partial_pct: number;
+  grounding_unverified_pct: number;
+  contradiction_count: number;
+  gap_count: number;
+  papers_by_year: YearCountItem[];
+  top_methods: MethodCountItem[];
+  top_variables: TopVariableItem[];
+  top_gaps: ResearchGap[];
+  prisma_summary: ProjectPrismaSummary | null;
+}

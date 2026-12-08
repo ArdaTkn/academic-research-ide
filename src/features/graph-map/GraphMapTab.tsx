@@ -12,6 +12,7 @@ import {
 import {
   AlertTriangle,
   Compass,
+  Download,
   FilePlus2,
   FileText,
   FilterX,
@@ -20,8 +21,11 @@ import {
   Lightbulb,
   Loader2,
   Merge,
+  Network,
   PanelRightClose,
   PanelRightOpen,
+  Search,
+  Share2,
   Sparkles,
   Table2,
 } from "lucide-react";
@@ -30,7 +34,10 @@ import { apiClient, ApiClientError } from "@/api/client";
 import { ResizeHandle } from "@/components/ResizeHandle";
 import { ConceptNode, type ConceptFlowNode } from "@/features/graph-map/ConceptNode";
 import { ContradictionComparisonPanel } from "@/features/graph-map/ContradictionComparisonPanel";
+import { buildGraphSvg, buildMermaidDiagram, triggerTextDownload } from "@/features/graph-map/exportGraph";
+import { ForestPlotCard } from "@/features/graph-map/ForestPlotCard";
 import { computeDagreLayout } from "@/features/graph-map/layout";
+import { NeuralMapCanvas } from "@/features/graph-map/NeuralMapCanvas";
 import { VariableMergeModal } from "@/features/graph-map/VariableMergeModal";
 import { useI18n } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
@@ -77,9 +84,14 @@ export function GraphMapTab() {
   const openPdfAtPage = useWorkspaceStore((s) => s.openPdfAtPage);
   const setActiveTab = useWorkspaceStore((s) => s.setActiveTab);
   const setSelectedDraftId = useWorkspaceStore((s) => s.setSelectedDraftId);
+  const graphViewMode = useWorkspaceStore((s) => s.graphViewMode);
+  const setGraphViewMode = useWorkspaceStore((s) => s.setGraphViewMode);
 
   const [isMergeOpen, setMergeOpen] = useState(false);
   const [gapProposal, setGapProposal] = useState<GapProposalResponse | null>(null);
+  const [nodeSearch, setNodeSearch] = useState("");
+  const [egoDepth, setEgoDepth] = useState<0 | 1 | 2>(0);
+  const [mermaidCopiedNotice, setMermaidCopiedNotice] = useState(false);
 
   const proposalMutation = useMutation({
     mutationFn: (pair: [string, string]) =>
@@ -159,18 +171,64 @@ export function GraphMapTab() {
 
   const data = graphQuery.data;
 
-  // Görünür kenarlar ("Yalnızca Çelişkiler" filtresine göre)
+  // Ego-Network (1-hop / 2-hop) ve görünür kenar/düğüm alt kümesi
+  const egoNodeSet = useMemo(() => {
+    if (!data || egoDepth === 0 || !selectedVariableId) return null;
+    const visited = new Set<string>([selectedVariableId]);
+    let frontier = new Set<string>([selectedVariableId]);
+    for (let hop = 0; hop < egoDepth; hop += 1) {
+      const next = new Set<string>();
+      for (const edge of data.edges) {
+        if (frontier.has(edge.source_variable_id) && !visited.has(edge.target_variable_id)) {
+          visited.add(edge.target_variable_id);
+          next.add(edge.target_variable_id);
+        }
+        if (frontier.has(edge.target_variable_id) && !visited.has(edge.source_variable_id)) {
+          visited.add(edge.source_variable_id);
+          next.add(edge.source_variable_id);
+        }
+      }
+      frontier = next;
+    }
+    return visited;
+  }, [data, egoDepth, selectedVariableId]);
+
+  const visibleNodes = useMemo(() => {
+    if (!data) return [];
+    if (!egoNodeSet) return data.nodes;
+    return data.nodes.filter((n) => egoNodeSet.has(n.variable_id));
+  }, [data, egoNodeSet]);
+
+  const matchingSearchNodes = useMemo(() => {
+    const q = nodeSearch.trim().toLowerCase();
+    if (!data || !q) return [];
+    return data.nodes
+      .filter(
+        (n) =>
+          n.display_label.toLowerCase().includes(q) || n.canonical_name.toLowerCase().includes(q),
+      )
+      .slice(0, 5);
+  }, [data, nodeSearch]);
+
+  // Görünür kenarlar ("Yalnızca Çelişkiler" ve Ego-Network filtrelerine göre)
   const visibleGraphEdges = useMemo(() => {
     if (!data) return [];
-    if (!graphFilters.onlyContradictions) return data.edges;
-    return data.edges.filter((e) => e.has_contradiction);
-  }, [data, graphFilters.onlyContradictions]);
+    let edges = graphFilters.onlyContradictions
+      ? data.edges.filter((e) => e.has_contradiction)
+      : data.edges;
+    if (egoNodeSet) {
+      edges = edges.filter(
+        (e) => egoNodeSet.has(e.source_variable_id) && egoNodeSet.has(e.target_variable_id),
+      );
+    }
+    return edges;
+  }, [data, graphFilters.onlyContradictions, egoNodeSet]);
 
   // Layout yalnızca düğüm/kenar kümesi veya yön değiştiğinde hesaplanır (seçimlerde tekrar hesaplanmaz)
   const layoutPositions = useMemo(() => {
     if (!data) return {};
-    return computeDagreLayout(data.nodes, visibleGraphEdges, graphFilters.layoutDirection);
-  }, [data, visibleGraphEdges, graphFilters.layoutDirection]);
+    return computeDagreLayout(visibleNodes, visibleGraphEdges, graphFilters.layoutDirection);
+  }, [data, visibleNodes, visibleGraphEdges, graphFilters.layoutDirection]);
 
   const gapEndpointSet = useMemo(() => {
     const set = new Set<string>();
@@ -183,7 +241,7 @@ export function GraphMapTab() {
 
   const flowNodes: ConceptFlowNode[] = useMemo(() => {
     if (!data) return [];
-    return data.nodes.map((n) => ({
+    return visibleNodes.map((n) => ({
       id: n.variable_id,
       type: "concept",
       position: layoutPositions[n.variable_id] ?? { x: 0, y: 0 },
@@ -197,7 +255,7 @@ export function GraphMapTab() {
         is_gap_endpoint: gapEndpointSet.has(n.variable_id),
       },
     }));
-  }, [data, layoutPositions, selectedVariableId, gapEndpointSet]);
+  }, [data, visibleNodes, layoutPositions, selectedVariableId, gapEndpointSet]);
 
   const flowEdges: Edge[] = useMemo(() => {
     if (!data) return [];
@@ -302,7 +360,30 @@ export function GraphMapTab() {
     setSelectedGapPair(null);
     if (data?.contradictions.some((c) => c.edge_key === edge.id)) {
       setGraphInspectorTab("contradictions");
+    } else {
+      setGraphInspectorTab("node");
     }
+  };
+
+  const handleExportSvg = () => {
+    if (!data) return;
+    const svg = buildGraphSvg(visibleNodes, visibleGraphEdges, layoutPositions);
+    triggerTextDownload("causal-literature-map.svg", svg, "image/svg+xml;charset=utf-8");
+  };
+
+  const handleExportMermaid = () => {
+    if (!data) return;
+    const mmd = buildMermaidDiagram(
+      visibleNodes,
+      visibleGraphEdges,
+      graphFilters.showGaps && !graphFilters.onlyContradictions ? data.gaps : [],
+    );
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(mmd).catch(() => {});
+    }
+    triggerTextDownload("causal-literature-map.mmd", mmd, "text/plain;charset=utf-8");
+    setMermaidCopiedNotice(true);
+    setTimeout(() => setMermaidCopiedNotice(false), 2500);
   };
 
   const errorMessage =
@@ -324,31 +405,82 @@ export function GraphMapTab() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setMergeOpen(true)}
-              disabled={!data || data.nodes.length < 2}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-            >
-              <Merge className="h-3.5 w-3.5 text-indigo-600" />
-              <span>{t("graph.mergeVariables")}</span>
-            </button>
+            <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setGraphViewMode("causal")}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition ${
+                  graphViewMode === "causal"
+                    ? "bg-white text-indigo-700 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <GitFork className="h-3.5 w-3.5" />
+                <span>{t("graph.mode.causal")}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setGraphViewMode("neural")}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition ${
+                  graphViewMode === "neural"
+                    ? "bg-white text-indigo-700 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Network className="h-3.5 w-3.5" />
+                <span>{t("graph.mode.neural")}</span>
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={() =>
-                setGraphFilters({ layoutDirection: graphFilters.layoutDirection === "LR" ? "TB" : "LR" })
-              }
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              <Compass className="h-3.5 w-3.5 text-slate-500" />
-              <span>
-                {t("graph.layoutLabel")}{" "}
-                {graphFilters.layoutDirection === "LR"
-                  ? t("graph.layoutHorizontal")
-                  : t("graph.layoutVertical")}
-              </span>
-            </button>
+            {graphViewMode === "causal" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setMergeOpen(true)}
+                  disabled={!data || data.nodes.length < 2}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  <Merge className="h-3.5 w-3.5 text-indigo-600" />
+                  <span>{t("graph.mergeVariables")}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setGraphFilters({ layoutDirection: graphFilters.layoutDirection === "LR" ? "TB" : "LR" })
+                  }
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <Compass className="h-3.5 w-3.5 text-slate-500" />
+                  <span>
+                    {t("graph.layoutLabel")}{" "}
+                    {graphFilters.layoutDirection === "LR"
+                      ? t("graph.layoutHorizontal")
+                      : t("graph.layoutVertical")}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportSvg}
+                  disabled={!data || visibleNodes.length === 0}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  <Download className="h-3.5 w-3.5 text-slate-500" />
+                  <span>{t("graph.exportSvg")}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportMermaid}
+                  disabled={!data || visibleNodes.length === 0}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  <Share2 className="h-3.5 w-3.5 text-slate-500" />
+                  <span>{mermaidCopiedNotice ? t("graph.mermaidCopied") : t("graph.exportMermaid")}</span>
+                </button>
+              </>
+            )}
 
             <button
               type="button"
@@ -366,7 +498,78 @@ export function GraphMapTab() {
           </div>
         </div>
 
-        <div className="mt-3.5 flex flex-wrap items-center gap-3 text-xs">
+        {graphViewMode === "causal" && (
+          <div className="mt-3.5 flex flex-wrap items-center gap-3 text-xs">
+            <div className="relative flex items-center">
+              <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={nodeSearch}
+                onChange={(e) => setNodeSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && matchingSearchNodes.length > 0) {
+                    setSelectedVariableId(matchingSearchNodes[0].variable_id);
+                    setGraphInspectorTab("node");
+                  }
+                }}
+                placeholder={t("graph.searchNodePlaceholder")}
+                className="w-44 rounded-md border border-slate-200 bg-white py-1 pl-7 pr-2 text-slate-900 placeholder:text-slate-400"
+              />
+              {matchingSearchNodes.length > 0 && (
+                <div className="ml-1.5 flex items-center gap-1">
+                  {matchingSearchNodes.slice(0, 2).map((match) => (
+                    <button
+                      key={match.variable_id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedVariableId(match.variable_id);
+                        setGraphInspectorTab("node");
+                        setNodeSearch("");
+                      }}
+                      className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-800 hover:bg-indigo-100"
+                    >
+                      {match.display_label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 p-0.5">
+              {([0, 1, 2] as const).map((depth) => (
+                <button
+                  key={depth}
+                  type="button"
+                  disabled={depth > 0 && !selectedVariableId}
+                  onClick={() => setEgoDepth(depth)}
+                  className={`rounded px-2 py-0.5 text-[11px] font-medium transition disabled:opacity-40 ${
+                    egoDepth === depth
+                      ? "bg-white text-indigo-700 shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {depth === 0 ? t("graph.egoOff") : depth === 1 ? t("graph.ego1Hop") : t("graph.ego2Hop")}
+                </button>
+              ))}
+            </div>
+
+            <label className="inline-flex items-center gap-1.5 text-slate-600">
+              <span>{t("graph.timelineLabel")}</span>
+              <input
+                type="range"
+                min={1995}
+                max={2026}
+                value={graphFilters.year_to ?? 2026}
+                onChange={(e) => {
+                  const yr = Number.parseInt(e.target.value, 10);
+                  setGraphFilters({ year_to: yr >= 2026 ? null : yr });
+                }}
+                className="w-24 accent-amber-700"
+              />
+              <span className="w-10 font-mono text-[11px] font-semibold tabular-nums text-slate-800">
+                {graphFilters.year_to ?? 2026}
+              </span>
+            </label>
           <label className="inline-flex items-center gap-1.5 text-slate-600">
             <span>{t("graph.minPapers")}</span>
             <input
@@ -453,13 +656,18 @@ export function GraphMapTab() {
 
           <button
             type="button"
-            onClick={resetGraphFilters}
+            onClick={() => {
+              resetGraphFilters();
+              setEgoDepth(0);
+              setNodeSearch("");
+            }}
             className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-600 hover:bg-slate-50"
           >
             <FilterX className="h-3 w-3" />
             <span>{t("common.reset")}</span>
           </button>
         </div>
+        )}
       </div>
 
       {errorMessage && (
@@ -471,7 +679,16 @@ export function GraphMapTab() {
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className="relative min-w-0 flex-1">
-          {graphQuery.isLoading ? (
+          {graphViewMode === "neural" ? (
+            <NeuralMapCanvas
+              projectId={activeProjectId}
+              onFocusCausalNode={(variableId) => {
+                setGraphViewMode("causal");
+                setSelectedVariableId(variableId);
+                setGraphInspectorTab("node");
+              }}
+            />
+          ) : graphQuery.isLoading ? (
             <div className="flex h-full items-center justify-center text-sm text-slate-500">
               <Loader2 className="mr-2 h-5 w-5 animate-spin text-indigo-600" />
               {t("graph.loading")}
@@ -611,6 +828,9 @@ export function GraphMapTab() {
                     </div>
 
                     {selectedContradiction && <ContradictionComparisonPanel cluster={selectedContradiction} />}
+                    {selectedEdgeKey && (
+                      <ForestPlotCard edgeKey={selectedEdgeKey} projectId={activeProjectId} />
+                    )}
                   </>
                 )}
               </div>
@@ -795,7 +1015,10 @@ export function GraphMapTab() {
             )}
 
             {graphInspectorTab === "node" && (
-              <div>
+              <div className="space-y-4">
+                {selectedEdgeKey && (
+                  <ForestPlotCard edgeKey={selectedEdgeKey} projectId={activeProjectId} />
+                )}
                 {!selectedNode ? (
                   <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
                     {t("graph.nodeEmpty")}

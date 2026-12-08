@@ -5,6 +5,7 @@ import {
   BookOpenCheck,
   FileText,
   GitFork,
+  LayoutDashboard,
   Maximize2,
   MessageSquareText,
   PanelLeftClose,
@@ -22,6 +23,7 @@ import type { UiLocale } from "@/types/contracts";
 import { APP_VERSION } from "@/version";
 
 const TABS: Array<{ id: WorkspaceTabId; labelKey: TranslationKey; icon: typeof Table2 }> = [
+  { id: "overview", labelKey: "nav.tab.overview", icon: LayoutDashboard },
   { id: "graph", labelKey: "nav.tab.graph", icon: GitFork },
   { id: "matrix", labelKey: "nav.tab.matrix", icon: Table2 },
   { id: "draft", labelKey: "nav.tab.draft", icon: FileText },

@@ -986,3 +986,111 @@ class GapProposalResponse(ContractModel):
     suggested_methodology: str
     mode_used: Literal["llm", "deterministic"]
     model_used: str
+
+
+# --- Faz 11: Nöron Haritası, Forest Plot Meta-Analiz & Özet Dashboard ---
+
+
+class NeuralNode(ContractModel):
+    id: str
+    kind: Literal["concept", "paper", "claim"]
+    label: str
+    subtitle: str | None = None
+    weight: float = Field(default=1.0, ge=0.0)
+    paper_id: str | None = None
+    variable_id: str | None = None
+    page_number: int | None = None
+    year: int | None = None
+    grounding_status: GroundingStatus | None = None
+    quote_snippet: str | None = None
+
+
+class NeuralSynapse(ContractModel):
+    id: str
+    source: str
+    target: str
+    kind: Literal["causal", "mentions", "supports_claim", "semantic_bridge"]
+    weight: float = Field(default=0.5, ge=0.0, le=1.0)
+    direction: RelationshipDirection | None = None
+    has_contradiction: bool = False
+    label: str | None = None
+
+
+class NeuralMapStats(ContractModel):
+    concept_count: int
+    paper_count: int
+    claim_count: int
+    synapse_count: int
+    semantic_bridges: int
+
+
+class NeuralMapResponse(ContractModel):
+    nodes: list[NeuralNode] = Field(default_factory=list)
+    synapses: list[NeuralSynapse] = Field(default_factory=list)
+    stats: NeuralMapStats
+
+
+class ForestStudyEffect(ContractModel):
+    relationship_id: str
+    paper_id: str
+    paper_title: str
+    authors: list[str] = Field(default_factory=list)
+    year: int | None = None
+    sample_size: int | None = None
+    effect_size: float
+    effect_metric: str | None = None
+    direction: RelationshipDirection
+    standard_error: float
+    ci_low: float
+    ci_high: float
+    weight_pct: float
+    estimated_se: bool = False
+    page_number: int = Field(ge=1)
+
+
+class EdgeMetaAnalysisResponse(ContractModel):
+    edge_key: str
+    source_label: str
+    target_label: str
+    study_count: int
+    total_sample_size: int
+    pooled_effect: float | None = None
+    ci_low: float | None = None
+    ci_high: float | None = None
+    heterogeneity_q: float | None = None
+    heterogeneity_i2: float | None = None
+    metrics_seen: list[str] = Field(default_factory=list)
+    mixed_metrics_warning: bool = False
+    studies: list[ForestStudyEffect] = Field(default_factory=list)
+
+
+class YearCountItem(ContractModel):
+    year: int
+    count: int
+
+
+class TopVariableItem(ContractModel):
+    variable_id: str
+    display_label: str
+    paper_count: int
+
+
+class OverviewAnalyticsResponse(ContractModel):
+    project_id: str | None = None
+    total_papers: int
+    completed_papers: int
+    total_variables: int
+    total_relationships: int
+    total_scales: int
+    total_claims: int
+    total_drafts: int
+    grounding_verified_pct: float
+    grounding_partial_pct: float
+    grounding_unverified_pct: float
+    contradiction_count: int
+    gap_count: int
+    papers_by_year: list[YearCountItem] = Field(default_factory=list)
+    top_methods: list[MethodCountItem] = Field(default_factory=list)
+    top_variables: list[TopVariableItem] = Field(default_factory=list)
+    top_gaps: list[ResearchGap] = Field(default_factory=list)
+    prisma_summary: ProjectPrismaSummary | None = None
