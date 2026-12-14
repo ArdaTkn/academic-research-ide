@@ -16,8 +16,57 @@ permissions:
   contents: write
 
 jobs:
+  prepare-release:
+    name: Prepare Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create or update bilingual GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
+          TAG="v${VERSION}"
+          cat > /tmp/release-notes.raw.md <<'EOF'
+          ## English — Desktop Installers (`__TAG__`)
+
+          Standalone desktop installers for **macOS (Apple Silicon `.dmg`)**, **Windows (`.exe` / `.msi`)**, and **Linux (`.AppImage` / `.deb` / `.rpm`)** with the local Python AI sidecar built in — no terminal or Python setup needed.
+
+          - **Automatic Updates (`v1.2.0+`):** Future updates download, signature-verify, and install automatically inside the app in one click (**Update & Restart**).
+          - **macOS First Launch (`"is damaged and can't be opened"`):** Drag the app to **Applications**, then clear macOS's download quarantine flag once in Terminal (**only needed on initial browser download**, not on future in-app auto-updates):
+            ```bash
+            xattr -cr "/Applications/Academic Research IDE.app"
+            ```
+          - **Windows (SmartScreen):** Click **More info -> Run anyway**.
+
+          ---
+
+          ## Türkçe — Masaüstü Kurulum Paketleri (`__TAG__`)
+
+          Yerel Python yapay zeka motoru içine gömülü tek tıkla kurulum dosyaları (**macOS Apple Silicon `.dmg`**, **Windows `.exe` / `.msi`**, **Linux `.AppImage` / `.deb` / `.rpm`**) — terminal veya Python kurulumu gerekmez.
+
+          - **Otomatik Güncelleme (`v1.2.0+`):** Bundan sonraki tüm sürümler uygulama içinden tek tıkla (**Güncelle & Yeniden Başlat**) imzası doğrulanarak otomatik indirilir ve kurulur.
+          - **macOS İlk Kurulum Notu (`"hasar görmüş ve açılamıyor"` uyarısı):** Uygulamayı **Uygulamalar (`Applications`)** klasörüne sürükledikten sonra Terminal'de **yalnızca ilk kurulumda bir kez** şu komutu çalıştırın (sonraki uygulama içi oto-güncellemelerde bir daha gerekmez):
+            ```bash
+            xattr -cr "/Applications/Academic Research IDE.app"
+            ```
+          - **Windows (SmartScreen):** **Ek bilgi -> Yine de çalıştır** bağlantısına tıklayın.
+          EOF
+          sed "s/__TAG__/${TAG}/g" /tmp/release-notes.raw.md > /tmp/release-notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists."
+          else
+            gh release create "$TAG" --title "Academic Research IDE $TAG" --notes-file /tmp/release-notes.md --target "${{ github.sha }}"
+          fi
+
   build-and-publish:
     name: Build (${{ matrix.label }})
+    needs: prepare-release
+    permissions:
+      contents: write
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
