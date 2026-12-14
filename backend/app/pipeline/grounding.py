@@ -189,12 +189,69 @@ def verify_quote_on_page(
     )
 
 
+def number_present_in_text(value: float | int, norm_text: str) -> bool:
+    """Verify whether a reported integer/float statistic appears in normalized PDF text."""
+    if isinstance(value, bool) or not norm_text:
+        return False
+
+    if isinstance(value, int):
+        pattern = rf"(?<![\d.,]){abs(value)}(?!\d)"
+        return re.search(pattern, norm_text) is not None
+
+    abs_val = abs(float(value))
+    candidates: list[str] = [
+        f"{abs_val:.4f}".rstrip("0").rstrip("."),
+        f"{abs_val:.3f}",
+        f"{abs_val:.2f}",
+    ]
+    if abs(round(abs_val, 1) - abs_val) < 1e-6:
+        candidates.append(f"{abs_val:.1f}")
+
+    variants: set[str] = set()
+    for c in candidates:
+        variants.add(c)
+        variants.add(c.replace(".", ","))
+        if c.startswith("0."):
+            variants.add(c[1:])
+            variants.add(c[1:].replace(".", ","))
+
+    for v in variants:
+        if re.search(rf"(?<!\d){re.escape(v)}(?!\d)", norm_text):
+            return True
+    return False
+
+
+def _apply_stat_grounding(verdict: GroundingVerdict, missing_fields: list[str]) -> GroundingVerdict:
+    """Downgrade grounding verdict if reported numeric statistics cannot be found in PDF text."""
+    if not missing_fields:
+        return verdict
+    note = f"stat_not_in_pdf:{','.join(missing_fields)}"
+    if verdict.status == GroundingStatus.VERIFIED:
+        return GroundingVerdict(
+            status=GroundingStatus.PARTIAL,
+            score=min(verdict.score, 0.55),
+            note=note,
+        )
+    if verdict.status == GroundingStatus.PARTIAL:
+        return GroundingVerdict(
+            status=GroundingStatus.PARTIAL,
+            score=min(verdict.score, 0.40),
+            note=note,
+        )
+    return GroundingVerdict(
+        status=GroundingStatus.UNVERIFIED,
+        score=min(verdict.score, 0.25),
+        note=note,
+    )
+
+
 def ground_extraction_payload(
     payload: PaperExtractionPayload,
     doc: ExtractedDocument,
 ) -> PayloadGrounding:
     """Compute grounding verdicts for every Claim, Relationship, and Scale in a payload."""
     pages_by_num = {page.page_number: page.text for page in doc.pages}
+    full_norm_doc = " ".join(normalize_for_matching(txt) for txt in pages_by_num.values())
 
     claim_verdicts = [
         verify_quote_on_page(
@@ -207,27 +264,39 @@ def ground_extraction_payload(
         for claim in payload.claims
     ]
 
-    rel_verdicts = [
-        verify_quote_on_page(
+    rel_verdicts: list[GroundingVerdict] = []
+    for rel in payload.relationships:
+        base = verify_quote_on_page(
             page_number=rel.page_number,
             quote_snippet=rel.quote_snippet,
             fallback_anchors=[rel.source_variable, rel.target_variable, rel.statistical_method or ""],
             pages_by_num=pages_by_num,
             allow_anchor_verified=False,
         )
-        for rel in payload.relationships
-    ]
+        missing: list[str] = []
+        if rel.effect_size is not None and not number_present_in_text(rel.effect_size, full_norm_doc):
+            missing.append("effect_size")
+        rel_verdicts.append(_apply_stat_grounding(base, missing))
 
-    scale_verdicts = [
-        verify_quote_on_page(
+    scale_verdicts: list[GroundingVerdict] = []
+    for scale in payload.scales:
+        base = verify_quote_on_page(
             page_number=scale.page_number,
             quote_snippet=scale.quote_snippet,
             fallback_anchors=[scale.name],
             pages_by_num=pages_by_num,
             allow_anchor_verified=True,
         )
-        for scale in payload.scales
-    ]
+        missing: list[str] = []
+        for field_name, val in (
+            ("cronbach_alpha", scale.cronbach_alpha),
+            ("composite_reliability", scale.composite_reliability),
+            ("ave", scale.ave),
+            ("item_count", scale.item_count),
+        ):
+            if val is not None and not number_present_in_text(val, full_norm_doc):
+                missing.append(field_name)
+        scale_verdicts.append(_apply_stat_grounding(base, missing))
 
     return PayloadGrounding(
         claims=claim_verdicts,

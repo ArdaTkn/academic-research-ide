@@ -65,6 +65,11 @@ export const tr: Record<TranslationKey, string> = {
   "settings.testingConnection": "Test Ediliyor...",
   "settings.availableModels": "Bulunan Modeller (seçmek için tıklayın):",
   "settings.modelNotInList": "'{model}' modeli uç noktanın model listesinde bulunamadı.",
+  "settings.modelSavedBadge": "Kayıtlı",
+  "settings.modelUnsavedBadge": "Kaydedilmedi · Aktif: {saved}",
+  "settings.revertSavedModel": "Geri Al",
+  "settings.filterModelsPlaceholder": "Model filtrele (örn. deepseek, llama, gemini)...",
+  "settings.showingModelsCount": "{total} modelden {shown} tanesi gösteriliyor",
 
   // Ingestion Sidebar
   "sidebar.title": "Makale Havuzu",
@@ -374,6 +379,9 @@ export const tr: Record<TranslationKey, string> = {
   "grounding.note.partial_match": "Sayfada kısmi alıntı eşleşmesi (%{percent})",
   "grounding.note.not_found_on_page": "Alıntı belirtilen sayfada bulunamadı (%{percent} örtüşme)",
   "grounding.note.found_on_other_page": "Alıntı {page}. sayfada daha iyi eşleşti",
+  "grounding.note.stat_not_in_pdf": "Bildirilen istatistik(ler) PDF metninde bulunamadı: {fields}",
+  "grounding.statField.item_count": "madde sayısı",
+  "grounding.statField.effect_size": "etki büyüklüğü",
   "pdfReader.title": "PDF Görüntüleyici",
   "pdfReader.close": "PDF görüntüleyiciyi kapat",
   "pdfReader.pageIndicator": "Sayfa {page} / {total}",

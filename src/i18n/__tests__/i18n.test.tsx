@@ -7,6 +7,7 @@ import { en } from "@/i18n/en";
 import { tr } from "@/i18n/tr";
 import { translate } from "@/i18n";
 import { DEFAULT_MATRIX_FILTERS, useWorkspaceStore } from "@/stores/useWorkspaceStore";
+import { APP_VERSION } from "@/version";
 
 function renderWithQuery(ui: React.ReactElement) {
   const qc = new QueryClient({
@@ -121,7 +122,7 @@ describe("i18n dictionaries & live EN/TR toggle", () => {
 
     expect(screen.getByRole("heading", { name: "Scale & Method Matrix" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Model Settings" })).toBeInTheDocument();
-    expect(screen.getByText("v1.2.0")).toBeInTheDocument();
+    expect(screen.getByText(`v${APP_VERSION}`)).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en");
 
     fireEvent.click(screen.getByRole("button", { name: "tr" }));

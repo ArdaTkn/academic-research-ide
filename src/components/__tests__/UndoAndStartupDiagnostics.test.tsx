@@ -4,6 +4,7 @@ import { resetApiBaseUrlCache } from "@/api/client";
 import { StartupReadinessGate } from "@/components/StartupReadinessGate";
 import { ToastContainer } from "@/components/ToastContainer";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
+import { APP_VERSION } from "@/version";
 
 describe("Undo Toast Actions & Startup Diagnostics Report (v0.9.0)", () => {
   beforeEach(() => {
@@ -53,7 +54,7 @@ describe("Undo Toast Actions & Startup Diagnostics Report (v0.9.0)", () => {
 
     await waitFor(() => expect(writeTextSpy).toHaveBeenCalledTimes(1));
     const copiedPayload = writeTextSpy.mock.calls[0]?.[0] as string;
-    expect(copiedPayload).toContain("Academic Research IDE v1.2.0");
+    expect(copiedPayload).toContain(`Academic Research IDE v${APP_VERSION}`);
     expect(copiedPayload).toContain("Error:");
     expect(await screen.findByText("Report Copied")).toBeInTheDocument();
 

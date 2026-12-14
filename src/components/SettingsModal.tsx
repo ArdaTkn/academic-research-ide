@@ -53,6 +53,27 @@ const QUICK_CLOUD_PRESETS = [
   { label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", model: "openai/gpt-4o-mini" },
 ];
 
+const KNOWN_DEFAULT_MODELS = new Set([
+  "qwen2.5:14b",
+  "qwen2.5:7b-instruct",
+  "gpt-4o-mini",
+  "gemini-2.5-flash",
+  "llama-3.3-70b-versatile",
+  "openai/gpt-4o-mini",
+]);
+
+function normalizeProviderForSelect(provider: string | null | undefined): string {
+  const p = (provider ?? "").trim().toLowerCase();
+  if (p === "ollama" || p === "lm_studio" || p === "openai") {
+    return p;
+  }
+  return "openai";
+}
+
+function normalizeUrl(url: string): string {
+  return url.trim().replace(/\/+$/, "").toLowerCase();
+}
+
 export function SettingsModal() {
   const { t, setLocale } = useI18n();
   const isOpen = useWorkspaceStore((s) => s.isSettingsOpen);
@@ -111,11 +132,16 @@ export function SettingsModal() {
   const [nativeUpdate, setNativeUpdate] = useState<NativeUpdateHandle | null>(null);
   const [nativeUpdateProgress, setNativeUpdateProgress] = useState<NativeUpdateProgress | null>(null);
   const [activeSection, setActiveSection] = useState<"general" | "watch" | "backup">("general");
+  const [modelSearch, setModelSearch] = useState("");
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
+  const hydratedRef = useRef(false);
 
   useEffect(() => {
     if (!isOpen) {
+      hydratedRef.current = false;
+      setSaveNotice(null);
       setTestResult(null);
+      setModelSearch("");
       setPendingRestoreFile(null);
       setBackupNotice(null);
       setBackupError(null);
@@ -127,25 +153,23 @@ export function SettingsModal() {
   }, [isOpen]);
 
   useEffect(() => {
-    if (configQuery.data) {
-      setUiLocale(currentLocale);
-      setAiMode(configQuery.data.ai_mode ?? "ai");
-      setLlmProvider(configQuery.data.llm_provider);
-      setLlmBaseUrl(configQuery.data.llm_base_url);
-      setLlmModel(configQuery.data.llm_model);
-      setLlmApiKey("");
-      setEmbeddingProvider(configQuery.data.embedding_provider);
-      setEmbeddingBaseUrl(configQuery.data.embedding_base_url ?? "");
-      setEmbeddingModel(configQuery.data.embedding_model);
-      setEmbeddingDim(String(configQuery.data.embedding_dim));
-      setWatchFolderPath(configQuery.data.watch_folder_path ?? "");
-      setWatchFolderEnabled(Boolean(configQuery.data.watch_folder_enabled));
-      setWatchFolderIntervalSec(String(configQuery.data.watch_folder_interval_sec ?? 30));
-      setSaveNotice(null);
-      setTestResult(null);
-      setWatchScanNotice(null);
-    }
-  }, [configQuery.data, currentLocale]);
+    if (!isOpen || !configQuery.data || hydratedRef.current) return;
+    hydratedRef.current = true;
+    setUiLocale(configQuery.data.ui_locale ?? currentLocale);
+    setAiMode(configQuery.data.ai_mode ?? "ai");
+    setLlmProvider(normalizeProviderForSelect(configQuery.data.llm_provider));
+    setLlmBaseUrl(configQuery.data.llm_base_url);
+    setLlmModel(configQuery.data.llm_model);
+    setLlmApiKey("");
+    setEmbeddingProvider(configQuery.data.embedding_provider);
+    setEmbeddingBaseUrl(configQuery.data.embedding_base_url ?? "");
+    setEmbeddingModel(configQuery.data.embedding_model);
+    setEmbeddingDim(String(configQuery.data.embedding_dim));
+    setWatchFolderPath(configQuery.data.watch_folder_path ?? "");
+    setWatchFolderEnabled(Boolean(configQuery.data.watch_folder_enabled));
+    setWatchFolderIntervalSec(String(configQuery.data.watch_folder_interval_sec ?? 30));
+    setWatchScanNotice(null);
+  }, [isOpen, configQuery.data, currentLocale]);
 
   const handleProviderChange = (nextProvider: string) => {
     setLlmProvider(nextProvider);
@@ -262,8 +286,22 @@ export function SettingsModal() {
       });
     },
     onSuccess: (updated) => {
+      hydratedRef.current = true;
       setLocale(uiLocale);
+      setAiMode(updated.ai_mode ?? "ai");
+      setLlmProvider(normalizeProviderForSelect(updated.llm_provider));
+      setLlmBaseUrl(updated.llm_base_url);
+      setLlmModel(updated.llm_model);
       queryClient.setQueryData(["config"], updated);
+      queryClient.setQueryData<HealthResponse>(["health"], (prev) =>
+        prev
+          ? {
+              ...prev,
+              active_llm_provider: updated.llm_provider,
+              active_llm_model: updated.llm_model,
+            }
+          : prev,
+      );
       void queryClient.invalidateQueries({ queryKey: ["health"] });
       void queryClient.invalidateQueries({ queryKey: ["graph"] });
       void queryClient.invalidateQueries({ queryKey: ["draft-audits"] });
@@ -497,37 +535,82 @@ export function SettingsModal() {
                   </select>
                 </label>
 
-                <label className="block text-xs font-medium text-[#4c4134]">
-                  {t("settings.llmModel")}
+                <div className="block text-xs font-medium text-[#4c4134]">
+                  <label htmlFor="settings-llm-model" className="block">
+                    {t("settings.llmModel")}
+                  </label>
                   <input
+                    id="settings-llm-model"
                     type="text"
                     value={llmModel}
-                    onChange={(e) => setLlmModel(e.target.value)}
+                    onChange={(e) => {
+                      setLlmModel(e.target.value);
+                      setSaveNotice(null);
+                    }}
                     className="mt-1 w-full rounded-lg border border-[#cfc2ac] bg-[#fcf9f3] px-2.5 py-2 text-sm text-[#2b241b] focus:border-[#935711] focus:outline-none"
                     required
                   />
-                </label>
+                  {configQuery.data?.llm_model && (
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+                      {llmModel.trim() === configQuery.data.llm_model ? (
+                        <span className="inline-flex items-center rounded border border-[#bad2b5] bg-[#ebf2ea] px-1.5 py-0.5 font-medium text-[#1d4229]">
+                          {t("settings.modelSavedBadge")}
+                        </span>
+                      ) : (
+                        <>
+                          <span className="inline-flex items-center rounded border border-[#e3c387] bg-[#fcf2dc] px-1.5 py-0.5 font-medium text-[#774b0d]">
+                            {t("settings.modelUnsavedBadge", { saved: configQuery.data.llm_model })}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!configQuery.data) return;
+                              setLlmProvider(normalizeProviderForSelect(configQuery.data.llm_provider));
+                              setLlmBaseUrl(configQuery.data.llm_base_url);
+                              setLlmModel(configQuery.data.llm_model);
+                              setSaveNotice(null);
+                            }}
+                            className="font-semibold text-[#935711] underline hover:text-[#7b460c]"
+                          >
+                            {t("settings.revertSavedModel")}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="block text-xs font-medium text-[#4c4134]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="settings-llm-base-url">{t("settings.llmBaseUrl")}</label>
                   <div className="flex flex-wrap items-center gap-1">
-                    {QUICK_CLOUD_PRESETS.map((preset) => (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => {
-                          setLlmProvider("openai");
-                          setLlmBaseUrl(preset.baseUrl);
-                          setLlmModel(preset.model);
-                          setTestResult(null);
-                        }}
-                        className="rounded-md border border-[#dfd5c3] bg-[#f3ece0] px-2 py-0.5 text-[10px] font-medium text-[#4c4134] hover:bg-[#efe7d8]"
-                      >
-                        {preset.label}
-                      </button>
-                    ))}
+                    {QUICK_CLOUD_PRESETS.map((preset) => {
+                      const isActivePreset = normalizeUrl(llmBaseUrl) === normalizeUrl(preset.baseUrl);
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => {
+                            const sameBase = normalizeUrl(llmBaseUrl) === normalizeUrl(preset.baseUrl);
+                            setLlmProvider("openai");
+                            setLlmBaseUrl(preset.baseUrl);
+                            if (!sameBase && (!llmModel.trim() || KNOWN_DEFAULT_MODELS.has(llmModel.trim()))) {
+                              setLlmModel(preset.model);
+                            }
+                            setSaveNotice(null);
+                            setTestResult(null);
+                          }}
+                          className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
+                            isActivePreset
+                              ? "border-[#935711] bg-[#935711] text-[#fffdf8]"
+                              : "border-[#dfd5c3] bg-[#f3ece0] text-[#4c4134] hover:bg-[#efe7d8]"
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
                 <input
@@ -949,32 +1032,61 @@ export function SettingsModal() {
                   {t("settings.modelNotInList", { model: llmModel.trim() })}
                 </div>
               )}
-              {testResult.available_models.length > 0 && (
-                <div>
-                  <div className="mb-1 text-[11px] font-medium opacity-85">
-                    {t("settings.availableModels")}
+              {testResult.available_models.length > 0 && (() => {
+                const queryTerm = modelSearch.trim().toLowerCase();
+                const filteredModels = queryTerm
+                  ? testResult.available_models.filter((m) => m.toLowerCase().includes(queryTerm))
+                  : testResult.available_models;
+                const shownModels = filteredModels.slice(0, 24);
+                return (
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-[11px] font-medium opacity-85">
+                        {t("settings.availableModels")}
+                      </div>
+                      {testResult.available_models.length > 12 && (
+                        <span className="text-[10px] tabular-nums opacity-75">
+                          {t("settings.showingModelsCount", {
+                            shown: shownModels.length,
+                            total: filteredModels.length,
+                          })}
+                        </span>
+                      )}
+                    </div>
+                    {testResult.available_models.length > 12 && (
+                      <input
+                        type="text"
+                        value={modelSearch}
+                        onChange={(e) => setModelSearch(e.target.value)}
+                        placeholder={t("settings.filterModelsPlaceholder")}
+                        className="w-full rounded-md border border-[#cfc2ac] bg-[#fcf9f3] px-2.5 py-1 font-mono text-[11px] text-[#2b241b] focus:border-[#935711] focus:outline-none"
+                      />
+                    )}
+                    <div className="flex flex-wrap gap-1.5">
+                      {shownModels.map((modelId) => {
+                        const active = llmModel.trim() === modelId;
+                        return (
+                          <button
+                            key={modelId}
+                            type="button"
+                            onClick={() => {
+                              setLlmModel(modelId);
+                              setSaveNotice(null);
+                            }}
+                            className={`rounded border px-2 py-0.5 font-mono text-[11px] transition ${
+                              active
+                                ? "border-[#b88132] bg-[#f7ebd4] font-semibold text-[#7b460c]"
+                                : "border-[#91b58b] bg-[#faf6ee] text-[#2b241b] hover:border-[#b88132]"
+                            }`}
+                          >
+                            {modelId}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {testResult.available_models.slice(0, 12).map((modelId) => {
-                      const active = llmModel.trim() === modelId;
-                      return (
-                        <button
-                          key={modelId}
-                          type="button"
-                          onClick={() => setLlmModel(modelId)}
-                          className={`rounded border px-2 py-0.5 font-mono text-[11px] transition ${
-                            active
-                              ? "border-[#b88132] bg-[#f7ebd4] font-semibold text-[#7b460c]"
-                              : "border-[#91b58b] bg-[#faf6ee] text-[#2b241b] hover:border-[#b88132]"
-                          }`}
-                        >
-                          {modelId}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
           )}
 

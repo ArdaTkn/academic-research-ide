@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 import json
 import re
 from typing import Protocol
 
-from openai import APIConnectionError, APITimeoutError, AsyncOpenAI, OpenAIError
+from openai import APIConnectionError, APITimeoutError, AsyncOpenAI, BadRequestError, OpenAIError
 from pydantic import ValidationError
 
 from app.core.errors import ExtractionValidationError, ServiceUnavailableError
@@ -109,12 +110,35 @@ JSON SCHEMA SHAPE:
 }"""
 
 
-def _strip_code_fences(raw_text: str) -> str:
-    cleaned = raw_text.strip()
-    fence_match = re.match(r"^```(?:json)?\s*(.*?)\s*```$", cleaned, re.DOTALL | re.IGNORECASE)
+_THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+_CODE_FENCE_RE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL | re.IGNORECASE)
+
+
+def _extract_json_text(raw_text: str) -> str:
+    """Strip reasoning blocks (<think>), Markdown code fences, and surrounding prose."""
+    cleaned = _THINK_BLOCK_RE.sub("", raw_text).strip()
+    fence_match = _CODE_FENCE_RE.match(cleaned)
     if fence_match:
-        return fence_match.group(1).strip()
+        cleaned = fence_match.group(1).strip()
+    if not cleaned.startswith("{"):
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+        if start != -1 and end > start:
+            cleaned = cleaned[start : end + 1].strip()
     return cleaned
+
+
+def _strip_code_fences(raw_text: str) -> str:
+    return _extract_json_text(raw_text)
+
+
+def _default_headers(base_url: str) -> dict[str, str]:
+    if "openrouter.ai" in base_url.lower():
+        return {
+            "HTTP-Referer": "https://github.com/ArdaTkn/academic-research-ide",
+            "X-Title": "Academic Research IDE",
+        }
+    return {}
 
 
 def validate_payload_against_document(
@@ -310,6 +334,7 @@ class OpenAICompatibleLLMExtractor:
         total_pages: int,
         doc_text: str,
         window_label: str | None = None,
+        retry_callback: Callable[[int, int], None] | None = None,
     ) -> PaperExtractionPayload:
         window_note = f"\nSegment: {window_label}" if window_label else ""
         messages: list[dict[str, str]] = [
@@ -324,15 +349,27 @@ class OpenAICompatibleLLMExtractor:
             },
         ]
 
+        use_json_object = True
         last_error_details: dict[str, object] = {}
         for attempt in range(self.max_retries + 1):
+            if attempt > 0 and retry_callback is not None:
+                retry_callback(attempt, self.max_retries + 1)
             try:
-                completion = await client.chat.completions.create(
-                    model=self.model,
-                    messages=messages,  # type: ignore[arg-type]
-                    temperature=0.0,
-                    response_format={"type": "json_object"},
-                )
+                kwargs: dict[str, object] = {
+                    "model": self.model,
+                    "messages": messages,
+                    "temperature": 0.0,
+                }
+                if use_json_object:
+                    kwargs["response_format"] = {"type": "json_object"}
+                try:
+                    completion = await client.chat.completions.create(**kwargs)  # type: ignore[arg-type]
+                except BadRequestError:
+                    if not use_json_object:
+                        raise
+                    use_json_object = False
+                    kwargs.pop("response_format", None)
+                    completion = await client.chat.completions.create(**kwargs)  # type: ignore[arg-type]
             except (APIConnectionError, APITimeoutError) as exc:
                 raise ServiceUnavailableError(
                     error_code="LLM_SERVICE_UNAVAILABLE",
@@ -347,7 +384,7 @@ class OpenAICompatibleLLMExtractor:
                 ) from exc
 
             raw_content = completion.choices[0].message.content or ""
-            cleaned_json = _strip_code_fences(raw_content)
+            cleaned_json = _extract_json_text(raw_content)
 
             try:
                 parsed = json.loads(cleaned_json)
@@ -386,32 +423,60 @@ class OpenAICompatibleLLMExtractor:
             details=last_error_details,
         )
 
-    async def extract(self, doc: ExtractedDocument) -> PaperExtractionPayload:
-        client = AsyncOpenAI(
-            base_url=self.base_url,
-            api_key=self.api_key,
-            timeout=self.timeout_seconds,
-        )
+    async def extract(
+        self,
+        doc: ExtractedDocument,
+        *,
+        progress_callback: Callable[[int, str], None] | None = None,
+    ) -> PaperExtractionPayload:
+        headers = _default_headers(self.base_url)
+        client_kwargs: dict[str, object] = {
+            "base_url": self.base_url,
+            "api_key": self.api_key,
+            "timeout": self.timeout_seconds,
+        }
+        if headers:
+            client_kwargs["default_headers"] = headers
+        client = AsyncOpenAI(**client_kwargs)  # type: ignore[arg-type]
         try:
             full_text = doc.format_for_llm()
             if len(full_text) <= self.chunk_char_threshold and doc.page_count <= self.chunk_page_threshold:
+                if progress_callback is not None:
+                    progress_callback(48, f"LLM ({self.model}) analyzing document (1/1)...")
                 return await self._extract_text_window(
                     client,
                     filename=doc.file_path.name,
                     total_pages=doc.page_count,
                     doc_text=full_text,
+                    retry_callback=(
+                        (lambda att, tot: progress_callback(48 + min(att * 8, 20), f"LLM validating schema (attempt {att + 1}/{tot})..."))
+                        if progress_callback is not None
+                        else None
+                    ),
                 )
 
             windows = split_document_into_windows(doc, max_chars=self.chunk_char_threshold)
             window_payloads: list[PaperExtractionPayload] = []
+            total_win = len(windows)
             for idx, pages in enumerate(windows, start=1):
-                page_range = f"pages {pages[0].page_number}-{pages[-1].page_number} ({idx}/{len(windows)})"
+                page_range = f"pages {pages[0].page_number}-{pages[-1].page_number} ({idx}/{total_win})"
+                base_pct = 46 + int(((idx - 1) / max(1, total_win)) * 30)
+                if progress_callback is not None:
+                    progress_callback(
+                        base_pct,
+                        f"LLM ({self.model}) analyzing segment {idx}/{total_win} (p. {pages[0].page_number}-{pages[-1].page_number})...",
+                    )
                 win_payload = await self._extract_text_window(
                     client,
                     filename=doc.file_path.name,
                     total_pages=doc.page_count,
                     doc_text=_format_pages_for_llm(pages),
                     window_label=page_range,
+                    retry_callback=(
+                        (lambda att, tot, pct=base_pct, i=idx: progress_callback(min(77, pct + att * 2), f"LLM validating segment {i}/{total_win} (attempt {att + 1}/{tot})..."))
+                        if progress_callback is not None
+                        else None
+                    ),
                 )
                 window_payloads.append(win_payload)
             return merge_extraction_payloads(window_payloads)

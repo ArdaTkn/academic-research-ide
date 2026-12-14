@@ -52,6 +52,18 @@ function formatGroundingNote(
     const page = note.split(":")[1] ?? "?";
     return t("grounding.note.found_on_other_page", { page });
   }
+  if (note.startsWith("stat_not_in_pdf:")) {
+    const rawFields = note.slice("stat_not_in_pdf:".length).split(",").filter(Boolean);
+    const mapped = rawFields.map((field) => {
+      if (field === "cronbach_alpha") return "Cronbach α";
+      if (field === "composite_reliability") return "CR";
+      if (field === "ave") return "AVE";
+      if (field === "item_count") return t("grounding.statField.item_count");
+      if (field === "effect_size") return t("grounding.statField.effect_size");
+      return field;
+    });
+    return t("grounding.note.stat_not_in_pdf", { fields: mapped.join(", ") });
+  }
   return note;
 }
 

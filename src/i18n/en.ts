@@ -63,6 +63,11 @@ export const en = {
   "settings.testingConnection": "Testing...",
   "settings.availableModels": "Detected Models (click to select):",
   "settings.modelNotInList": "Model '{model}' was not found in the endpoint's model list.",
+  "settings.modelSavedBadge": "Saved",
+  "settings.modelUnsavedBadge": "Unsaved · Active: {saved}",
+  "settings.revertSavedModel": "Revert",
+  "settings.filterModelsPlaceholder": "Filter models (e.g. deepseek, llama, gemini)...",
+  "settings.showingModelsCount": "Showing {shown} of {total}",
 
   // Ingestion Sidebar
   "sidebar.title": "Paper Pool",
@@ -372,6 +377,9 @@ export const en = {
   "grounding.note.partial_match": "Partial quote match on page ({percent}%)",
   "grounding.note.not_found_on_page": "Quote not found on cited page ({percent}% overlap)",
   "grounding.note.found_on_other_page": "Quote matched better on page {page}",
+  "grounding.note.stat_not_in_pdf": "Reported statistic(s) not found in PDF text: {fields}",
+  "grounding.statField.item_count": "item count",
+  "grounding.statField.effect_size": "effect size",
   "pdfReader.title": "PDF Reader",
   "pdfReader.close": "Close PDF reader",
   "pdfReader.pageIndicator": "Page {page} / {total}",

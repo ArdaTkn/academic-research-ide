@@ -23,9 +23,12 @@ class ChatLLMClient(Protocol):
         ...
 
 
+_THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+
+
 def extract_json_object(raw_text: str) -> dict[str, Any] | None:
-    """Extract a JSON dict from raw LLM output, tolerating Markdown code fences."""
-    cleaned = raw_text.strip()
+    """Extract a JSON dict from raw LLM output, tolerating reasoning blocks and Markdown code fences."""
+    cleaned = _THINK_BLOCK_RE.sub("", raw_text).strip()
     fence = re.match(r"^```(?:json)?\s*(.*?)\s*```$", cleaned, re.DOTALL | re.IGNORECASE)
     if fence:
         cleaned = fence.group(1).strip()
@@ -53,7 +56,7 @@ class OpenAICompatibleChatClient:
         base_url: str,
         model: str,
         api_key: str = "",
-        timeout_seconds: float = 45.0,
+        timeout_seconds: float = 90.0,
         http_client: httpx.Client | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
@@ -73,6 +76,9 @@ class OpenAICompatibleChatClient:
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
+        if "openrouter.ai" in self.base_url.lower():
+            headers["HTTP-Referer"] = "https://github.com/ArdaTkn/academic-research-ide"
+            headers["X-Title"] = "Academic Research IDE"
         url = f"{self.base_url}/chat/completions"
         payload: dict[str, Any] = {
             "model": self.model_name,
@@ -125,4 +131,5 @@ class OpenAICompatibleChatClient:
                 error_code="LLM_EMPTY_RESPONSE",
                 message="LLM metin içeriği döndürmedi.",
             )
-        return content.strip()
+        stripped = _THINK_BLOCK_RE.sub("", content).strip()
+        return stripped if stripped else content.strip()

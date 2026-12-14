@@ -40,7 +40,7 @@ def test_default_settings_use_local_hash_and_onboarding_flag(tmp_path: Path) -> 
     assert fresh.embedding_provider == "local_hash"
     assert fresh.ai_mode == "ai"
     assert fresh.onboarding_completed is False
-    assert fresh.app_version == "1.2.0"
+    assert fresh.app_version == "1.2.1"
 
 
 def test_library_only_mode_ingests_without_llm_and_sets_partial_citation_key(

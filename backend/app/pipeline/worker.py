@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -186,7 +187,22 @@ class IngestionManager:
                     current_stage_message=t(locale, "job.parsing_llm"),
                 )
                 self._emit(job)
-                payload = await self.llm_extractor.extract(doc)
+
+                def _on_llm_progress(pct: int, stage_msg: str) -> None:
+                    updated_job = self.repo.update_job(
+                        job_id,
+                        paper_id=paper_id,
+                        status=JobStatus.PARSING_LLM,
+                        progress_percent=max(45, min(78, pct)),
+                        current_stage_message=stage_msg,
+                    )
+                    self._emit(updated_job)
+
+                extract_params = inspect.signature(self.llm_extractor.extract).parameters
+                if "progress_callback" in extract_params:
+                    payload = await self.llm_extractor.extract(doc, progress_callback=_on_llm_progress)
+                else:
+                    payload = await self.llm_extractor.extract(doc)
 
             validate_payload_against_document(payload, doc.page_count)
             grounding = ground_extraction_payload(payload, doc)

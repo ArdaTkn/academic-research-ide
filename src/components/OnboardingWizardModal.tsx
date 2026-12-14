@@ -50,6 +50,19 @@ const RECOMMENDED_OLLAMA_MODELS = [
   "gemma2:9b",
 ];
 
+const KNOWN_CLOUD_DEFAULT_MODELS = new Set([
+  "qwen2.5:7b-instruct",
+  "qwen2.5:14b",
+  "gpt-4o-mini",
+  "gemini-2.5-flash",
+  "llama-3.3-70b-versatile",
+  "openai/gpt-4o-mini",
+]);
+
+function normalizeUrl(url: string): string {
+  return url.trim().replace(/\/+$/, "").toLowerCase();
+}
+
 export function OnboardingWizardModal() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
@@ -165,7 +178,7 @@ export function OnboardingWizardModal() {
     setActionError(null);
     try {
       const res = await apiClient.testConfigConnection({
-        llm_provider: "openai_compatible",
+        llm_provider: "openai",
         llm_base_url: cloudBaseUrl.trim(),
         llm_model: cloudModel.trim(),
         llm_api_key: cloudApiKey.trim() ? cloudApiKey.trim() : null,
@@ -205,7 +218,7 @@ export function OnboardingWizardModal() {
         });
       } else {
         await apiClient.patchConfig({
-          llm_provider: "openai_compatible",
+          llm_provider: "openai",
           llm_base_url: cloudBaseUrl.trim(),
           llm_model: cloudModel.trim(),
           ...(cloudApiKey.trim() ? { llm_api_key: cloudApiKey.trim() } : {}),
@@ -214,7 +227,10 @@ export function OnboardingWizardModal() {
           onboarding_completed: true,
         });
       }
-      await queryClient.invalidateQueries({ queryKey: ["config"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["config"] }),
+        queryClient.invalidateQueries({ queryKey: ["health"] }),
+      ]);
       setOpen(false);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
@@ -479,8 +495,11 @@ export function OnboardingWizardModal() {
                       key={preset.id}
                       type="button"
                       onClick={() => {
+                        const sameBase = normalizeUrl(cloudBaseUrl) === normalizeUrl(preset.baseUrl);
                         setCloudBaseUrl(preset.baseUrl);
-                        setCloudModel(preset.model);
+                        if (!sameBase && (!cloudModel.trim() || KNOWN_CLOUD_DEFAULT_MODELS.has(cloudModel.trim()))) {
+                          setCloudModel(preset.model);
+                        }
                       }}
                       className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
                         cloudBaseUrl === preset.baseUrl

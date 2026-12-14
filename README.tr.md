@@ -9,7 +9,7 @@
 [![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-Masa%C3%BCst%C3%BC-2b241b?style=for-the-badge)](#1-ad%C4%B1m--i%CC%87ndirme-ve-kurulum-terminal-gerekmez)
 [![Languages](https://img.shields.io/badge/Aray%C3%BCz-T%C3%BCrk%C3%A7e%20%7C%20English-6b5d4d?style=for-the-badge)](README.md)
 
-**[Son Sürümü İndir (v1.2.0)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** &nbsp;·&nbsp; **[English Guide (README.md)](README.md)**
+**[Son Sürümü İndir (v1.2.1)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** &nbsp;·&nbsp; **[English Guide (README.md)](README.md)**
 
 </div>
 
@@ -38,8 +38,8 @@ flowchart LR
 
 | Bilgisayar | İndirilecek Dosya | Nasıl Kurulur? |
 |---|---|---|
-| **Windows (64-bit)** | `Academic.Research.IDE_1.2.0_x64-setup.exe` *(veya `.msi`)* | Çift tıklayın ve kurulum sihirbazıyla kurun. |
-| **macOS (Apple Silicon M1–M4)** | `Academic.Research.IDE_1.2.0_aarch64.dmg` | `.dmg` dosyasını açıp uygulamayı **Uygulamalar**'a sürükleyin. |
+| **Windows (64-bit)** | `Academic.Research.IDE_1.2.1_x64-setup.exe` *(veya `.msi`)* | Çift tıklayın ve kurulum sihirbazıyla kurun. |
+| **macOS (Apple Silicon M1–M4)** | `Academic.Research.IDE_1.2.1_aarch64.dmg` | `.dmg` dosyasını açıp uygulamayı **Uygulamalar**'a sürükleyin. |
 | **Linux (Ubuntu / Fedora / Arch)** | `.AppImage`, `.deb` veya `.rpm` | `.AppImage` için *Çalıştırılabilir* izni verin *(veya `.deb`/`.rpm` kurun)*. |
 
 > **Tek Tıkla Uygulama İçi Otomatik Güncelleme (`v1.2.0+`):** `v1.2.0` sürümünü bir kez kurduktan sonra sonraki tüm güncellemeler **uygulama içinde otomatik indirilir, imzası doğrulanır, kurulur ve uygulama yeniden başlar** — macOS'ta sonraki oto-güncellemelerde bir daha `xattr -cr` çalıştırmanız gerekmez.

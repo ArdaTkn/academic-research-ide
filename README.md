@@ -9,7 +9,7 @@
 [![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-Desktop%20App-2b241b?style=for-the-badge)](#step-1--download--install-no-terminal-required)
 [![Languages](https://img.shields.io/badge/Interface-English%20%7C%20T%C3%BCrk%C3%A7e-6b5d4d?style=for-the-badge)](README.tr.md)
 
-**[Download Latest Installer (v1.2.0)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** &nbsp;·&nbsp; **[Türkçe Rehber (README.tr.md)](README.tr.md)**
+**[Download Latest Installer (v1.2.1)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** &nbsp;·&nbsp; **[Türkçe Rehber (README.tr.md)](README.tr.md)**
 
 </div>
 
@@ -38,8 +38,8 @@ Go to the **[Latest Releases Page](https://github.com/ArdaTkn/academic-research-
 
 | Computer | Which File to Download | How to Install |
 |---|---|---|
-| **Windows (64-bit)** | `Academic.Research.IDE_1.2.0_x64-setup.exe` *(or `.msi`)* | Double-click to run the setup wizard. |
-| **macOS (Apple Silicon M1–M4)** | `Academic.Research.IDE_1.2.0_aarch64.dmg` | Open the `.dmg` and drag the app into **Applications**. |
+| **Windows (64-bit)** | `Academic.Research.IDE_1.2.1_x64-setup.exe` *(or `.msi`)* | Double-click to run the setup wizard. |
+| **macOS (Apple Silicon M1–M4)** | `Academic.Research.IDE_1.2.1_aarch64.dmg` | Open the `.dmg` and drag the app into **Applications**. |
 | **Linux (Ubuntu / Fedora / Arch)** | `.AppImage`, `.deb`, or `.rpm` | Right-click `.AppImage` -> **Allow Executing** *(or install `.deb` / `.rpm`)*. |
 
 > **Built-In 1-Click Automatic Updates (`v1.2.0+`):** Once you install `v1.2.0`, future releases are downloaded, ed25519-signature verified, installed, and relaunched **automatically inside the app** — and on macOS, subsequent auto-updates won't even require `xattr -cr` again.

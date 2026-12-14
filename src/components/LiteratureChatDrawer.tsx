@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   BookOpen,
   Check,
@@ -11,7 +11,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
 import { GroundingBadge } from "@/components/GroundingBadge";
 import { useI18n } from "@/i18n";
@@ -93,6 +93,19 @@ export function LiteratureChatDrawer() {
   const [useLlm, setUseLlm] = useState(true);
   const [turns, setTurns] = useState<ChatTurnItem[]>([]);
   const [copiedCiteKey, setCopiedCiteKey] = useState<string | null>(null);
+  const userToggledLlmRef = useRef(false);
+
+  const configQuery = useQuery({
+    queryKey: ["config"],
+    queryFn: () => apiClient.getConfig(),
+    enabled: isOpen,
+  });
+
+  useEffect(() => {
+    if (!userToggledLlmRef.current && configQuery.data?.ai_mode === "library_only") {
+      setUseLlm(false);
+    }
+  }, [configQuery.data?.ai_mode]);
 
   const askMutation = useMutation({
     mutationFn: (q: string) => {
@@ -196,7 +209,10 @@ export function LiteratureChatDrawer() {
           <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px]">
             <button
               type="button"
-              onClick={() => setUseLlm(true)}
+              onClick={() => {
+                userToggledLlmRef.current = true;
+                setUseLlm(true);
+              }}
               className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium transition ${
                 useLlm ? "bg-white text-indigo-700 shadow-2xs" : "text-slate-600"
               }`}
@@ -206,7 +222,10 @@ export function LiteratureChatDrawer() {
             </button>
             <button
               type="button"
-              onClick={() => setUseLlm(false)}
+              onClick={() => {
+                userToggledLlmRef.current = true;
+                setUseLlm(false);
+              }}
               className={`rounded-md px-2 py-0.5 font-medium transition ${
                 !useLlm ? "bg-white text-indigo-700 shadow-2xs" : "text-slate-600"
               }`}

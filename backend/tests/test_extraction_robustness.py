@@ -12,7 +12,8 @@ from app.core.errors import ExtractionValidationError
 from app.db.vector_store import LocalHashEmbedder
 from app.main import create_app
 from app.models.schemas import JobStatus, ScaleMatrixFilter
-from app.pipeline.llm_extractor import OpenAICompatibleLLMExtractor
+from app.pipeline.llm_extractor import OpenAICompatibleLLMExtractor, _extract_json_text
+from app.services.chat_client import extract_json_object
 from tests.conftest import StubLLMExtractor, build_sample_payload, make_blank_pdf, make_text_pdf, wait_for_job_sync
 
 
@@ -186,3 +187,94 @@ def test_scanned_pdf_and_duplicate_hash_fail_cleanly_via_job(
         j3 = wait_for_job_sync(client, r3.json()[0]["id"])
         assert j3["status"] == JobStatus.FAILED.value
         assert "DUPLICATE_PAPER" in (j3["error_detail"] or "")
+
+
+def test_reasoning_think_block_stripping_for_extractor_and_chat() -> None:
+    raw = (
+        "<think>\nLet me analyze this carefully.\n{not json yet}\n</think>\n"
+        "Here is the result:\n```json\n"
+        '{"metadata": {"title": "DeepSeek Paper"}, "sample_profile": {}, '
+        '"variables": [], "relationships": [], "scales": [], "claims": []}\n'
+        "```"
+    )
+    cleaned = _extract_json_text(raw)
+    parsed = json.loads(cleaned)
+    assert parsed["metadata"]["title"] == "DeepSeek Paper"
+
+    chat_parsed = extract_json_object(raw)
+    assert chat_parsed is not None
+    assert chat_parsed["metadata"]["title"] == "DeepSeek Paper"
+
+
+async def test_llm_extractor_fallback_on_400_and_multiwindow_progress(tmp_path: Path) -> None:
+    import httpx
+    from openai import BadRequestError
+    from app.pipeline.pdf_extractor import extract_pdf
+
+    pdf_path = make_text_pdf(
+        tmp_path / "long_paper.pdf",
+        [
+            "Page 1 introduction text about transformational leadership and organizational climate.\n" * 6,
+            "Page 2 methods text describing Utrecht Work Engagement Scale reliability alpha 0.89.\n" * 6,
+            "Page 3 results text showing significant path coefficients and empirical beta findings.\n" * 6,
+        ],
+    )
+    doc = extract_pdf(pdf_path)
+
+    valid_json = json.dumps(
+        {
+            "metadata": {"title": "Multi-Window Paper"},
+            "sample_profile": {},
+            "variables": [],
+            "relationships": [],
+            "scales": [],
+            "claims": [{"claim_text": "Finding", "claim_type": "main_finding", "page_number": 1}],
+        }
+    )
+
+    msg = MagicMock()
+    msg.content = f"<think>reasoning</think>\n{valid_json}"
+    choice = MagicMock()
+    choice.message = msg
+    ok_resp = MagicMock()
+    ok_resp.choices = [choice]
+
+    fake_req = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+    fake_resp = httpx.Response(status_code=400, request=fake_req)
+    bad_req = BadRequestError("response_format json_object unsupported", response=fake_resp, body=None)
+
+    call_kwargs_history: list[dict[str, object]] = []
+
+    async def _fake_create(**kwargs: object) -> MagicMock:
+        call_kwargs_history.append(dict(kwargs))
+        if len(call_kwargs_history) == 1:
+            raise bad_req
+        return ok_resp
+
+    mock_client = MagicMock()
+    mock_client.chat = MagicMock()
+    mock_client.chat.completions = MagicMock()
+    mock_client.chat.completions.create = AsyncMock(side_effect=_fake_create)
+    mock_client.close = AsyncMock()
+
+    progress_events: list[tuple[int, str]] = []
+    extractor = OpenAICompatibleLLMExtractor(
+        base_url="https://openrouter.ai/api/v1",
+        model="deepseek/deepseek-r1",
+        api_key="sk-test",
+        chunk_char_threshold=650,
+        chunk_page_threshold=1,
+    )
+    with patch("app.pipeline.llm_extractor.AsyncOpenAI", return_value=mock_client):
+        payload = await extractor.extract(
+            doc,
+            progress_callback=lambda pct, stage: progress_events.append((pct, stage)),
+        )
+
+    assert payload.metadata.title == "Multi-Window Paper"
+    # 1st call had response_format, 2nd retried without response_format
+    assert "response_format" in call_kwargs_history[0]
+    assert "response_format" not in call_kwargs_history[1]
+    assert len(progress_events) >= 2
+    assert progress_events[0][0] < progress_events[-1][0]
+    assert "segment 1/" in progress_events[0][1]

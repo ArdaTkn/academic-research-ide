@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SettingsModal } from "@/components/SettingsModal";
 import { TopNavBar } from "@/components/TopNavBar";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
+import { APP_VERSION } from "@/version";
 
 function renderWithQuery(ui: React.ReactElement) {
   const qc = new QueryClient({
@@ -45,7 +46,7 @@ describe("Responsive Viewport-Fit Layout (v0.6.1)", () => {
     expect(header).not.toBeNull();
     expect(header?.className).not.toContain("overflow-x-auto");
     expect(header?.className).toContain("overflow-hidden");
-    expect(screen.getByText("v1.2.0")).toBeInTheDocument();
+    expect(screen.getByText(`v${APP_VERSION}`)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Model Settings" })).toBeInTheDocument();
   });
 

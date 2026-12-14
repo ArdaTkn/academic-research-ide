@@ -22,7 +22,7 @@ from app.models.schemas import (
     RelationshipDirection,
     VariableRole,
 )
-from app.pipeline.grounding import verify_quote_on_page
+from app.pipeline.grounding import ground_extraction_payload, number_present_in_text, verify_quote_on_page
 from tests.conftest import StubLLMExtractor, make_text_pdf, wait_for_job_sync
 
 
@@ -171,9 +171,9 @@ def test_ingestion_grounding_matrix_filter_and_pdf_render_api(
             "Introduction.\nThis paper explores transformational leadership in engineering organizations.",
             (
                 "Results:\n"
-                "Transformational Leadership significantly predicted Employee Engagement.\n"
+                "Transformational Leadership significantly predicted Employee Engagement (beta = 0.45, p < 0.001).\n"
                 "Path coefficient was significant.\n"
-                "Utrecht Work Engagement Scale reliability alpha = 0.89."
+                "9-item Utrecht Work Engagement Scale reliability alpha = 0.89."
             ),
         ],
     )
@@ -301,3 +301,67 @@ def test_ingestion_grounding_matrix_filter_and_pdf_render_api(
         file_res = client.get(f"/api/v1/papers/{paper_id}/file")
         assert file_res.status_code == 404
         assert file_res.json()["error_code"] == "PDF_FILE_MISSING"
+
+
+def test_grounding_flags_hallucinated_scale_and_effect_stats(tmp_path: Path) -> None:
+    pdf_path = make_text_pdf(
+        tmp_path / "stat_grounding.pdf",
+        [
+            "Method: The 9-item Engagement Scale showed reliability alpha = .89 (Turkish cohort: 0,80).",
+            "Results: Supportive climate predicted engagement positively (beta = -0.45, p < .001).",
+        ],
+    )
+    from app.pipeline.pdf_extractor import extract_pdf
+
+    doc = extract_pdf(pdf_path)
+
+    # 1. Legitimate APA (.89), Turkish (0,80 / 0.8), 9-item, and -0.45 match cleanly
+    assert number_present_in_text(0.89, "alpha = .89") is True
+    assert number_present_in_text(0.8, "turkish cohort: 0,80") is True
+    assert number_present_in_text(-0.45, "beta = -0.45") is True
+    assert number_present_in_text(0.77, "alpha = .89") is False
+
+    # 2. Scale with exact quote match BUT fabricated alpha=0.77 and item_count=24 -> downgraded to PARTIAL
+    payload = PaperExtractionPayload(
+        metadata=ExtractedMetadata(title="Stat Check Study"),
+        sample_profile=ExtractedSampleProfile(),
+        variables=[
+            ExtractedVariable(name="Supportive Climate", role=VariableRole.INDEPENDENT, page_number=2),
+            ExtractedVariable(name="Engagement", role=VariableRole.DEPENDENT, page_number=2),
+        ],
+        scales=[
+            ExtractedScale(
+                name="Engagement Scale",
+                item_count=24,
+                cronbach_alpha=0.77,
+                page_number=1,
+                quote_snippet="Method: The 9-item Engagement Scale showed reliability alpha = .89",
+            ),
+            ExtractedScale(
+                name="Verified Engagement Scale",
+                item_count=9,
+                cronbach_alpha=0.89,
+                page_number=1,
+                quote_snippet="Method: The 9-item Engagement Scale showed reliability alpha = .89",
+            ),
+        ],
+        relationships=[
+            ExtractedRelationship(
+                source_variable="Supportive Climate",
+                target_variable="Engagement",
+                direction=RelationshipDirection.POSITIVE,
+                effect_size=0.91,
+                page_number=2,
+                quote_snippet="Supportive climate predicted engagement positively",
+                confidence_score=0.9,
+            )
+        ],
+        claims=[],
+    )
+
+    result = ground_extraction_payload(payload, doc)
+    assert result.scales[0].status == GroundingStatus.PARTIAL
+    assert result.scales[0].note == "stat_not_in_pdf:cronbach_alpha,item_count"
+    assert result.scales[1].status == GroundingStatus.VERIFIED
+    assert result.relationships[0].status == GroundingStatus.PARTIAL
+    assert result.relationships[0].note == "stat_not_in_pdf:effect_size"
