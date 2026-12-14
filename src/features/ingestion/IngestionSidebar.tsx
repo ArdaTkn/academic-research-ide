@@ -92,6 +92,8 @@ export function IngestionSidebar() {
   const [screeningNoteText, setScreeningNoteText] = useState("");
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [confirmDeletePaperId, setConfirmDeletePaperId] = useState<string | null>(null);
+  const [draggingPaperId, setDraggingPaperId] = useState<string | null>(null);
+  const [dropTargetProjectId, setDropTargetProjectId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const subscriptionsRef = useRef<Record<string, () => void>>({});
   const lastWatchEnqueuedRef = useRef<number>(0);
@@ -302,6 +304,21 @@ export function IngestionSidebar() {
     onSuccess: (job) => trackJobs([job]),
   });
 
+  const scannedRetryMutation = useMutation({
+    mutationFn: (filePath: string) => apiClient.ingestPaths([filePath], activeProjectId, true),
+    onSuccess: (jobs) => trackJobs(jobs),
+  });
+
+  const assignProjectMutation = useMutation({
+    mutationFn: ({ projectId, paperId }: { projectId: string; paperId: string }) =>
+      apiClient.addPaperToProject(projectId, paperId),
+    onSuccess: (_res, vars) => {
+      invalidateWorkspaceData();
+      const proj = projects.find((p) => p.id === vars.projectId);
+      pushToast("success", t("sidebar.assignedToProject", { project: proj?.name ?? "" }));
+    },
+  });
+
   const switchToLibraryMutation = useMutation({
     mutationFn: async (paperId: string | null) => {
       await apiClient.patchConfig({ ai_mode: "library_only", embedding_provider: "local_hash" });
@@ -396,6 +413,43 @@ export function IngestionSidebar() {
             </option>
           ))}
         </select>
+
+        {draggingPaperId && projects.length > 0 && (
+          <div className="mt-2 rounded-lg border border-dashed border-amber-300 bg-amber-50/80 p-1.5">
+            <div className="mb-1 text-[10px] font-medium text-amber-900">
+              {t("sidebar.dropToAssignProject")}
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {projects.map((proj) => (
+                <button
+                  key={proj.id}
+                  type="button"
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDropTargetProjectId(proj.id);
+                  }}
+                  onDragLeave={() => setDropTargetProjectId(null)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const droppedPaperId = e.dataTransfer?.getData("text/x-paper-id") || draggingPaperId;
+                    setDraggingPaperId(null);
+                    setDropTargetProjectId(null);
+                    if (droppedPaperId) {
+                      assignProjectMutation.mutate({ projectId: proj.id, paperId: droppedPaperId });
+                    }
+                  }}
+                  className={`rounded border px-2 py-0.5 text-[10px] font-medium transition ${
+                    dropTargetProjectId === proj.id
+                      ? "border-amber-600 bg-amber-200 text-amber-950"
+                      : "border-amber-200 bg-white text-amber-900 hover:bg-amber-100"
+                  }`}
+                >
+                  {proj.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="border-b border-slate-200 px-3 py-2.5">
@@ -688,6 +742,25 @@ export function IngestionSidebar() {
                         </div>
                       </div>
                     )}
+                    {job.error_detail.includes("PDF_NO_TEXT_SCANNED") && (
+                      <div className="rounded-lg border border-amber-200 bg-amber-50/90 p-2 text-[11px] text-amber-900">
+                        <p className="leading-snug">{t("sidebar.scannedErrorFriendly")}</p>
+                        <div className="mt-1.5">
+                          <button
+                            type="button"
+                            disabled={scannedRetryMutation.isPending}
+                            onClick={() => {
+                              dismissJob(job.id);
+                              scannedRetryMutation.mutate(job.file_path);
+                            }}
+                            className="inline-flex items-center gap-1 rounded border border-amber-400 bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-950 hover:bg-amber-200 disabled:opacity-50"
+                          >
+                            <BookOpen className="h-2.5 w-2.5" />
+                            {t("sidebar.saveScannedAction")}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -753,6 +826,19 @@ export function IngestionSidebar() {
               return (
                 <li
                   key={paper.id}
+                  draggable
+                  onDragStart={(e) => {
+                    setDraggingPaperId(paper.id);
+                    try {
+                      e.dataTransfer?.setData("text/x-paper-id", paper.id);
+                    } catch {
+                      // Ignore in synthetic jsdom drag events
+                    }
+                  }}
+                  onDragEnd={() => {
+                    setDraggingPaperId(null);
+                    setDropTargetProjectId(null);
+                  }}
                   className={`group rounded-xl border p-3 transition ${
                     isSelected
                       ? "border-indigo-300 bg-indigo-50/50"

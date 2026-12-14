@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import re
+import shutil
+import subprocess
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -104,7 +106,47 @@ def _format_tables(tables: list[list[list[str | None]]]) -> str:
     return "\n\n".join(rendered_tables)
 
 
-def extract_pdf(file_path: Path) -> ExtractedDocument:
+def _try_ocr_with_tesseract(file_path: Path, page_count: int) -> list[str] | None:
+    """Attempt local tesseract OCR if tesseract binary is installed and PDF contains raster images."""
+    tesseract_bin = shutil.which("tesseract")
+    if not tesseract_bin:
+        return None
+    try:
+        doc = pymupdf.open(str(file_path))
+    except Exception:
+        return None
+    try:
+        limit = min(page_count, 30)
+        has_images = any(bool(doc.load_page(i).get_images()) for i in range(limit))
+        if not has_images:
+            return None
+        ocr_texts: list[str] = []
+        for idx in range(limit):
+            pix = doc.load_page(idx).get_pixmap(dpi=200)
+            png_bytes = pix.tobytes("png")
+            proc = subprocess.run(
+                [tesseract_bin, "stdin", "stdout", "--psm", "6"],
+                input=png_bytes,
+                capture_output=True,
+                timeout=20,
+                check=False,
+            )
+            if proc.returncode == 0:
+                ocr_texts.append(proc.stdout.decode("utf-8", errors="replace").strip())
+            else:
+                ocr_texts.append("")
+        while len(ocr_texts) < page_count:
+            ocr_texts.append("")
+        if sum(len("".join(t.split())) for t in ocr_texts) >= 50:
+            return ocr_texts
+        return None
+    except Exception:
+        return None
+    finally:
+        doc.close()
+
+
+def extract_pdf(file_path: Path, *, allow_scanned: bool = False) -> ExtractedDocument:
     """Extract page-indexed text & tables from a local PDF with fail-closed checks."""
     if not file_path.exists() or not file_path.is_file():
         raise NotFoundError(
@@ -202,11 +244,33 @@ def extract_pdf(file_path: Path) -> ExtractedDocument:
 
     non_ws_chars = sum(len("".join(p.text.split())) for p in pages)
     if non_ws_chars < 50:
-        raise PDFExtractionError(
-            error_code="PDF_NO_TEXT_SCANNED",
-            message="PDF içinde çıkarılabilir metin bulunamadı (taranmış görüntü veya boş belge olabilir).",
-            details={"file_path": str(file_path), "page_count": page_count, "extracted_chars": non_ws_chars},
-        )
+        ocr_texts = _try_ocr_with_tesseract(file_path, page_count)
+        if ocr_texts is not None:
+            pages = [
+                ExtractedPage(
+                    page_number=idx + 1,
+                    text=txt,
+                    section_name=_detect_section_heading(txt),
+                    has_tables=False,
+                )
+                for idx, txt in enumerate(ocr_texts)
+            ]
+        elif allow_scanned:
+            pages = [
+                ExtractedPage(
+                    page_number=idx + 1,
+                    text=f"[Scanned page {idx + 1} — no embedded text layer]",
+                    section_name=_detect_section_heading(""),
+                    has_tables=False,
+                )
+                for idx in range(page_count)
+            ]
+        else:
+            raise PDFExtractionError(
+                error_code="PDF_NO_TEXT_SCANNED",
+                message="PDF içinde çıkarılabilir metin bulunamadı (taranmış görüntü veya boş belge olabilir).",
+                details={"file_path": str(file_path), "page_count": page_count, "extracted_chars": non_ws_chars},
+            )
 
     return ExtractedDocument(
         file_path=file_path,

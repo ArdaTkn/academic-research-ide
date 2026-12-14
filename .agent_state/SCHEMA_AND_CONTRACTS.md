@@ -1,7 +1,7 @@
 # SCHEMA_AND_CONTRACTS.md — Tek Hakikat Kaynağı (Single Source of Truth)
 
 > **Proje:** Academic Research IDE (Tauri v2 + React/TypeScript + Python FastAPI + SQLite/LanceDB)  
-> **Son Güncelleme:** 2026-12-14 | **Faz:** Faz 14 / v0.8.0 (Doğal OS Seçiciler, Arka Plan İzleme Klasörü & Taşınabilir ZIP Yedekleme/Geri Yükleme) | **Sorumlu:** `[Agent-Architect]`  
+> **Son Güncelleme:** 2026-12-14 | **Faz:** Faz 15 / v0.9.0 (Taranmış PDF OCR/Yedeği, Zotero Bağlı PDF Aktarımı, Kod Bölme & Geri Al/Sürükle-Bırak) | **Sorumlu:** `[Agent-Architect]`  
 > **Kural:** Tüm ajanlar ve LLM oturumları veritabanı, Pydantic v2, FastAPI HTTP/SSE ve TypeScript tiplerini yalnızca bu dosyadaki tanımlara birebir sadık kalarak üretir. Şema değişikliği gerektiğinde önce bu dosya güncellenir, ardından `DECISION_LOG.md` içine kayıt düşülür.
 
 ---
@@ -1701,3 +1701,17 @@ export interface PdfPageRenderResponse {
   - `POST /system/restore` → Zip-Slip/sembolik bağ kontrolü + `PRAGMA integrity_check` doğrulaması sonrası veritabanı/PDF/vektör dizinini geri yükler ve farklı makineler arasında taşınabilmesi için `papers.file_path` yollarını yeni `pdfs/` dizinine günceller (`BackupRestoreResponse`).
 - **Doğal OS Dosya & Klasör Seçicileri (`src-tauri/src/lib.rs`, `src/utils/nativeDialog.ts`):**
   - `pick_folder`, `pick_pdf_files` ve `pick_backup_file` Tauri komutları ek harici Rust paketi olmadan macOS (`osascript`), Windows (`PowerShell`) ve Linux (`zenity`/`kdialog`) üzerinde çalışır.
+
+---
+
+## 16. Bölüm O — Taranmış PDF OCR/Yedeği, Zotero Bağlı PDF Aktarımı & UX İyileştirmeleri (`v0.9.0`)
+
+- **Taranmış PDF Desteği (`backend/app/pipeline/pdf_extractor.py`, `worker.py`, `api/papers.py`, `IngestionSidebar.tsx`):**
+  - `extract_pdf(..., allow_scanned=False)`: Gömülü metni < 50 karakter olan görsel ağırlıklı PDF'lerde sistemde `tesseract` varsa otomatik OCR dener (`_try_ocr_with_tesseract`). OCR yoksa ve `allow_scanned=true` (veya `ai_mode="library_only"`) ise PDF reddedilmez; sayfa okuyucu + manuel sayfa notları için `partial` durumunda ve `citation_key` ile kütüphaneye kaydedilir.
+  - `IngestPathsRequest` ve multipart `/papers/ingest` `allow_scanned` alanını kabul eder.
+- **Zotero Bağlı Yerel PDF Göçü (`backend/app/services/citation_service.py`, `api/citations.py`, `models/schemas.py`):**
+  - `extract_linked_pdf_paths()` BibTeX (`file` / `local-url`) ve RIS (`L1` / `L2`) alanlarındaki `Description:Path:Mime` ve `file://` yollarını ayrıştırır.
+  - `POST /citations/import` artık `ingest_linked_pdfs` ve `project_id` kabul eder; `CitationImportResult` içine `linked_pdf_paths_found` ve `linked_pdfs_enqueued` alanları eklendi.
+- **Kod Bölme, Basitleştirilmiş Açılış & 5 Sn Geri Al (`vite.config.ts`, `App.tsx`, `sidecar.spec`, `ToastContainer.tsx`, `StartupReadinessGate.tsx`, `PdfReaderPanel.tsx`, `DraftCriticTab.tsx`, `IngestionSidebar.tsx`):**
+  - Sekmeler ve modallar `React.lazy` + `Suspense` ile bölündü, Vite satıcı yığınları (`manualChunks`) ayrıldı ve `sidecar.spec` ek `excludes` ile küçültüldü.
+  - Taslak ve sayfa notu silmede 5.5 sn **Geri Al (Undo)** bildirimi, makale kartından proje etiketine **sürükle-bırak** atama ve `StartupReadinessGate` ilerleme çubuğu + **Tanı Raporunu Kopyala** düğmesi eklendi.

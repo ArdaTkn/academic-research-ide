@@ -292,11 +292,19 @@ export const apiClient = {
     });
   },
 
-  ingestPaths(file_paths: string[], projectId?: string | null): Promise<IngestionJob[]> {
+  ingestPaths(
+    file_paths: string[],
+    projectId?: string | null,
+    allowScanned?: boolean,
+  ): Promise<IngestionJob[]> {
     return requestJson<IngestionJob[]>("/papers/ingest", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_paths, project_id: projectId ?? null }),
+      body: JSON.stringify({
+        file_paths,
+        project_id: projectId ?? null,
+        allow_scanned: Boolean(allowScanned),
+      }),
     });
   },
 
@@ -621,9 +629,18 @@ export const apiClient = {
     }
   },
 
-  importCitations(file: File): Promise<CitationImportResult> {
+  importCitations(
+    file: File,
+    options?: { ingest_linked_pdfs?: boolean; project_id?: string | null },
+  ): Promise<CitationImportResult> {
     const formData = new FormData();
     formData.append("file", file, file.name);
+    if (options?.ingest_linked_pdfs) {
+      formData.append("ingest_linked_pdfs", "true");
+    }
+    if (options?.project_id) {
+      formData.append("project_id", options.project_id);
+    }
     return requestJson<CitationImportResult>("/citations/import", {
       method: "POST",
       body: formData,

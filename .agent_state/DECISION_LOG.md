@@ -173,3 +173,11 @@
 ### [2026-12-14] [Faz 14] [ADR-041] WAL-Güvenli Taşınabilir ZIP Yedekleme/Geri Yükleme & PDF Yol Yeniden Bağlama
 - **Karar:** `BackupService` canlı SQLite veritabanını `sqlite3.Connection.backup()` ile kilit çatışması olmadan dondurup `pdfs/`, `lancedb/`, `llm_api_key` alanı temizlenmiş `config.json` ve `manifest.json` ile `.zip` paketler; geri yüklemede Zip-Slip + `PRAGMA integrity_check` doğrulamasının ardından farklı kullanıcı/işletim sistemi yollarındaki PDF kayıtlarını yeni `pdfs/` dizinine otomatik yeniden bağlar.
 - **Gerekçe:** Araştırmacıların tez ve makale havuzlarını tek dosyayla güvenle yedekleyip başka bir bilgisayara API anahtarı sızdırmadan ve kırık dosya yolu bırakmadan taşıyabilmesi.
+
+### [2026-12-14] [Faz 15] [ADR-042] Opsiyonel `tesseract` OCR, Taranmış PDF Kütüphane Yedeği & Zotero Bağlı PDF Göçü
+- **Karar:** `extract_pdf(..., allow_scanned=False)` görsel PDF'lerde sistemde `tesseract` CLI varsa ek Python bağımlılığı gerektirmeden OCR dener; başarısızsa yalnızca `allow_scanned=true` veya `ai_mode="library_only"` iken PDF'i `partial` durumunda kaydeder (varsayılan `PDF_NO_TEXT_SCANNED` korumasını bozmaz). Zotero/Better BibTeX `file` ve RIS `L1`/`L2` yolları da `POST /citations/import` sırasında opsiyonel olarak SHA-256 tekilleştirme ile otomatik kuyruğa alınır.
+- **Gerekçe:** Taranmış tez/kitap bölümlerinde kullanıcıyı kilitlememek ve Zotero arşivinden tek adımda hem künye hem yerel PDF aktarımı sağlamak.
+
+### [2026-12-14] [Faz 15] [ADR-043] `React.lazy` Kod Bölme, `sidecar.spec` Ayıklama & 5.5 Sn Geri Al (Undo) Bildirimi
+- **Karar:** Sekme, çekmece ve modallar `React.lazy` + `Suspense` ile bölündü, Vite satıcı kütüphaneleri `manualChunks` altında ayrıldı ve `sidecar.spec` kullanılmayan GUI/bilim paketlerini (`scipy`, `PyQt`, vb.) dışladı. Ayrıca `ToastItem.action` üzerinden taslak ve sayfa notu silme işlemlerine 5.5 sn geri alma mekanizması eklendi.
+- **Gerekçe:** İlk açılış JS yükünü düşürmek, derlenmiş sidecar boyutunu azaltmak ve yanlışlıkla silinen akademik not/taslakları anında kurtarabilmek.

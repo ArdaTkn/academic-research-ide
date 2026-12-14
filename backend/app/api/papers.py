@@ -69,12 +69,15 @@ async def ingest_papers(
     content_type = (request.headers.get("content-type") or "").lower()
     paths_to_process: list[Path] = []
     target_project_id = project_id
+    allow_scanned = False
 
     if "multipart/form-data" in content_type:
         form = await request.form()
         form_project_id = form.get("project_id")
         if isinstance(form_project_id, str) and form_project_id.strip():
             target_project_id = form_project_id.strip()
+        raw_allow_scanned = str(form.get("allow_scanned", "")).strip().lower()
+        allow_scanned = raw_allow_scanned in ("1", "true", "yes")
         uploads = [v for v in form.getlist("files") if hasattr(v, "read")]
         if not uploads:
             raise BadRequestError(
@@ -106,8 +109,17 @@ async def ingest_papers(
         paths_to_process = [Path(p) for p in parsed.file_paths]
         if parsed.project_id:
             target_project_id = parsed.project_id
+        allow_scanned = bool(parsed.allow_scanned)
 
-    jobs = [manager.enqueue_path(path, project_id=target_project_id, locale=locale) for path in paths_to_process]
+    jobs = [
+        manager.enqueue_path(
+            path,
+            project_id=target_project_id,
+            locale=locale,
+            allow_scanned=allow_scanned,
+        )
+        for path in paths_to_process
+    ]
     return jobs
 
 

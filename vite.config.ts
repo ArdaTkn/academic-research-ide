@@ -24,6 +24,18 @@ export default defineConfig({
     strictPort: true,
     host: "127.0.0.1",
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "react-vendor": ["react", "react-dom"],
+          "xyflow-vendor": ["@xyflow/react", "@dagrejs/dagre"],
+          "tanstack-vendor": ["@tanstack/react-query", "@tanstack/react-table"],
+          "lucide-vendor": ["lucide-react"],
+        },
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     globals: true,

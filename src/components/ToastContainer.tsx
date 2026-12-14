@@ -31,10 +31,23 @@ export function ToastContainer() {
           <div
             key={toast.id}
             role="status"
-            className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs shadow-lg ${toneClasses}`}
+            className={`pointer-events-auto flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs shadow-lg ${toneClasses}`}
           >
-            <Icon className="mt-0.5 h-4 w-4 shrink-0" />
+            <Icon className="h-4 w-4 shrink-0" />
             <p className="min-w-0 flex-1 leading-snug">{toast.message}</p>
+            {toast.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  const act = toast.action;
+                  dismissToast(toast.id);
+                  act?.onClick();
+                }}
+                className="shrink-0 rounded-md border border-[#935711]/30 bg-[#935711] px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-[#7b480d]"
+              >
+                {toast.action.label}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}

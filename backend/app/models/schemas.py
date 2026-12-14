@@ -640,6 +640,7 @@ class ConnectionTestResponse(ContractModel):
 class IngestPathsRequest(ContractModel):
     file_paths: list[str] = Field(min_length=1)
     project_id: str | None = None
+    allow_scanned: bool = False
 
 
 class PaperDetailResponse(ContractModel):
@@ -733,12 +734,16 @@ class CitationImportResult(ContractModel):
     imported: int
     matched: int
     skipped: int
+    linked_pdf_paths_found: int = 0
+    linked_pdfs_enqueued: int = 0
     items: list[CitationImportItem] = Field(default_factory=list)
 
 
 class CitationImportRequest(ContractModel):
     content: str = Field(min_length=1)
     format: Literal["bibtex", "ris"] | None = None
+    ingest_linked_pdfs: bool = False
+    project_id: str | None = None
 
 
 class BibliographyRequest(ContractModel):

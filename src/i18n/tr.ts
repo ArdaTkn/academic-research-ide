@@ -732,4 +732,17 @@ export const tr: Record<TranslationKey, string> = {
   "settings.backupRestoreConfirm": "'{name}' yedeği yüklendiğinde mevcut yerel veritabanı ve PDF'ler değiştirilir (güvenlik kopyası saklanır). Devam edilsin mi?",
   "settings.backupRestored": "{papers} makale, {projects} proje ve {drafts} taslak geri yüklendi.",
   "settings.backupFailed": "Yedekleme veya geri yükleme başarısız oldu.",
+
+  // Taranmış PDF Desteği, Zotero Bağlı PDF Aktarımı, Geri Al Bildirimleri & Sürükle-Bırak Proje Atama (v0.9.0)
+  "common.undo": "Geri Al",
+  "startup.copyReport": "Tanı Raporunu Kopyala",
+  "startup.reportCopied": "Rapor Kopyalandı",
+  "sidebar.scannedErrorFriendly": "Bu PDF'de okunabilir metin katmanı yok (taranmış görüntü olabilir). Okuma ve sayfa notları için yine de kütüphaneye kaydedilsin mi?",
+  "sidebar.saveScannedAction": "Taranmış PDF'i Kütüphaneye Kaydet",
+  "sidebar.dropToAssignProject": "Projeye atamak için üzerine bırakın:",
+  "sidebar.assignedToProject": "Makale '{project}' projesine eklendi.",
+  "pdfReader.noteDeleted": "Sayfa notu silindi.",
+  "draft.deletedNotice": "'{title}' taslağı silindi.",
+  "citations.importLinkedPdfs": "Bağlı yerel PDF'leri de içeri aktar (Zotero)",
+  "cite.importSummaryWithPdfs": "İçe aktarıldı: {imported}, eşleşti: {matched}, atlandı: {skipped} · Kuyruğa alınan PDF: {pdfs}.",
 };

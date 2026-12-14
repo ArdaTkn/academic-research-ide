@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
+from typing import TYPE_CHECKING
+from urllib.parse import unquote, urlparse
 
+from app.core.i18n import Locale
 from app.db.sqlite import ResearchRepository
 from app.models.schemas import (
     BibliographyEntry,
@@ -12,6 +16,10 @@ from app.models.schemas import (
     ExternalReference,
     Paper,
 )
+from app.pipeline.pdf_extractor import compute_sha256
+
+if TYPE_CHECKING:
+    from app.pipeline.worker import IngestionManager
 from app.pipeline.citation_utils import (
     author_surname,
     base_citation_key,
@@ -87,6 +95,7 @@ class ParsedReference:
         doi: str | None,
         url: str | None,
         raw_entry: str,
+        file_paths: list[str] | None = None,
     ) -> None:
         self.key = key
         self.entry_type = entry_type
@@ -97,6 +106,55 @@ class ParsedReference:
         self.doi = doi
         self.url = url
         self.raw_entry = raw_entry
+        self.file_paths = list(file_paths or [])
+
+
+def extract_linked_pdf_paths(raw_file_field: str) -> list[str]:
+    """Parse Zotero/Better BibTeX `file` or RIS `L1` values into local PDF paths."""
+    if not raw_file_field or not raw_file_field.strip():
+        return []
+    found: list[str] = []
+    # Split multi-attachment fields on unescaped semicolons
+    chunks = re.split(r"(?<!\\);", raw_file_field)
+    for chunk in chunks:
+        item = chunk.strip()
+        if not item:
+            continue
+        if item.lower().startswith("file://"):
+            parsed_url = urlparse(item)
+            decoded = unquote(parsed_url.path)
+            if decoded.lower().endswith(".pdf"):
+                found.append(decoded)
+            continue
+
+        # Split Zotero `Description:Path:Mime` segments on unescaped colons
+        parts = [
+            p.replace(r"\:", ":").replace(r"\;", ";").replace(r"\\", "\\").strip()
+            for p in re.split(r"(?<!\\):", item)
+        ]
+        # Re-merge unescaped Windows drive letter if split (`C` + `\Users\...\doc.pdf`)
+        merged_parts: list[str] = []
+        idx = 0
+        while idx < len(parts):
+            cur = parts[idx]
+            if (
+                len(cur) == 1
+                and cur.isalpha()
+                and idx + 1 < len(parts)
+                and (parts[idx + 1].startswith("\\") or parts[idx + 1].startswith("/"))
+            ):
+                merged_parts.append(f"{cur}:{parts[idx + 1]}")
+                idx += 2
+            else:
+                merged_parts.append(cur)
+                idx += 1
+
+        for seg in merged_parts:
+            cleaned = seg.strip().strip('"').strip("'")
+            if cleaned.lower().endswith(".pdf"):
+                found.append(cleaned)
+                break
+    return list(dict.fromkeys(found))
 
 
 def detect_reference_format(content: str) -> str | None:
@@ -192,6 +250,9 @@ def parse_bibtex(content: str) -> list[ParsedReference]:
             or _clean_bibtex_value(fields.get("publisher", ""))
             or None
         )
+        linked_files = extract_linked_pdf_paths(fields.get("file", ""))
+        if not linked_files:
+            linked_files = extract_linked_pdf_paths(fields.get("local-url", ""))
         entries.append(
             ParsedReference(
                 key=key,
@@ -203,6 +264,7 @@ def parse_bibtex(content: str) -> list[ParsedReference]:
                 doi=_clean_bibtex_value(fields.get("doi", "")) or None,
                 url=_clean_bibtex_value(fields.get("url", "")) or None,
                 raw_entry=content[match.start() : end],
+                file_paths=linked_files,
             )
         )
     return entries
@@ -224,6 +286,9 @@ def parse_ris(content: str) -> list[ParsedReference]:
             return
         title = (current.get("TI") or current.get("T1") or [""])[0].strip()
         if title:
+            ris_files: list[str] = []
+            for raw_file in current.get("L1", []) + current.get("L2", []):
+                ris_files.extend(extract_linked_pdf_paths(raw_file))
             entries.append(
                 ParsedReference(
                     key=(current.get("ID") or [""])[0].strip(),
@@ -242,6 +307,7 @@ def parse_ris(content: str) -> list[ParsedReference]:
                     doi=(current.get("DO") or [""])[0].strip() or None,
                     url=(current.get("UR") or [""])[0].strip() or None,
                     raw_entry="",
+                    file_paths=list(dict.fromkeys(ris_files)),
                 )
             )
         current = {}
@@ -434,7 +500,16 @@ class CitationService:
 
     # --- Import ---
 
-    def import_references(self, content: str, fmt: str | None = None) -> CitationImportResult:
+    def import_references(
+        self,
+        content: str,
+        fmt: str | None = None,
+        *,
+        ingest_linked_pdfs: bool = False,
+        project_id: str | None = None,
+        ingestion_manager: IngestionManager | None = None,
+        locale: Locale = "en",
+    ) -> CitationImportResult:
         detected = fmt or detect_reference_format(content)
         if detected == "bibtex":
             parsed = parse_bibtex(content)
@@ -446,8 +521,14 @@ class CitationService:
         items: list[CitationImportItem] = []
         imported = matched = skipped = 0
         taken = self.repo.taken_citation_keys()
+        unique_pdf_paths: list[str] = []
+        seen_raw_paths: set[str] = set()
 
         for entry in parsed:
+            for p_str in entry.file_paths:
+                if p_str not in seen_raw_paths:
+                    seen_raw_paths.add(p_str)
+                    unique_pdf_paths.append(p_str)
             paper = None
             if entry.doi:
                 paper = self.repo.get_paper_by_doi(entry.doi)
@@ -521,11 +602,37 @@ class CitationService:
                     )
                 )
 
+        linked_pdfs_enqueued = 0
+        if ingest_linked_pdfs and ingestion_manager is not None and unique_pdf_paths:
+            active_paths = self.repo.list_active_job_paths()
+            for raw_pdf in unique_pdf_paths:
+                pdf_path = Path(raw_pdf).expanduser()
+                if not pdf_path.exists() or not pdf_path.is_file():
+                    continue
+                try:
+                    resolved = str(pdf_path.resolve())
+                except OSError:
+                    resolved = str(pdf_path)
+                if str(pdf_path) in active_paths or resolved in active_paths:
+                    continue
+                try:
+                    sha = compute_sha256(pdf_path)
+                except OSError:
+                    continue
+                if self.repo.get_paper_by_hash(sha) is not None:
+                    continue
+                ingestion_manager.enqueue_path(pdf_path, project_id=project_id, locale=locale)
+                active_paths.add(str(pdf_path))
+                active_paths.add(resolved)
+                linked_pdfs_enqueued += 1
+
         return CitationImportResult(
             total_entries=len(parsed),
             imported=imported,
             matched=matched,
             skipped=skipped,
+            linked_pdf_paths_found=len(unique_pdf_paths),
+            linked_pdfs_enqueued=linked_pdfs_enqueued,
             items=items,
         )
 

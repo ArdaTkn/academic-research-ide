@@ -74,6 +74,7 @@ export function DraftCriticTab() {
   const isZenMode = useWorkspaceStore((s) => s.isZenMode);
   const toggleZenMode = useWorkspaceStore((s) => s.toggleZenMode);
   const activeProjectId = useWorkspaceStore((s) => s.activeProjectId);
+  const pushToast = useWorkspaceStore((s) => s.pushToast);
 
   const [title, setTitle] = useState("");
   const [markdown, setMarkdown] = useState("");
@@ -92,8 +93,14 @@ export function DraftCriticTab() {
   const [rewriteResult, setRewriteResult] = useState<RewriteParagraphResponse | null>(null);
   const [citationStyle, setCitationStyle] = useState<CitationStyle>("apa7");
   const [isExportMenuOpen, setExportMenuOpen] = useState(false);
+  const [ingestLinkedPdfs, setIngestLinkedPdfs] = useState(true);
 
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const lastDeletedDraftRef = useRef<{
+    title: string;
+    content_markdown: string;
+    project_id: string | null;
+  } | null>(null);
 
   useEffect(() => {
     setRewriteResult(null);
@@ -238,6 +245,20 @@ export function DraftCriticTab() {
         setSelectedDraftId(null);
       }
       void queryClient.invalidateQueries({ queryKey: ["drafts"] });
+      const snap = lastDeletedDraftRef.current;
+      lastDeletedDraftRef.current = null;
+      if (snap) {
+        pushToast("info", t("draft.deletedNotice", { title: snap.title }), {
+          label: t("common.undo"),
+          onClick: () => {
+            void apiClient.createDraft(snap).then((restored) => {
+              void queryClient.invalidateQueries({ queryKey: ["drafts"] });
+              loadedDraftIdRef.current = null;
+              setSelectedDraftId(restored.id);
+            });
+          },
+        });
+      }
     },
   });
 
@@ -385,16 +406,33 @@ export function DraftCriticTab() {
   });
 
   const importMutation = useMutation({
-    mutationFn: (file: File) => apiClient.importCitations(file),
+    mutationFn: (file: File) =>
+      apiClient.importCitations(file, {
+        ingest_linked_pdfs: ingestLinkedPdfs,
+        project_id: activeProjectId,
+      }),
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: ["citation-suggestions"] });
-      setCiteNotice(
-        t("cite.importSummary", {
-          imported: res.imported,
-          matched: res.matched,
-          skipped: res.skipped,
-        }),
-      );
+      if ((res.linked_pdfs_enqueued ?? 0) > 0) {
+        void queryClient.invalidateQueries({ queryKey: ["papers"] });
+        void queryClient.invalidateQueries({ queryKey: ["projects"] });
+        setCiteNotice(
+          t("cite.importSummaryWithPdfs", {
+            imported: res.imported,
+            matched: res.matched,
+            skipped: res.skipped,
+            pdfs: res.linked_pdfs_enqueued ?? 0,
+          }),
+        );
+      } else {
+        setCiteNotice(
+          t("cite.importSummary", {
+            imported: res.imported,
+            matched: res.matched,
+            skipped: res.skipped,
+          }),
+        );
+      }
     },
     onError: (err) => {
       setCiteNotice(err instanceof ApiClientError ? `${err.error_code}: ${err.message}` : t("cite.importFailed"));
@@ -585,6 +623,11 @@ export function DraftCriticTab() {
                   <button
                     type="button"
                     onClick={() => {
+                      lastDeletedDraftRef.current = {
+                        title: title || t("draft.defaultFirstTitle"),
+                        content_markdown: markdown,
+                        project_id: activeProjectId,
+                      };
                       setConfirmDeleteDraft(false);
                       deleteDraftMutation.mutate(selectedDraftId);
                     }}
@@ -771,6 +814,16 @@ export function DraftCriticTab() {
                       <span>{format === "bibtex" ? t("cite.exportBibtex") : t("cite.exportRis")}</span>
                     </button>
                   ))}
+                  <div className="my-1 border-t border-slate-200/70" />
+                  <label className="flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-[10px] text-slate-600 hover:bg-slate-50">
+                    <input
+                      type="checkbox"
+                      checked={ingestLinkedPdfs}
+                      onChange={(e) => setIngestLinkedPdfs(e.target.checked)}
+                      className="rounded border-slate-300 accent-amber-700"
+                    />
+                    <span>{t("citations.importLinkedPdfs")}</span>
+                  </label>
                   <button
                     type="button"
                     onClick={() => {

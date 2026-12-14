@@ -14,10 +14,16 @@ export const ACTIVE_PROJECT_STORAGE_KEY = "academic_research_ide.active_project"
 export type EditorFont = "sans" | "serif";
 export type DraftViewMode = "edit" | "split" | "preview";
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ToastItem {
   id: string;
   tone: "info" | "success" | "error";
   message: string;
+  action?: ToastAction;
 }
 
 interface PersistedLayoutPrefs {
@@ -270,7 +276,7 @@ interface WorkspaceState {
   setGraphViewMode: (mode: GraphViewMode) => void;
   setOnboardingOpen: (open: boolean) => void;
   setShortcutsModalOpen: (open: boolean) => void;
-  pushToast: (tone: ToastItem["tone"], message: string) => void;
+  pushToast: (tone: ToastItem["tone"], message: string, action?: ToastAction) => void;
   dismissToast: (id: string) => void;
 }
 
@@ -513,16 +519,16 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   setGraphViewMode: (graphViewMode) => set({ graphViewMode }),
   setOnboardingOpen: (isOnboardingOpen) => set({ isOnboardingOpen }),
   setShortcutsModalOpen: (isShortcutsModalOpen) => set({ isShortcutsModalOpen }),
-  pushToast: (tone, message) => {
+  pushToast: (tone, message, action) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     set((state) => ({
-      toasts: [...state.toasts.slice(-3), { id, tone, message }],
+      toasts: [...state.toasts.slice(-3), { id, tone, message, action }],
     }));
     setTimeout(() => {
       set((state) => ({
         toasts: state.toasts.filter((item) => item.id !== id),
       }));
-    }, 4500);
+    }, action ? 5500 : 4500);
   },
   dismissToast: (id) =>
     set((state) => ({

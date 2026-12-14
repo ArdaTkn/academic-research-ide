@@ -76,6 +76,7 @@ class IngestionManager:
         reprocess_paper_id: str | None = None,
         project_id: str | None = None,
         locale: Locale = "en",
+        allow_scanned: bool = False,
     ) -> IngestionJob:
         job = self.repo.create_job(str(file_path), paper_id=reprocess_paper_id)
         task = asyncio.create_task(
@@ -85,6 +86,7 @@ class IngestionManager:
                 reprocess_paper_id=reprocess_paper_id,
                 project_id=project_id,
                 locale=locale,
+                allow_scanned=allow_scanned,
             )
         )
         self._tasks.add(task)
@@ -99,6 +101,7 @@ class IngestionManager:
         reprocess_paper_id: str | None = None,
         project_id: str | None = None,
         locale: Locale = "en",
+        allow_scanned: bool = False,
     ) -> IngestionJob:
         async with self._semaphore:
             return await self._process_job_inner(
@@ -107,6 +110,7 @@ class IngestionManager:
                 reprocess_paper_id=reprocess_paper_id,
                 project_id=project_id,
                 locale=locale,
+                allow_scanned=allow_scanned,
             )
 
     async def _process_job_inner(
@@ -117,6 +121,7 @@ class IngestionManager:
         reprocess_paper_id: str | None = None,
         project_id: str | None = None,
         locale: Locale = "en",
+        allow_scanned: bool = False,
     ) -> IngestionJob:
         paper_id: str | None = reprocess_paper_id
         try:
@@ -129,7 +134,12 @@ class IngestionManager:
             )
             self._emit(job)
 
-            doc = await asyncio.to_thread(extract_pdf, file_path)
+            allow_scanned_effective = allow_scanned or self.ai_mode == "library_only"
+            doc = await asyncio.to_thread(
+                extract_pdf,
+                file_path,
+                allow_scanned=allow_scanned_effective,
+            )
 
             if reprocess_paper_id is None:
                 existing = self.repo.get_paper_by_hash(doc.file_hash_sha256)
@@ -161,7 +171,10 @@ class IngestionManager:
                 except NotFoundError:
                     pass
 
-            is_library_only = self.ai_mode == "library_only"
+            has_scanned_placeholder = any(
+                p.text.startswith("[Scanned page ") for p in doc.pages
+            )
+            is_library_only = self.ai_mode == "library_only" or has_scanned_placeholder
             if is_library_only:
                 payload = build_library_only_payload(doc)
             else:

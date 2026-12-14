@@ -552,6 +552,8 @@ export interface CitationImportResult {
   imported: number;
   matched: number;
   skipped: number;
+  linked_pdf_paths_found?: number;
+  linked_pdfs_enqueued?: number;
   items: CitationImportItem[];
 }
 

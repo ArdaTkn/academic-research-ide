@@ -46,6 +46,7 @@ export function PdfReaderPanel() {
   const openPdfAtPage = useWorkspaceStore((s) => s.openPdfAtPage);
   const setPdfViewerPage = useWorkspaceStore((s) => s.setPdfViewerPage);
   const closePdfViewer = useWorkspaceStore((s) => s.closePdfViewer);
+  const pushToast = useWorkspaceStore((s) => s.pushToast);
 
   const [zoom, setZoom] = useState(2.0);
   const [showExtractedText, setShowExtractedText] = useState(false);
@@ -108,9 +109,24 @@ export function PdfReaderPanel() {
   });
 
   const deleteNoteMutation = useMutation({
-    mutationFn: (noteId: string) => apiClient.deletePaperNote(noteId),
-    onSuccess: () => {
+    mutationFn: (note: PaperNote) => apiClient.deletePaperNote(note.id),
+    onSuccess: (_res, note) => {
       void queryClient.invalidateQueries({ queryKey: ["paper-notes", pdfViewer?.paperId ?? null] });
+      pushToast("info", t("pdfReader.noteDeleted"), {
+        label: t("common.undo"),
+        onClick: () => {
+          void apiClient
+            .createPaperNote(note.paper_id, {
+              page_number: note.page_number,
+              note_text: note.note_text,
+              quote_text: note.quote_text,
+              color: note.color,
+            })
+            .then(() => {
+              void queryClient.invalidateQueries({ queryKey: ["paper-notes", note.paper_id] });
+            });
+        },
+      });
     },
   });
 
@@ -509,7 +525,7 @@ export function PdfReaderPanel() {
                           <button
                             type="button"
                             disabled={deleteNoteMutation.isPending}
-                            onClick={() => deleteNoteMutation.mutate(note.id)}
+                            onClick={() => deleteNoteMutation.mutate(note)}
                             aria-label={t("common.delete")}
                             className="rounded p-1 text-rose-700 hover:bg-white/60"
                           >

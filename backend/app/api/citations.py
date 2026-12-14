@@ -6,7 +6,13 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import Response
 from starlette.datastructures import UploadFile
 
-from app.api.deps import get_citation_service, get_metadata_service, get_repo, get_request_locale
+from app.api.deps import (
+    get_citation_service,
+    get_ingestion_manager,
+    get_metadata_service,
+    get_repo,
+    get_request_locale,
+)
 from app.core.errors import BadRequestError
 from app.core.i18n import Locale
 from app.db.sqlite import ResearchRepository
@@ -19,6 +25,7 @@ from app.models.schemas import (
     DoiLookupResponse,
     ExternalReference,
 )
+from app.pipeline.worker import IngestionManager
 from app.services.citation_service import CitationService, detect_reference_format
 from app.services.metadata_service import MetadataService
 
@@ -60,9 +67,16 @@ def export_citations(
 @router.post("/citations/import", response_model=CitationImportResult, status_code=status.HTTP_201_CREATED)
 async def import_citations(
     request: Request,
+    ingest_linked_pdfs: bool = Query(default=False),
+    project_id: str | None = Query(default=None),
+    locale: Locale = Depends(get_request_locale),
     citation_service: CitationService = Depends(get_citation_service),
+    manager: IngestionManager = Depends(get_ingestion_manager),
 ) -> CitationImportResult:
     content_type = request.headers.get("content-type", "")
+    should_ingest_pdfs = ingest_linked_pdfs
+    target_project_id = project_id
+
     if content_type.startswith("multipart/form-data"):
         form = await request.form()
         upload = form.get("file")
@@ -81,10 +95,19 @@ async def import_citations(
         content = raw.decode("utf-8", errors="replace")
         filename = (upload.filename or "").lower()
         fmt = "ris" if filename.endswith(".ris") else ("bibtex" if filename.endswith(".bib") else None)
+        if str(form.get("ingest_linked_pdfs", "")).strip().lower() in ("1", "true", "yes"):
+            should_ingest_pdfs = True
+        form_proj = form.get("project_id")
+        if isinstance(form_proj, str) and form_proj.strip():
+            target_project_id = form_proj.strip()
     else:
         body = CitationImportRequest.model_validate(await request.json())
         content = body.content
         fmt = body.format
+        if body.ingest_linked_pdfs:
+            should_ingest_pdfs = True
+        if body.project_id:
+            target_project_id = body.project_id
 
     resolved = fmt or detect_reference_format(content)
     if resolved is None:
@@ -92,7 +115,14 @@ async def import_citations(
             error_code="CITATION_IMPORT_INVALID",
             message="Dosya biçimi BibTeX veya RIS olarak tanınamadı.",
         )
-    return citation_service.import_references(content, resolved)
+    return citation_service.import_references(
+        content,
+        resolved,
+        ingest_linked_pdfs=should_ingest_pdfs,
+        project_id=target_project_id,
+        ingestion_manager=manager,
+        locale=locale,
+    )
 
 
 @router.get("/references", response_model=list[ExternalReference])

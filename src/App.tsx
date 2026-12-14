@@ -1,27 +1,54 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { Suspense, lazy, useEffect, useRef } from "react";
 import { Minimize2 } from "lucide-react";
 import { apiClient } from "@/api/client";
-import { CommandPalette } from "@/components/CommandPalette";
-import { LiteratureChatDrawer } from "@/components/LiteratureChatDrawer";
-import { OnboardingWizardModal } from "@/components/OnboardingWizardModal";
-import { PaperDetailDrawer } from "@/components/PaperDetailDrawer";
-import { PdfReaderPanel } from "@/components/PdfReaderPanel";
-import { PrismaSummaryModal } from "@/components/PrismaSummaryModal";
-import { ProjectManagerModal } from "@/components/ProjectManagerModal";
 import { ResizeHandle } from "@/components/ResizeHandle";
-import { SettingsModal } from "@/components/SettingsModal";
-import { ShortcutsModal } from "@/components/ShortcutsModal";
 import { StartupReadinessGate } from "@/components/StartupReadinessGate";
 import { ToastContainer } from "@/components/ToastContainer";
 import { TopNavBar } from "@/components/TopNavBar";
-import { DashboardTab } from "@/features/dashboard/DashboardTab";
-import { DraftCriticTab } from "@/features/draft-critic/DraftCriticTab";
-import { GraphMapTab } from "@/features/graph-map/GraphMapTab";
 import { IngestionSidebar } from "@/features/ingestion/IngestionSidebar";
-import { ScaleMatrixTab } from "@/features/scale-matrix/ScaleMatrixTab";
 import { useI18n } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
+
+const DashboardTab = lazy(() =>
+  import("@/features/dashboard/DashboardTab").then((m) => ({ default: m.DashboardTab })),
+);
+const DraftCriticTab = lazy(() =>
+  import("@/features/draft-critic/DraftCriticTab").then((m) => ({ default: m.DraftCriticTab })),
+);
+const GraphMapTab = lazy(() =>
+  import("@/features/graph-map/GraphMapTab").then((m) => ({ default: m.GraphMapTab })),
+);
+const ScaleMatrixTab = lazy(() =>
+  import("@/features/scale-matrix/ScaleMatrixTab").then((m) => ({ default: m.ScaleMatrixTab })),
+);
+const CommandPalette = lazy(() =>
+  import("@/components/CommandPalette").then((m) => ({ default: m.CommandPalette })),
+);
+const LiteratureChatDrawer = lazy(() =>
+  import("@/components/LiteratureChatDrawer").then((m) => ({ default: m.LiteratureChatDrawer })),
+);
+const OnboardingWizardModal = lazy(() =>
+  import("@/components/OnboardingWizardModal").then((m) => ({ default: m.OnboardingWizardModal })),
+);
+const PaperDetailDrawer = lazy(() =>
+  import("@/components/PaperDetailDrawer").then((m) => ({ default: m.PaperDetailDrawer })),
+);
+const PdfReaderPanel = lazy(() =>
+  import("@/components/PdfReaderPanel").then((m) => ({ default: m.PdfReaderPanel })),
+);
+const PrismaSummaryModal = lazy(() =>
+  import("@/components/PrismaSummaryModal").then((m) => ({ default: m.PrismaSummaryModal })),
+);
+const ProjectManagerModal = lazy(() =>
+  import("@/components/ProjectManagerModal").then((m) => ({ default: m.ProjectManagerModal })),
+);
+const SettingsModal = lazy(() =>
+  import("@/components/SettingsModal").then((m) => ({ default: m.SettingsModal })),
+);
+const ShortcutsModal = lazy(() =>
+  import("@/components/ShortcutsModal").then((m) => ({ default: m.ShortcutsModal })),
+);
 
 export default function App() {
   const { t } = useI18n();
@@ -155,10 +182,18 @@ export default function App() {
           )}
 
           <main className="min-w-0 flex-1 overflow-hidden">
-            {activeTab === "overview" && <DashboardTab />}
-            {activeTab === "matrix" && <ScaleMatrixTab />}
-            {activeTab === "graph" && <GraphMapTab />}
-            {activeTab === "draft" && <DraftCriticTab />}
+            <Suspense
+              fallback={
+                <div className="flex h-full items-center justify-center text-xs text-slate-500">
+                  {t("startup.waiting")}
+                </div>
+              }
+            >
+              {activeTab === "overview" && <DashboardTab />}
+              {activeTab === "matrix" && <ScaleMatrixTab />}
+              {activeTab === "graph" && <GraphMapTab />}
+              {activeTab === "draft" && <DraftCriticTab />}
+            </Suspense>
           </main>
 
           {pdfViewer && (
@@ -169,17 +204,21 @@ export default function App() {
               onReset={() => setPdfPanelWidth(380)}
             />
           )}
-          <PdfReaderPanel />
+          <Suspense fallback={null}>
+            <PdfReaderPanel />
+          </Suspense>
         </div>
 
-        <PaperDetailDrawer />
-        <LiteratureChatDrawer />
-        <SettingsModal />
-        <ProjectManagerModal />
-        <PrismaSummaryModal />
-        <OnboardingWizardModal />
-        <ShortcutsModal />
-        <CommandPalette />
+        <Suspense fallback={null}>
+          <PaperDetailDrawer />
+          <LiteratureChatDrawer />
+          <SettingsModal />
+          <ProjectManagerModal />
+          <PrismaSummaryModal />
+          <OnboardingWizardModal />
+          <ShortcutsModal />
+          <CommandPalette />
+        </Suspense>
         <ToastContainer />
       </div>
     </StartupReadinessGate>

@@ -1,4 +1,15 @@
-import { AlertTriangle, BookOpenCheck, CheckCircle2, ChevronDown, ChevronUp, Loader2, RefreshCw, Terminal } from "lucide-react";
+import {
+  AlertTriangle,
+  BookOpenCheck,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Loader2,
+  RefreshCw,
+  Terminal,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { apiClient, getBackendDiagnostics, restartBackend } from "@/api/client";
 import { useI18n } from "@/i18n";
@@ -23,6 +34,7 @@ export function StartupReadinessGate({
   const [diagnostics, setDiagnostics] = useState<BackendDiagnostics | null>(null);
   const [showLogs, setShowLogs] = useState(false);
   const [isRestarting, setIsRestarting] = useState(false);
+  const [reportCopied, setReportCopied] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const startedAtRef = useRef<number>(Date.now());
   const lastDiagKeyRef = useRef<string>("");
@@ -142,8 +154,27 @@ export function StartupReadinessGate({
   const storageBooted =
     diagnostics !== null &&
     diagnostics.logs.some((line) => line.includes("Application startup complete"));
+  const bootProgress = storageBooted ? 90 : sidecarSpawned ? 55 : 25;
   const displayedError =
     errorKind === "custom" && customErrorMessage ? customErrorMessage : t("startup.errorTimeout");
+
+  const handleCopyReport = async () => {
+    const lines = [
+      `Academic Research IDE v${APP_VERSION}`,
+      `Error: ${displayedError}`,
+      diagnostics ? `Mode: ${diagnostics.mode}` : "",
+      diagnostics ? `Endpoint: ${diagnostics.base_url}` : "",
+      diagnostics ? `Data Dir: ${diagnostics.data_dir}` : "",
+      diagnostics && diagnostics.logs.length > 0 ? `\n--- Logs ---\n${diagnostics.logs.join("\n")}` : "",
+    ].filter(Boolean);
+    try {
+      await navigator.clipboard?.writeText(lines.join("\n"));
+      setReportCopied(true);
+      setTimeout(() => setReportCopied(false), 2500);
+    } catch {
+      // Clipboard unavailable in restricted headless webviews.
+    }
+  };
 
   return (
     <div className="flex min-h-screen w-screen flex-col items-center justify-center bg-slate-50 p-6 text-slate-900">
@@ -189,6 +220,19 @@ export function StartupReadinessGate({
             <div className="flex items-center gap-2.5 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3.5 py-2.5 text-xs font-medium text-indigo-900">
               <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600" />
               <span>{t("startup.waiting")}</span>
+            </div>
+
+            <div
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={bootProgress}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
+            >
+              <div
+                className="h-full bg-indigo-600 transition-all duration-300"
+                style={{ width: `${bootProgress}%` }}
+              />
             </div>
 
             <ul className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 text-xs text-slate-700">
@@ -242,19 +286,34 @@ export function StartupReadinessGate({
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setShowLogs((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                <Terminal className="h-3.5 w-3.5 text-slate-500" />
-                <span>
-                  {showLogs
-                    ? t("startup.logsToggleHide")
-                    : t("startup.logsToggleShow", { count: diagnostics?.logs.length ?? 0 })}
-                </span>
-                {showLogs ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowLogs((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <Terminal className="h-3.5 w-3.5 text-slate-500" />
+                  <span>
+                    {showLogs
+                      ? t("startup.logsToggleHide")
+                      : t("startup.logsToggleShow", { count: diagnostics?.logs.length ?? 0 })}
+                  </span>
+                  {showLogs ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleCopyReport()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  {reportCopied ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5 text-slate-500" />
+                  )}
+                  <span>{reportCopied ? t("startup.reportCopied") : t("startup.copyReport")}</span>
+                </button>
+              </div>
 
               <button
                 type="button"

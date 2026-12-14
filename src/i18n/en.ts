@@ -730,6 +730,19 @@ export const en = {
   "settings.backupRestoreConfirm": "Restoring '{name}' replaces your current local database and PDFs (a safety copy is kept). Continue?",
   "settings.backupRestored": "Restored {papers} paper(s), {projects} project(s), {drafts} draft(s).",
   "settings.backupFailed": "Backup or restore failed.",
+
+  // Scanned PDF Fallback, Zotero Linked PDFs, Undo Toasts, Diagnostics & Drag-to-Project (v0.9.0)
+  "common.undo": "Undo",
+  "startup.copyReport": "Copy Diagnostic Report",
+  "startup.reportCopied": "Report Copied",
+  "sidebar.scannedErrorFriendly": "This PDF has no readable text layer (it appears scanned). Save it to your library anyway for reading and manual notes?",
+  "sidebar.saveScannedAction": "Save Scanned PDF to Library",
+  "sidebar.dropToAssignProject": "Drop onto a project to assign:",
+  "sidebar.assignedToProject": "Added paper to '{project}'.",
+  "pdfReader.noteDeleted": "Page note deleted.",
+  "draft.deletedNotice": "Draft '{title}' deleted.",
+  "citations.importLinkedPdfs": "Also import linked local PDFs (Zotero)",
+  "cite.importSummaryWithPdfs": "Imported: {imported}, matched: {matched}, skipped: {skipped} · PDFs queued: {pdfs}.",
 } as const;
 
 export type TranslationKey = keyof typeof en;
