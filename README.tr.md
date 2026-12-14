@@ -39,11 +39,10 @@ flowchart LR
 | Bilgisayar | İndirilecek Dosya | Nasıl Kurulur? |
 |---|---|---|
 | **Windows (64-bit)** | `Academic-Research-IDE_1.0.0_x64-setup.exe` *(veya `.msi`)* | Çift tıklayın ve kurulum sihirbazıyla kurun. |
-| **Mac — Apple Silicon (M1 / M2 / M3 / M4)** | `Academic-Research-IDE_1.0.0_aarch64.dmg` | `.dmg` dosyasını açıp uygulamayı **Uygulamalar**'a sürükleyin. |
-| **Mac — Intel** | `Academic-Research-IDE_1.0.0_x64.dmg` | `.dmg` dosyasını açıp uygulamayı **Uygulamalar**'a sürükleyin. |
-| **Linux (Ubuntu / Fedora / Arch)** | `.AppImage` veya `.deb` | `.AppImage` için *Çalıştırılabilir* izni verin veya `.deb` kurun. |
+| **macOS (Apple Silicon M1–M4)** | `Academic-Research-IDE_1.0.0_aarch64.dmg` | `.dmg` dosyasını açıp uygulamayı **Uygulamalar**'a sürükleyin. |
+| **Linux (Ubuntu / Fedora / Arch)** | `.AppImage`, `.deb` veya `.rpm` | `.AppImage` için *Çalıştırılabilir* izni verin *(veya `.deb`/`.rpm` kurun)*. |
 
-> **Mac modelinizden emin değil misiniz?** Sol üstteki Elma menüsünden **Bu Mac Hakkında**'ya tıklayın. *Apple M1/M2/M3/M4* yazıyorsa `aarch64.dmg`, *Intel* yazıyorsa `x64.dmg` indirin.
+> **Intel Mac mi kullanıyorsunuz?** Üst akış Python paketleri (`lancedb`, `pymupdf`) macOS `x86_64` için hazır tekerlek (wheel) yayınlamayı bıraktığından hazır Intel `.dmg` üretilmez; en alttaki geliştirici adımlarıyla kaynak koddan çalıştırabilirsiniz.
 
 <details>
 <summary>İlk açılışta güvenlik uyarısı mı çıktı? (macOS Gatekeeper / Windows SmartScreen — 10 sn çözüm)</summary>

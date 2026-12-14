@@ -5,6 +5,12 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      only_macos:
+        description: "Only build macOS Apple Silicon (.dmg) and upload to the release"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -13,6 +19,8 @@ jobs:
   build-and-publish:
     name: Build (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    if: ${{ !inputs.only_macos || matrix.os == 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -20,9 +28,6 @@ jobs:
           - label: macOS Apple Silicon (arm64)
             os: macos-latest
             target: aarch64-apple-darwin
-          - label: macOS Intel (x64)
-            os: macos-15-intel
-            target: x86_64-apple-darwin
           - label: Windows (x64)
             os: windows-latest
             target: x86_64-pc-windows-msvc
@@ -73,18 +78,10 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: v__VERSION__
           releaseName: "Academic Research IDE v__VERSION__"
-          releaseBody: "Cross-platform desktop installers (.dmg, .exe, .msi, .AppImage, .deb) bundled with standalone Python sidecar."
+          releaseBody: "Cross-platform desktop installers (.dmg, .exe, .msi, .AppImage, .deb, .rpm) bundled with standalone Python sidecar."
           releaseDraft: false
           prerelease: false
           args: --target ${{ matrix.target }}

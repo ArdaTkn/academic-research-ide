@@ -2,7 +2,7 @@
 
 ## 1. Publishing a New Desktop Release
 
-GitHub Actions automatically builds the standalone Python PyInstaller sidecar, runs the smoke test (`scripts/smoke_test_sidecar.py`), and publishes installers for **macOS (arm64 + x64 `.dmg`)**, **Windows (NSIS `.exe` / `.msi`)**, and **Linux (`.AppImage` / `.deb`)** whenever a version tag (`v*`) is pushed:
+GitHub Actions automatically builds the standalone Python PyInstaller sidecar, runs the smoke test (`scripts/smoke_test_sidecar.py`), and publishes installers for **macOS Apple Silicon (`aarch64.dmg`)**, **Windows (NSIS `.exe` / `.msi`)**, and **Linux (`.AppImage` / `.deb` / `.rpm`)** whenever a version tag (`v*`) is pushed:
 
 ```bash
 # Ensure all version files match (package.json, pyproject.toml, config.py, tauri.conf.json, Cargo.toml, src/version.ts)

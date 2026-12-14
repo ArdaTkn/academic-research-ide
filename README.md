@@ -39,11 +39,10 @@ Go to the **[Latest Releases Page](https://github.com/ArdaTkn/academic-research-
 | Computer | Which File to Download | How to Install |
 |---|---|---|
 | **Windows (64-bit)** | `Academic-Research-IDE_1.0.0_x64-setup.exe` *(or `.msi`)* | Double-click to run the setup wizard. |
-| **Mac — Apple Silicon (M1 / M2 / M3 / M4)** | `Academic-Research-IDE_1.0.0_aarch64.dmg` | Open the `.dmg` and drag the app into **Applications**. |
-| **Mac — Intel** | `Academic-Research-IDE_1.0.0_x64.dmg` | Open the `.dmg` and drag the app into **Applications**. |
-| **Linux (Ubuntu / Fedora / Arch)** | `.AppImage` or `.deb` | Right-click `.AppImage` -> **Allow Executing** *(or install `.deb`)*. |
+| **macOS (Apple Silicon M1–M4)** | `Academic-Research-IDE_1.0.0_aarch64.dmg` | Open the `.dmg` and drag the app into **Applications**. |
+| **Linux (Ubuntu / Fedora / Arch)** | `.AppImage`, `.deb`, or `.rpm` | Right-click `.AppImage` -> **Allow Executing** *(or install `.deb` / `.rpm`)*. |
 
-> **Not sure which Mac you have?** Click the Apple icon (top-left) -> **About This Mac**. If **Chip** says *Apple M1/M2/M3/M4*, choose `aarch64.dmg`; if **Processor** says *Intel*, choose `x64.dmg`.
+> **Using an Intel Mac?** Prebuilt Intel `.dmg` installers are skipped because upstream Python wheels for LanceDB/PyMuPDF dropped `macOS x86_64`. You can run from source via the developer guide below.
 
 <details>
 <summary>First-launch security popup? (macOS Gatekeeper / Windows SmartScreen — 10-second fix)</summary>
