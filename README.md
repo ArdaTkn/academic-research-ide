@@ -1,81 +1,131 @@
-[English](README.md) | [Türkçe](README.tr.md)
+<div align="center">
 
-# Academic Research IDE (`v1.0.0`)
+# Academic Research IDE
 
-A privacy-first, offline-capable desktop research workbench that helps researchers read PDFs, map empirical variables and contradictions, build psychometric scale matrices, audit academic drafts against real page evidence, and export publication-ready `.docx` / LaTeX manuscripts.
+**Your private, offline-ready research desk — from raw PDFs to verified Word & LaTeX drafts.**
 
-> **No terminal required.** Install the desktop app, choose Local Ollama, a Cloud API key, or **No-AI Library Mode**, and start analyzing papers in minutes.
+[![Release v1.0.0](https://img.shields.io/badge/Release-v1.0.0-935711?style=for-the-badge)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/ArdaTkn/academic-research-ide/ci.yml?branch=main&style=for-the-badge&label=Checks)](https://github.com/ArdaTkn/academic-research-ide/actions/workflows/ci.yml)
+[![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-Desktop%20App-2b241b?style=for-the-badge)](#step-1--download--install-no-terminal-required)
+[![Languages](https://img.shields.io/badge/Interface-English%20%7C%20T%C3%BCrk%C3%A7e-6b5d4d?style=for-the-badge)](README.tr.md)
+
+**[Download Latest Installer (v1.0.0)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** &nbsp;·&nbsp; **[Türkçe Rehber (README.tr.md)](README.tr.md)**
+
+</div>
 
 ---
 
-## Download (`v1.0.0`)
+## What Is Academic Research IDE?
 
-Prebuilt installers are published on **[GitHub Releases](https://github.com/ArdaTkn/academic-research-ide/releases/latest)**:
+Conducting a systematic literature review or writing a thesis usually means juggling dozens of browser tabs, Zotero, Excel sheets for scales, separate PDF readers, and AI chat windows that invent fake references.
 
-| Platform | Package | Notes |
+**Academic Research IDE brings your entire research workflow into one calm, local desktop workspace.** Your PDFs, notes, projects, and drafts stay on your own computer — never uploaded to third-party clouds unless you explicitly connect your own API key.
+
+> **Zero Hallucination Rule:** Every relationship, psychometric scale, claim, and draft audit warning is strictly anchored to verified passages and exact page numbers in **your own PDF library**. Missing statistics are left blank rather than guessed.
+
+```mermaid
+flowchart LR
+    A["1. Add PDFs or Zotero Library"] --> B["2. Map Concepts, Gaps & Scales"]
+    B --> C["3. Write Draft & Audit Against PDFs"]
+    C --> D["4. Export Word (.docx) or LaTeX"]
+```
+
+---
+
+## Step 1 — Download & Install (No Terminal Required)
+
+Go to the **[Latest Releases Page](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** and pick the file for your computer:
+
+| Computer | Which File to Download | How to Install |
 |---|---|---|
-| **Windows (64-bit)** | `.exe` (NSIS Setup) / `.msi` | Double-click installer (`More info -> Run anyway` if SmartScreen appears on unsigned builds) |
-| **macOS (Apple Silicon M1–M4)** | `aarch64.dmg` | Drag to Applications (first launch: Right-click -> **Open** if unsigned) |
-| **macOS (Intel)** | `x64.dmg` | Drag to Applications (first launch: Right-click -> **Open** if unsigned) |
-| **Linux (64-bit)** | `.AppImage` / `.deb` | `chmod +x *.AppImage` or install `.deb` |
+| **Windows (64-bit)** | `Academic-Research-IDE_1.0.0_x64-setup.exe` *(or `.msi`)* | Double-click to run the setup wizard. |
+| **Mac — Apple Silicon (M1 / M2 / M3 / M4)** | `Academic-Research-IDE_1.0.0_aarch64.dmg` | Open the `.dmg` and drag the app into **Applications**. |
+| **Mac — Intel** | `Academic-Research-IDE_1.0.0_x64.dmg` | Open the `.dmg` and drag the app into **Applications**. |
+| **Linux (Ubuntu / Fedora / Arch)** | `.AppImage` or `.deb` | Right-click `.AppImage` -> **Allow Executing** *(or install `.deb`)*. |
+
+> **Not sure which Mac you have?** Click the Apple icon (top-left) -> **About This Mac**. If **Chip** says *Apple M1/M2/M3/M4*, choose `aarch64.dmg`; if **Processor** says *Intel*, choose `x64.dmg`.
+
+<details>
+<summary>First-launch security popup? (macOS Gatekeeper / Windows SmartScreen — 10-second fix)</summary>
+
+Because community releases are not yet signed with paid Apple/Microsoft certificates, your OS may ask once on first launch:
+- **macOS ("cannot be opened because the developer cannot be verified"):** Right-click (or Control-click) **Academic Research IDE** in Applications -> click **Open** -> click **Open** again *(or go to **System Settings -> Privacy & Security -> Open Anyway**)*.
+- **Windows ("Windows protected your PC"):** Click **More info** -> click **Run anyway**.
+
+</details>
 
 ---
 
-## 3-Step Quickstart
+## Step 2 — Choose How You Want to Work (First Launch Wizard)
 
-1. **Choose Your Mode in the Setup Wizard:**
-   - **Free Local AI (Ollama):** Detects Ollama automatically and lets you download models (e.g. `qwen2.5:7b-instruct`) inside the app with a progress bar — zero terminal commands.
-   - **Cloud AI:** One-click presets for **OpenAI**, **Gemini**, **Groq**, and **OpenRouter**.
-   - **Fast Library Mode (No AI):** Immediately open, read, search, annotate PDFs, cite `@keys`, and export Word/LaTeX without any AI setup.
-2. **Load Papers or Try the 3-Paper Demo:**
-   - Click **"Load 3-Paper Demo Workspace"** in the Setup Wizard to explore a complete project in 1 second, drop local PDFs/folders, or import Zotero `.bib`/`.ris` libraries along with linked local PDFs.
-3. **Explore, Audit & Export:**
-   - Inspect **Overview Dashboard** KPIs, **Causal & Synaptic Neural Literature Map**, **Scale & Method Matrix** (with one-click APA 7 table export), and **Draft Editor & Critic** (page-grounded audit + OOXML `.docx` / `.tex` export).
+The first time you open the app, a **3-option Setup Wizard** walks you through setup with zero terminal commands — you can switch modes anytime in **Settings**:
+
+| Mode | Best For | Internet / Cost Needed? |
+|---|---|---|
+| **1. Free Local AI (Ollama)** | 100% private automatic extraction of variables, scales, claims & draft auditing on your computer. | **Free & Offline.** Detects Ollama automatically and downloads models (e.g. `qwen2.5:7b-instruct`) right inside the app with a progress bar. |
+| **2. Cloud AI (API Key)** | Fast extraction on lighter laptops using your own API key. | **API key only.** One-click presets for **OpenAI**, **Gemini**, **Groq**, and **OpenRouter**. |
+| **3. Fast Library Mode (No AI)** | Immediate PDF reading, highlighting/notes, search, Zotero migration, `@citations`, and Word/LaTeX export. | **Zero setup, 100% offline.** Upgrade to AI analysis later with one click. |
+
+> **Want to explore before adding your own papers?** Click **"Load 3-Paper Demo Workspace"** inside the Setup Wizard to open a ready-made study with 3 multi-page papers, a literature contradiction, a research gap, validated scales, and an example draft in 1 second.
 
 ---
 
-## Key Features (`v1.0.0`)
+## Step 3 — Explore the 4 Workspaces
 
-- **Strict Grounding & Anti-Hallucination:** Extracted claims, relationships, and scales are tied to verified local PDF page passages; never invents fake DOIs or citations.
-- **Workspaces & PRISMA 2020 Screening:** Multi-project scoping (`Included`, `Maybe`, `Excluded` with reasons) plus instant PRISMA summary & methodology copy.
-- **Synaptic Neural Literature Map & Meta-Analysis:** Interactive multi-layer graph (`Causal` and `Neural Map` modes) with `semantic_bridge` similarity links, 1-hop/2-hop ego networks, SVG/Mermaid export, and edge Forest Plot meta-analysis.
-- **Publication Output:** Inline `[@key]` autocomplete and bibliography formatting in **APA 7, IEEE, Chicago, MLA, and Vancouver**, plus standalone `.docx`, `.tex`, and LaTeX `.zip` bundle export.
-- **Desktop Convenience & Safety:** Native OS file/folder pickers, optional local `tesseract` OCR + scanned-PDF library fallback, background watch-folder auto-import, 5.5s Undo on draft/note deletion, portable `.zip` workspace backup/restore, and non-intrusive in-app GitHub Release update alerts.
+- **Overview Dashboard (`Ctrl/Cmd + 4`):** Project KPIs, grounded-evidence ratio, publication year timeline, statistical methods distribution, and top unstudied research gaps.
+- **Concept, Contradiction & Synaptic Neural Map (`Ctrl/Cmd + 1`):** Switch between structured **Causal Graph** and **Neural Literature Map** (connecting papers, concepts, empirical claims, and semantic similarity bridges), explore 1-hop/2-hop ego networks, inspect **Forest Plot mini meta-analyses** on any edge, generate testable hypotheses for gaps, or export `.svg` / `.mmd`.
+- **Scale & Method Matrix (`Ctrl/Cmd + 2`):** Search and filter validated instruments by Cronbach's $\alpha$, sample size, year, or statistical method — copy an **APA 7 table** (Word HTML, Markdown, or LaTeX) or `.csv` in one click.
+- **Draft Editor, Evidence Critic & Publisher (`Ctrl/Cmd + 3`):** Type `@` to insert grounded citations, run **Fast or Deep Evidence Audits** against your library with clickable page jumps, rewrite paragraphs matching your own academic style, and export **`.docx` (Word)**, **`.tex`**, or **LaTeX `.zip`** formatted in **APA 7, IEEE, Chicago, MLA, or Vancouver**.
+
+### Everyday Comfort & Data Safety
+- **Zotero Migration:** Import `.bib` / `.ris` libraries along with linked local PDFs in one step.
+- **Scanned PDF Support:** Optional automatic local `tesseract` OCR, plus one-click **"Save Scanned PDF to Library"** fallback so image-based scans are never blocked.
+- **Auto Watch Folder:** Point to your downloads/papers folder and let the app import new PDFs automatically in the background.
+- **1-Click `.zip` Backup & Restore:** Back up or move your entire database, PDFs, notes, and vector index between computers safely (API keys are automatically stripped).
+- **Drag-to-Project & 5.5s Undo:** Drag paper cards onto project badges and undo accidental draft/note deletions cleanly.
+
+---
+
+## Frequently Asked Questions (FAQ)
+
+- **Are my unpublished manuscripts or PDFs sent to anyone?**  
+  No. Everything is stored locally on your machine in SQLite + LanceDB + your local `pdfs/` folder. External calls only happen if you configure a Cloud LLM key, run CrossRef/OpenAlex DOI lookup, or click **Check Updates**.
+- **Can I switch languages?**  
+  Yes — click **EN / TR** in the top-right bar anytime to switch the entire interface and audit messages live without restarting.
+- **How do I move my library to another laptop?**  
+  Open **Settings -> Download Backup (.zip)** on your old computer and **Restore from Backup...** on the new one. All PDF file links are automatically re-mapped.
+- **Something failed to start — how do I get help?**  
+  Click **Copy Diagnostic Report** on the startup screen (or open an issue using our [Bug Report template](.github/ISSUE_TEMPLATE/bug_report.md)) — no technical log hunting required.
 
 ---
 
 <details>
-<summary>For Developers — Build & Run from Source</summary>
+<summary>For Developers — Building & Testing from Source</summary>
 
 ### Prerequisites
-- Python **3.12+** (with `uv` or `pip`)
+- Python **3.12+** (`venv` / `uv`)
 - Node.js **20+** & `npm`
-- Rust toolchain + [Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/)
+- Rust toolchain & [Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/)
 
-### Development Setup
+### Local Verification Commands
 ```bash
-# 1. Backend
+# Backend tests (56 tests, 100% offline)
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e . && pip install pytest pytest-asyncio pyinstaller
+pytest -q
 
-# 2. Frontend
+# Frontend checks (56 Vitest tests, tsc, code-split Vite build)
 cd ..
 npm ci
+npm run typecheck && npm run test && npm run build
 
-# 3. Run verification suites
-cd backend && .venv/bin/pytest -q
-cd .. && npm run typecheck && npm run test && npm run build
+# Tauri sidecar + desktop bundle
+npm run build:sidecar
+npm run smoke:sidecar
 cd src-tauri && cargo check
 ```
 
-### Build Sidecar + Desktop Bundle
-```bash
-npm run build:sidecar
-npm run smoke:sidecar
-npm run tauri build
-```
-
-See [docs/RELEASE_AND_SIGNING.md](docs/RELEASE_AND_SIGNING.md) for GitHub Actions CI/Release details and optional code signing setup.
+For automated GitHub Actions builds and code-signing secrets, see [docs/RELEASE_AND_SIGNING.md](docs/RELEASE_AND_SIGNING.md).
 
 </details>

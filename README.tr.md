@@ -1,81 +1,131 @@
-[English](README.md) | [Türkçe](README.tr.md)
+<div align="center">
 
-# Academic Research IDE (`v1.0.0`)
+# Academic Research IDE
 
-Akademisyenler ve araştırmacılar için geliştirilen, gizlilik odaklı ve çevrimdışı çalışabilen masaüstü araştırma ortamı: PDF makaleleri okuyup not alın, değişkenler ve literatür çelişkileri arasında harita kurun, ölçek/yöntem matrisi çıkarın, taslağınızı gerçek sayfa kanıtlarıyla denetleyin ve yayına hazır Word (`.docx`) / LaTeX çıktısı alın.
+**Özel, çevrimdışı çalışabilen akademik masaüstü araştırma masanız — ham PDF'lerden kanıtlı Word & LaTeX taslaklarına.**
 
-> **Terminal gerektirmez.** Kurulum dosyasını açın; Yerel Ollama, Bulut API veya **AI'sız Kütüphane Modu** seçeneklerinden birini tıklayıp dakikalar içinde çalışmaya başlayın.
+[![Release v1.0.0](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v1.0.0-935711?style=for-the-badge)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/ArdaTkn/academic-research-ide/ci.yml?branch=main&style=for-the-badge&label=Kontroller)](https://github.com/ArdaTkn/academic-research-ide/actions/workflows/ci.yml)
+[![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-Masa%C3%BCst%C3%BC-2b241b?style=for-the-badge)](#1-ad%C4%B1m--i%CC%87ndirme-ve-kurulum-terminal-gerekmez)
+[![Languages](https://img.shields.io/badge/Aray%C3%BCz-T%C3%BCrk%C3%A7e%20%7C%20English-6b5d4d?style=for-the-badge)](README.md)
+
+**[Son Sürümü İndir (v1.0.0)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** &nbsp;·&nbsp; **[English Guide (README.md)](README.md)**
+
+</div>
 
 ---
 
-## İndirme (`v1.0.0`)
+## Academic Research IDE Nedir?
 
-Hazır kurulum paketleri **[GitHub Releases](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** sayfasında yayınlanır:
+Tez veya akademik makale yazarken onlarca sekme, PDF okuyucular, Zotero, ölçek tabloları için Excel ve uydurma kaynak üreten sohbet botları arasında boğulmak çok yaygındır.
 
-| Platform | Paket | Not |
+**Academic Research IDE tüm literatür tarama ve yazım sürecini tek, sakin ve yerel bir masaüstü uygulamasında toplar.** PDF'leriniz, notlarınız, projeleriniz ve taslaklarınız yalnızca kendi bilgisayarınızda saklanır — siz kendi API anahtarınızı bağlamadıkça hiçbir veriniz dışarı gönderilmez.
+
+> **Sıfır Halüsinasyon Kuralı:** Çıkarılan tüm ilişkiler, ölçekler, iddialar ve taslak denetim uyarıları **kendi PDF kütüphanenizdeki gerçek sayfa pasajlarına** bağlanır. Eksik istatistikler asla uydurulmaz.
+
+```mermaid
+flowchart LR
+    A["1. PDF veya Zotero Kütüphanesi Ekle"] --> B["2. Kavram, Boşluk & Ölçek Haritası Çıkar"]
+    B --> C["3. Taslak Yaz & PDF'lere Göre Denetle"]
+    C --> D["4. Word (.docx) veya LaTeX Dışa Aktar"]
+```
+
+---
+
+## 1. Adım — İndirme ve Kurulum (Terminal Gerekmez)
+
+**[GitHub Releases](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** sayfasını açın ve bilgisayarınıza uygun kurulum dosyasını indirin:
+
+| Bilgisayar | İndirilecek Dosya | Nasıl Kurulur? |
 |---|---|---|
-| **Windows (64-bit)** | `.exe` (NSIS Kurulumu) / `.msi` | Çift tıklayıp kurun (imzasız derlemede SmartScreen çıkarsa *Ek bilgi -> Yine de çalıştır*) |
-| **macOS (Apple Silicon M1–M4)** | `aarch64.dmg` | Uygulamalar'a sürükleyin (imzasızsa ilk açılışta sağ tık -> **Aç**) |
-| **macOS (Intel)** | `x64.dmg` | Uygulamalar'a sürükleyin (imzasızsa ilk açılışta sağ tık -> **Aç**) |
-| **Linux (64-bit)** | `.AppImage` / `.deb` | `chmod +x *.AppImage` veya `.deb` paketiyle kurun |
+| **Windows (64-bit)** | `Academic-Research-IDE_1.0.0_x64-setup.exe` *(veya `.msi`)* | Çift tıklayın ve kurulum sihirbazıyla kurun. |
+| **Mac — Apple Silicon (M1 / M2 / M3 / M4)** | `Academic-Research-IDE_1.0.0_aarch64.dmg` | `.dmg` dosyasını açıp uygulamayı **Uygulamalar**'a sürükleyin. |
+| **Mac — Intel** | `Academic-Research-IDE_1.0.0_x64.dmg` | `.dmg` dosyasını açıp uygulamayı **Uygulamalar**'a sürükleyin. |
+| **Linux (Ubuntu / Fedora / Arch)** | `.AppImage` veya `.deb` | `.AppImage` için *Çalıştırılabilir* izni verin veya `.deb` kurun. |
+
+> **Mac modelinizden emin değil misiniz?** Sol üstteki Elma menüsünden **Bu Mac Hakkında**'ya tıklayın. *Apple M1/M2/M3/M4* yazıyorsa `aarch64.dmg`, *Intel* yazıyorsa `x64.dmg` indirin.
+
+<details>
+<summary>İlk açılışta güvenlik uyarısı mı çıktı? (macOS Gatekeeper / Windows SmartScreen — 10 sn çözüm)</summary>
+
+Ücretsiz açık kaynak sürümler henüz ücretli Apple/Microsoft sertifikasıyla imzalanmadığı için işletim sistemi ilk çalıştırmada bir kez onay isteyebilir:
+- **macOS ("geliştiricisi doğrulanamadığı için açılamıyor"):** Uygulamalar klasöründe **Academic Research IDE** üzerine sağ tıklayın (veya `Ctrl` + tık) -> **Aç** deyin -> çıkan pencerede tekrar **Aç**'a basın *(veya Sistem Ayarları -> Gizlilik ve Güvenlik -> Yine de Aç)*.
+- **Windows ("Windows bilgisayarınızı korudu"):** **Ek bilgi** -> **Yine de çalıştır** bağlantısına tıklayın.
+
+</details>
 
 ---
 
-## 3 Adımda Hızlı Başlangıç
+## 2. Adım — İlk Açılışta Modunuzu Seçin
 
-1. **Kurulum Sihirbazından Modunuzu Seçin:**
-   - **Ücretsiz Yerel Yapay Zeka (Ollama):** Bilgisayardaki Ollama'yı otomatik algılar; terminal açmadan uygulama içinden tek tıkla model (ör. `qwen2.5:7b-instruct`) indirir.
-   - **Bulut API:** **OpenAI**, **Gemini**, **Groq** ve **OpenRouter** için hazır ayar şablonları.
-   - **Hızlı Kütüphane Modu (AI Yok):** Yapay zeka kurulumu yapmadan PDF okuma, tam metin arama, sayfa notları, `@atıf` ekleme ve Word/LaTeX dışa aktarım özelliklerini anında kullanın.
-2. **Makale Ekleyin veya 3 Makaleli Demoyu Yükleyin:**
-   - Programı 30 saniyede tanımak için sihirbazdaki **"3 Makaleli Demo Alanını Yükle"** düğmesine basın; veya yerel PDF seçin, arka plan izleme klasörü bağlayın ya da Zotero `.bib`/`.ris` dosyanızı bağlı PDF'leriyle birlikte tek adımda aktarın.
-3. **Analiz Edin, Denetleyin ve Yayınlayın:**
-   - **Genel Bakış Paneli**, **Nedensel & Nöronal Literatür Haritası**, **Ölçek & Yöntem Matrisi** (tek tık APA 7 tablosu) ve **Taslak Editörü & Denetçisi** üzerinden kanıtlı makale taslakları oluşturup `.docx` / `.tex` çıktısı alın.
+Uygulama ilk açıldığında sizi terminal kullanmadan çalışan **3 seçenekli Kurulum Sihirbazı** karşılar (istediğiniz zaman **Ayarlar**'dan değiştirebilirsiniz):
+
+| Mod | Kime Uygun? | İnternet / Ücret Gerekir mi? |
+|---|---|---|
+| **1. Ücretsiz Yerel AI (Ollama)** | PDF'lerden değişken, ölçek ve bulguları bilgisayarınızda tamamen gizli çıkarmak için. | **Ücretsiz & Çevrimdışı.** Ollama'yı otomatik tanır ve modeli (ör. `qwen2.5:7b-instruct`) uygulama içinden tek tıkla indirir. |
+| **2. Bulut AI (API Anahtarı)** | Daha hafif bilgisayarlarda kendi API anahtarınızla hızlı analiz için. | **Yalnızca API anahtarı.** **OpenAI**, **Gemini**, **Groq** ve **OpenRouter** hazır şablonlarıyla tek tıkla ayarlanır. |
+| **3. Hızlı Kütüphane Modu (AI Yok)** | Yapay zeka kurmadan PDF okuma, not alma, arama, Zotero aktarımı, `@atıf` ve Word/LaTeX çıktısı için. | **Sıfır kurulum, %100 çevrimdışı.** İsterseniz sonradan tek tıkla AI analizine geçebilirsiniz. |
+
+> **Kendi makalelerinizi yüklemeden önce denemek ister misiniz?** Kurulum Sihirbazındaki **"3 Makaleli Demo Alanını Yükle"** düğmesine basın; 3 makaleli, çelişki, araştırma boşluğu, ölçekler ve örnek taslak içeren hazır bir proje 1 saniyede açılsın.
 
 ---
 
-## Öne Çıkan Özellikler (`v1.0.0`)
+## 3. Adım — 4 Ana Çalışma Alanını Keşfedin
 
-- **Sıfır Halüsinasyon & Kanıt Bağı:** Tüm bulgu, ilişki ve iddialar yerel PDF sayfalarına dayandırılır; uydurma DOI veya kaynak üretilmez.
-- **Projeler & PRISMA 2020 Eleme:** Çoklu çalışma alanları (`Dahil`, `Kararsız`, `Dışlandı` nedenleriyle) ve otomatik PRISMA yöntem özeti.
-- **Nöron Haritası & Forest Plot Meta-Analiz:** `Nedensel` ve `Nöron Haritası` görünümleri, LanceDB anlamsal köprüler, 1/2 adımlı ego-ağ, SVG/Mermaid dışa aktarım ve kenar bazlı Forest Plot meta-analiz kartı.
-- **Çoklu Atıf Stilleri & Yayın Çıktısı:** **APA 7, IEEE, Chicago, MLA ve Vancouver** biçimlerinde satır içi `@atıf` otomatik tamamlama, `.docx`, `.tex` ve LaTeX `.zip` paket çıktısı.
-- **Masaüstü Konforu & Veri Güvenliği:** İşletim sistemine özgü doğal dosya/klasör seçiciler, opsiyonel yerel `tesseract` OCR ve taranmış PDF saklama, arka plan izleme klasörü, 5.5 sn **Geri Al (Undo)** bildirimleri, tek tık `.zip` yedekleme/geri yükleme ve uygulama içi sürüm güncelleme bildirimi.
+- **Genel Bakış Paneli (`Ctrl/Cmd + 4`):** Proje istatistikleri, kanıt dayanak oranı, yıllara göre yayın grafiği, kullanılan yöntemler ve öncelikli araştırma boşlukları.
+- **Kavram, Çelişki & Nöron Haritası (`Ctrl/Cmd + 1`):** Yapılandırılmış **Nedensel Harita** ile **Nöronal Literatür Haritası** arasında geçiş yapın; 1/2 adımlı ego-ağ gezin, seçili ilişkide **Forest Plot meta-analizini** görün, boşluklar için hipotez taslağı üretin veya `.svg` / `.mmd` indirin.
+- **Ölçek & Yöntem Matrisi (`Ctrl/Cmd + 2`):** Ölçekleri Cronbach $\alpha$, örneklem büyüklüğü, yıl veya istatistiksel yönteme göre filtreleyin; tek tıkla **APA 7 tablosu** (Word/HTML, Markdown, LaTeX) veya `.csv` kopyalayın.
+- **Taslak Editörü, Denetçi & Yayın Çıktısı (`Ctrl/Cmd + 3`):** Yazarken `@` tuşuyla kanıtlı atıf ekleyin, paragrafınızı **Hızlı veya Derin Kanıt Denetçisi** ile kontrol edin, stilinize uygun yeniden yazım alın ve **APA 7, IEEE, Chicago, MLA veya Vancouver** formatında **`.docx` (Word)**, **`.tex`** ya da **LaTeX `.zip`** indirin.
+
+### Günlük Konfor & Veri Güvenliği
+- **Zotero Geçişi:** `.bib` / `.ris` dosyalarını bağlı yerel PDF'leriyle birlikte tek adımda aktarın.
+- **Taranmış PDF Desteği:** Bilgisayarda `tesseract` varsa otomatik OCR dener; yoksa tek tık **"Taranmış PDF'i Kütüphaneye Kaydet"** ile okuma ve not alma için saklar.
+- **Otomatik İzleme Klasörü:** Belirlediğiniz klasöre attığınız PDF'leri uygulama açıkken arka planda otomatik işler.
+- **Tek Tık `.zip` Yedekleme & Geri Yükleme:** Veritabanınızı, PDF'lerinizi ve dizininizi API anahtarı sızdırmadan tek dosyada yedekleyin ve başka bilgisayara taşıyın.
+- **Sürükle-Bırak Proje Atama & 5.5 Sn Geri Al:** Makaleleri sürükleyip proje etiketine bırakın; silinen not ve taslakları 5.5 saniye içinde **Geri Al** ile kurtarın (`?` ile tüm kısayolları açabilirsiniz).
+
+---
+
+## Sık Sorulan Sorular (SSS)
+
+- **Yayınlanmamış makale veya tezlerim bir sunucuya gönderiliyor mu?**  
+  Hayır. Tüm verileriniz kendi diskinizdeki SQLite + LanceDB veritabanında saklanır. Dış bağlantı yalnızca siz Bulut AI anahtarı girerseniz, DOI aratırsanız veya **Güncellemeleri Denetle** düğmesine basarsanız kurulur.
+- **Dili İngilizce ↔ Türkçe değiştirebilir miyim?**  
+  Evet — sağ üstteki **EN / TR** seçicisinden programı kapatmadan anında değiştirebilirsiniz.
+- **Çalışmalarımı yeni bilgisayara nasıl taşırım?**  
+  Eski bilgisayarda **Ayarlar -> Yedeği İndir (.zip)**, yeni bilgisayarda **Yedekten Geri Yükle...** seçeneğini kullanın; tüm PDF yolları otomatik güncellenir.
+- **Açılışta bir sorun olursa ne yapmalıyım?**  
+  Hata ekranındaki **Tanı Raporunu Kopyala** düğmesine basıp raporu [Hata Bildirimi şablonumuzla](.github/ISSUE_TEMPLATE/bug_report.md) paylaşabilirsiniz.
 
 ---
 
 <details>
-<summary>Geliştiriciler İçin — Kaynak Koddan Derleme</summary>
+<summary>Geliştiriciler İçin — Kaynak Koddan Derleme & Testler</summary>
 
 ### Gereksinimler
-- Python **3.12+**
+- Python **3.12+** (`venv` / `uv`)
 - Node.js **20+** & `npm`
-- Rust araç zinciri + Tauri v2 sistem kütüphaneleri
+- Rust araç zinciri ve [Tauri v2 sistem paketleri](https://v2.tauri.app/start/prerequisites/)
 
-### Geliştirme ve Doğrulama Komutları
+### Yerel Doğrulama Komutları
 ```bash
-# 1. Arka uç
+# Arka uç testleri (56 test, %100 çevrimdışı)
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e . && pip install pytest pytest-asyncio pyinstaller
+pytest -q
 
-# 2. Ön yüz
+# Ön yüz test ve derleme kontrolleri
 cd ..
 npm ci
+npm run typecheck && npm run test && npm run build
 
-# 3. Tüm test ve derleme kapıları
-cd backend && .venv/bin/pytest -q
-cd .. && npm run typecheck && npm run test && npm run build
+# Sidecar + masaüstü derleme
+npm run build:sidecar
+npm run smoke:sidecar
 cd src-tauri && cargo check
 ```
 
-### Sidecar + Kurulum Paketi Derleme
-```bash
-npm run build:sidecar
-npm run smoke:sidecar
-npm run tauri build
-```
-
-Sürüm etiketleme ve opsiyonel Apple/Windows kod imzalama adımları için [docs/RELEASE_AND_SIGNING.md](docs/RELEASE_AND_SIGNING.md) dosyasına bakın.
+Otomatik sürüm derleme ve kod imzalama ayrıntıları için [docs/RELEASE_AND_SIGNING.md](docs/RELEASE_AND_SIGNING.md) dosyasına bakın.
 
 </details>
