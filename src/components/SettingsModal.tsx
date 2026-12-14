@@ -103,6 +103,7 @@ export function SettingsModal() {
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
   const [updateStatus, setUpdateStatus] = useState<UpdateCheckResponse | null>(null);
+  const [activeSection, setActiveSection] = useState<"general" | "watch" | "backup">("general");
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -112,6 +113,7 @@ export function SettingsModal() {
       setBackupNotice(null);
       setBackupError(null);
       setUpdateStatus(null);
+      setActiveSection("general");
     }
   }, [isOpen]);
 
@@ -347,38 +349,69 @@ export function SettingsModal() {
         : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-      <div className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3.5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1e1912]/40 p-4 backdrop-blur-[1px]">
+      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#dfd5c3] bg-[#faf6ee] shadow-xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-[#dfd5c3] px-5 py-3.5">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="font-academic text-base font-semibold text-slate-900">{t("settings.title")}</h2>
-              <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700">
+              <h2 className="font-academic text-base font-semibold text-[#2b241b]">{t("settings.title")}</h2>
+              <span className="rounded-full border border-[#dfc088] bg-[#f7ebd4] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#7b460c]">
                 v{APP_VERSION}
               </span>
             </div>
-            <p className="mt-0.5 text-xs text-slate-500">{t("settings.subtitle")}</p>
+            <p className="mt-0.5 text-xs text-[#746653]">{t("settings.subtitle")}</p>
           </div>
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1.5 text-[#746653] hover:bg-[#efe7d8] hover:text-[#2b241b]"
             aria-label={t("common.close")}
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
+        {/* 3 Sekmeli Ayarlar Çubuğu */}
+        <div className="shrink-0 border-b border-[#dfd5c3] bg-[#f3ece0]/75 px-5 py-2">
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#efe7d8] p-1 text-xs font-medium">
+            {(
+              [
+                { id: "general", labelKey: "settings.tab.general" },
+                { id: "watch", labelKey: "settings.tab.watch" },
+                { id: "backup", labelKey: "settings.tab.backup" },
+              ] as const
+            ).map((tab) => {
+              const active = activeSection === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveSection(tab.id)}
+                  className={`rounded-lg px-3 py-1.5 transition ${
+                    active
+                      ? "bg-[#faf6ee] text-[#7b460c] shadow-xs"
+                      : "text-[#5f5242] hover:text-[#2b241b]"
+                  }`}
+                >
+                  {t(tab.labelKey)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {configQuery.isLoading ? (
-            <div className="flex items-center gap-2 py-8 text-sm text-slate-500">
-              <Loader2 className="h-4 w-4 animate-spin" />
+            <div className="flex items-center gap-2 py-8 text-sm text-[#746653]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#935711]" />
               {t("settings.loading")}
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
+              {activeSection === "general" && (
+                <>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#dfd5c3] bg-[#f3ece0]/75 px-3 py-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -386,32 +419,32 @@ export function SettingsModal() {
                       setOpen(false);
                       setOnboardingOpen(true);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#dfd5c3] bg-[#faf6ee] px-2.5 py-1 text-xs font-medium text-[#4c4134] hover:bg-[#efe7d8]"
                   >
-                    <Wand2 className="h-3.5 w-3.5 text-indigo-600" />
+                    <Wand2 className="h-3.5 w-3.5 text-[#935711]" />
                     {t("settings.openWizardBtn")}
                   </button>
                   <button
                     type="button"
                     disabled={seedDemoMutation.isPending}
                     onClick={() => seedDemoMutation.mutate()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#dfd5c3] bg-[#faf6ee] px-2.5 py-1 text-xs font-medium text-[#4c4134] hover:bg-[#efe7d8] disabled:opacity-50"
                   >
                     {seedDemoMutation.isPending ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                      <Sparkles className="h-3.5 w-3.5 text-[#935711]" />
                     )}
                     {t("settings.seedDemoBtn")}
                   </button>
                 </div>
 
-                <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                <label className="flex items-center gap-2 text-xs font-medium text-[#4c4134]">
                   <span>{t("settings.aiModeLabel")}</span>
                   <select
                     value={aiMode}
                     onChange={(e) => setAiMode(e.target.value as AiMode)}
-                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="rounded-lg border border-[#cfc2ac] bg-[#faf6ee] px-2 py-1 text-xs text-[#2b241b] focus:border-[#935711] focus:outline-none"
                   >
                     <option value="ai">{t("settings.aiModeAi")}</option>
                     <option value="library_only">{t("settings.aiModeLibrary")}</option>
@@ -420,24 +453,24 @@ export function SettingsModal() {
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <label className="block text-xs font-medium text-slate-700">
+                <label className="block text-xs font-medium text-[#4c4134]">
                   {t("settings.uiLanguage")}
                   <select
                     value={uiLocale}
                     onChange={(e) => setUiLocale(e.target.value as UiLocale)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="mt-1.5 w-full rounded-lg border border-[#cfc2ac] bg-[#fcf9f3] px-2.5 py-2 text-sm text-[#2b241b] focus:border-[#935711] focus:outline-none"
                   >
                     <option value="en">English (EN)</option>
                     <option value="tr">Türkçe (TR)</option>
                   </select>
                 </label>
 
-                <label className="block text-xs font-medium text-slate-700">
+                <label className="block text-xs font-medium text-[#4c4134]">
                   {t("settings.llmProvider")}
                   <select
                     value={llmProvider}
                     onChange={(e) => handleProviderChange(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="mt-1.5 w-full rounded-lg border border-[#cfc2ac] bg-[#fcf9f3] px-2.5 py-2 text-sm text-[#2b241b] focus:border-[#935711] focus:outline-none"
                   >
                     <option value="ollama">{t("settings.provider.ollama")}</option>
                     <option value="lm_studio">{t("settings.provider.lmStudio")}</option>
@@ -445,19 +478,19 @@ export function SettingsModal() {
                   </select>
                 </label>
 
-                <label className="block text-xs font-medium text-slate-700">
+                <label className="block text-xs font-medium text-[#4c4134]">
                   {t("settings.llmModel")}
                   <input
                     type="text"
                     value={llmModel}
                     onChange={(e) => setLlmModel(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-[#cfc2ac] bg-[#fcf9f3] px-2.5 py-2 text-sm text-[#2b241b] focus:border-[#935711] focus:outline-none"
                     required
                   />
                 </label>
               </div>
 
-              <div className="block text-xs font-medium text-slate-700">
+              <div className="block text-xs font-medium text-[#4c4134]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="settings-llm-base-url">{t("settings.llmBaseUrl")}</label>
                   <div className="flex flex-wrap items-center gap-1">
@@ -471,7 +504,7 @@ export function SettingsModal() {
                           setLlmModel(preset.model);
                           setTestResult(null);
                         }}
-                        className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100"
+                        className="rounded-md border border-[#dfd5c3] bg-[#f3ece0] px-2 py-0.5 text-[10px] font-medium text-[#4c4134] hover:bg-[#efe7d8]"
                       >
                         {preset.label}
                       </button>
@@ -483,16 +516,16 @@ export function SettingsModal() {
                   type="url"
                   value={llmBaseUrl}
                   onChange={(e) => setLlmBaseUrl(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-[#cfc2ac] bg-[#fcf9f3] px-2.5 py-2 font-mono text-xs text-[#2b241b] focus:border-[#935711] focus:outline-none"
                   required
                 />
               </div>
 
-              <label className="block text-xs font-medium text-slate-700">
+              <label className="block text-xs font-medium text-[#4c4134]">
                 <span className="flex items-center justify-between">
                   <span>{t("settings.apiKeyLabel")}</span>
                   {configQuery.data?.has_api_key && (
-                    <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
+                    <span className="inline-flex items-center gap-1 rounded bg-[#efe7d8] px-1.5 py-0.5 font-mono text-[11px] text-[#5f5242]">
                       <KeyRound className="h-3 w-3" />
                       {configQuery.data.llm_api_key_masked}
                     </span>
@@ -503,64 +536,67 @@ export function SettingsModal() {
                   value={llmApiKey}
                   onChange={(e) => setLlmApiKey(e.target.value)}
                   placeholder={t("settings.apiKeyPlaceholder")}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-[#cfc2ac] bg-[#fcf9f3] px-2.5 py-2 text-sm text-[#2b241b] focus:border-[#935711] focus:outline-none"
                 />
               </label>
 
-              <div className="border-t border-slate-200 pt-3">
-                <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  {t("settings.embeddingSection")}
-                </div>
-                <div className="grid grid-cols-3 gap-3">
-                  <label className="block text-xs font-medium text-slate-700">
+              <details className="rounded-xl border border-[#dfd5c3] bg-[#f3ece0]/60 px-3.5 py-2.5">
+                <summary className="cursor-pointer select-none text-xs font-semibold text-[#4c4134]">
+                  {t("settings.advancedEmbeddingToggle")}
+                </summary>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <label className="block text-xs font-medium text-[#4c4134]">
                     {t("settings.embeddingProvider")}
                     <select
                       value={embeddingProvider}
                       onChange={(e) => setEmbeddingProvider(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      className="mt-1 w-full rounded-lg border border-[#cfc2ac] bg-[#fcf9f3] px-2.5 py-2 text-sm text-[#2b241b] focus:border-[#935711] focus:outline-none"
                     >
                       <option value="openai_compatible">{t("settings.embeddingProvider.openaiCompatible")}</option>
                       <option value="local_hash">{t("settings.embeddingProvider.localHash")}</option>
                     </select>
                   </label>
 
-                  <label className="block text-xs font-medium text-slate-700">
+                  <label className="block text-xs font-medium text-[#4c4134]">
                     {t("settings.embeddingModel")}
                     <input
                       type="text"
                       value={embeddingModel}
                       onChange={(e) => setEmbeddingModel(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      className="mt-1 w-full rounded-lg border border-[#cfc2ac] bg-[#fcf9f3] px-2.5 py-2 text-sm text-[#2b241b] focus:border-[#935711] focus:outline-none"
                     />
                   </label>
 
-                  <label className="block text-xs font-medium text-slate-700">
+                  <label className="block text-xs font-medium text-[#4c4134]">
                     {t("settings.embeddingDim")}
                     <input
                       type="number"
                       min={64}
                       value={embeddingDim}
                       onChange={(e) => setEmbeddingDim(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      className="mt-1 w-full rounded-lg border border-[#cfc2ac] bg-[#fcf9f3] px-2.5 py-2 text-sm tabular-nums text-[#2b241b] focus:border-[#935711] focus:outline-none"
                     />
                   </label>
                 </div>
 
-                <label className="mt-2.5 block text-xs font-medium text-slate-700">
+                <label className="mt-2.5 block text-xs font-medium text-[#4c4134]">
                   {t("settings.embeddingBaseUrl")}
                   <input
                     type="text"
                     value={embeddingBaseUrl}
                     onChange={(e) => setEmbeddingBaseUrl(e.target.value)}
                     placeholder="http://127.0.0.1:11434/v1"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-[#cfc2ac] bg-[#fcf9f3] px-2.5 py-2 font-mono text-xs text-[#2b241b] focus:border-[#935711] focus:outline-none"
                   />
                 </label>
-              </div>
+              </details>
+                </>
+              )}
 
-              <div className="border-t border-slate-200 pt-3">
+              {activeSection === "watch" && (
+              <div>
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="text-xs font-semibold text-slate-800">
+                  <div className="text-xs font-semibold text-[#2b241b]">
                     {t("settings.watchFolderTitle")}
                   </div>
                   <button
@@ -570,18 +606,18 @@ export function SettingsModal() {
                       watchScanMutation.mutate();
                     }}
                     disabled={!watchFolderPath.trim() || watchScanMutation.isPending}
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#dfd5c3] bg-[#fcf9f3] px-2.5 py-1 text-[11px] font-medium text-[#4c4134] hover:bg-[#f3ece0] disabled:opacity-50"
                   >
                     {watchScanMutation.isPending ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
                     ) : (
-                      <FolderSearch className="h-3 w-3 text-indigo-600" />
+                      <FolderSearch className="h-3 w-3 text-[#935711]" />
                     )}
                     <span>{t("settings.watchFolderScanBtn")}</span>
                   </button>
                 </div>
 
-                <div className="block text-xs font-medium text-slate-700">
+                <div className="block text-xs font-medium text-[#4c4134]">
                   <label htmlFor="settings-watch-folder-path">{t("settings.watchFolderPathLabel")}</label>
                   <div className="mt-1 flex items-center gap-2">
                     <input
@@ -590,36 +626,36 @@ export function SettingsModal() {
                       value={watchFolderPath}
                       onChange={(e) => setWatchFolderPath(e.target.value)}
                       placeholder={t("settings.watchFolderPathPlaceholder")}
-                      className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      className="min-w-0 flex-1 rounded-lg border border-[#cfc2ac] bg-[#fcf9f3] px-2.5 py-1.5 font-mono text-xs text-[#2b241b] focus:border-[#935711] focus:outline-none"
                     />
                     {isTauriDesktop() && (
                       <button
                         type="button"
                         onClick={() => void handleBrowseWatchFolder()}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#cfc2ac] bg-[#fcf9f3] px-2.5 py-1.5 text-xs font-medium text-[#4c4134] hover:bg-[#f3ece0]"
                       >
-                        <FolderOpen className="h-3.5 w-3.5 text-amber-700" />
+                        <FolderOpen className="h-3.5 w-3.5 text-[#935711]" />
                         <span>{t("settings.watchFolderBrowseBtn")}</span>
                       </button>
                     )}
                   </div>
                 </div>
 
-                <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  <label className="flex items-start gap-2 text-xs text-slate-700 sm:col-span-2">
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <label className="flex items-start gap-2 text-xs text-[#4c4134] sm:col-span-2">
                     <input
                       type="checkbox"
                       checked={watchFolderEnabled}
                       onChange={(e) => setWatchFolderEnabled(e.target.checked)}
-                      className="mt-0.5 rounded border-slate-300 accent-amber-700"
+                      className="mt-0.5 rounded border-[#cfc2ac] accent-[#935711]"
                     />
                     <span>
                       <span className="block font-medium">{t("settings.watchFolderEnabled")}</span>
-                      <span className="block text-[11px] text-slate-500">{t("settings.watchFolderAutoDesc")}</span>
+                      <span className="block text-[11px] text-[#746653]">{t("settings.watchFolderAutoDesc")}</span>
                     </span>
                   </label>
 
-                  <label className="block text-xs font-medium text-slate-700">
+                  <label className="block text-xs font-medium text-[#4c4134]">
                     {t("settings.watchFolderIntervalLabel")}
                     <input
                       type="number"
@@ -627,13 +663,13 @@ export function SettingsModal() {
                       max={3600}
                       value={watchFolderIntervalSec}
                       onChange={(e) => setWatchFolderIntervalSec(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      className="mt-1 w-full rounded-lg border border-[#cfc2ac] bg-[#fcf9f3] px-2.5 py-1 text-xs tabular-nums text-[#2b241b] focus:border-[#935711] focus:outline-none"
                     />
                   </label>
                 </div>
 
                 {watchStatusQuery.data && (
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-[11px] text-slate-600">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#dfd5c3] bg-[#f3ece0]/75 px-3 py-2 text-[11px] text-[#5f5242]">
                     <span className="inline-flex items-center gap-1.5 font-medium">
                       <span
                         className={`h-2 w-2 rounded-full ${
@@ -645,7 +681,7 @@ export function SettingsModal() {
                         : t("settings.watchFolderStatusIdle")}
                     </span>
                     {watchStatusQuery.data.last_scan_at && (
-                      <span className="font-mono text-[10px] text-slate-500">
+                      <span className="font-mono text-[10px] text-[#746653]">
                         {t("settings.watchFolderLastScan", {
                           time: watchStatusQuery.data.last_scan_at.replace("T", " ").replace("Z", " UTC"),
                         })}
@@ -655,26 +691,27 @@ export function SettingsModal() {
                 )}
 
                 {watchScanNotice && (
-                  <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] text-emerald-800">
+                  <div className="mt-2.5 rounded-xl border border-[#bad2b5] bg-[#ebf2ea] px-3 py-2 text-[11px] text-[#1d4229]">
                     {watchScanNotice}
                   </div>
                 )}
               </div>
+              )}
 
-              {/* Portable Workspace Backup & Restore (.zip) */}
-              <div className="border-t border-slate-200 pt-3">
+              {activeSection === "backup" && (
+              <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                      <HardDrive className="h-3.5 w-3.5 text-amber-700" />
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#2b241b]">
+                      <HardDrive className="h-3.5 w-3.5 text-[#935711]" />
                       <span>{t("settings.backupTitle")}</span>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-slate-500">{t("settings.backupSubtitle")}</p>
+                    <p className="mt-0.5 text-[11px] text-[#746653]">{t("settings.backupSubtitle")}</p>
                   </div>
                 </div>
 
                 {backupSummaryQuery.data && (
-                  <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-[11px] text-slate-700">
+                  <div className="mt-2.5 rounded-xl border border-[#dfd5c3] bg-[#f3ece0]/75 px-3 py-2 text-[11px] text-[#4c4134]">
                     {t("settings.backupSummary", {
                       papers: backupSummaryQuery.data.paper_count,
                       projects: backupSummaryQuery.data.project_count,
@@ -685,17 +722,17 @@ export function SettingsModal() {
                   </div>
                 )}
 
-                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <div className="mt-3 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={backupBusy !== null}
                     onClick={() => void handleDownloadBackup()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#cfc2ac] bg-[#fcf9f3] px-3 py-1.5 text-xs font-medium text-[#4c4134] hover:bg-[#f3ece0] disabled:opacity-50"
                   >
                     {backupBusy === "download" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Download className="h-3.5 w-3.5 text-indigo-600" />
+                      <Download className="h-3.5 w-3.5 text-[#935711]" />
                     )}
                     <span>
                       {backupBusy === "download"
@@ -715,12 +752,12 @@ export function SettingsModal() {
                     type="button"
                     disabled={backupBusy !== null}
                     onClick={() => restoreInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#cfc2ac] bg-[#fcf9f3] px-3 py-1.5 text-xs font-medium text-[#4c4134] hover:bg-[#f3ece0] disabled:opacity-50"
                   >
                     {backupBusy === "restore" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Upload className="h-3.5 w-3.5 text-amber-700" />
+                      <Upload className="h-3.5 w-3.5 text-[#935711]" />
                     )}
                     <span>
                       {backupBusy === "restore"
@@ -731,7 +768,7 @@ export function SettingsModal() {
                 </div>
 
                 {pendingRestoreFile && (
-                  <div className="mt-2.5 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950">
+                  <div className="mt-2.5 rounded-xl border border-[#e7c87e] bg-[#faf0d7] p-3 text-xs text-[#4c2f09]">
                     <p className="leading-snug">
                       {t("settings.backupRestoreConfirm", { name: pendingRestoreFile.name })}
                     </p>
@@ -739,7 +776,7 @@ export function SettingsModal() {
                       <button
                         type="button"
                         onClick={() => setPendingRestoreFile(null)}
-                        className="rounded border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                        className="rounded-lg border border-[#e7c87e] bg-[#faf6ee] px-2.5 py-1 text-[11px] font-medium text-[#4c4134] hover:bg-[#f3ece0]"
                       >
                         {t("common.cancel")}
                       </button>
@@ -747,7 +784,7 @@ export function SettingsModal() {
                         type="button"
                         disabled={backupBusy !== null}
                         onClick={() => void handleConfirmRestore()}
-                        className="rounded bg-amber-700 px-3 py-1 text-[11px] font-semibold text-white hover:bg-amber-800 disabled:opacity-50"
+                        className="rounded-lg bg-[#935711] px-3 py-1 text-[11px] font-semibold text-[#fffdf8] hover:bg-[#7b460c] disabled:opacity-50"
                       >
                         {t("settings.backupRestoreBtn")}
                       </button>
@@ -756,83 +793,93 @@ export function SettingsModal() {
                 )}
 
                 {backupNotice && (
-                  <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] text-emerald-800">
+                  <div className="mt-2.5 rounded-xl border border-[#bad2b5] bg-[#ebf2ea] px-3 py-2 text-[11px] text-[#1d4229]">
                     {backupNotice}
                   </div>
                 )}
                 {backupError && (
-                  <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-800">
+                  <div className="mt-2.5 rounded-xl border border-[#dfb3aa] bg-[#f7e9e6] px-3 py-2 text-[11px] text-[#6e2018]">
                     {backupError}
                   </div>
                 )}
+              </div>
+              )}
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5">
-                  <button
-                    type="button"
-                    disabled={updateCheckMutation.isPending}
-                    onClick={() => updateCheckMutation.mutate()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 text-amber-700 ${
-                        updateCheckMutation.isPending ? "animate-spin" : ""
-                      }`}
-                    />
-                    <span>
-                      {updateCheckMutation.isPending
-                        ? t("settings.checkingUpdates")
-                        : t("settings.checkUpdatesBtn")}
-                    </span>
-                  </button>
+              {/* Her sekmeden erişilebilir sürüm güncelleme denetimi */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#dfd5c3] bg-[#f3ece0]/60 px-3 py-2">
+                <button
+                  type="button"
+                  disabled={updateCheckMutation.isPending}
+                  onClick={() => updateCheckMutation.mutate()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#cfc2ac] bg-[#faf6ee] px-2.5 py-1 text-xs font-medium text-[#4c4134] hover:bg-[#efe7d8] disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 text-[#935711] ${
+                      updateCheckMutation.isPending ? "animate-spin" : ""
+                    }`}
+                  />
+                  <span>
+                    {updateCheckMutation.isPending
+                      ? t("settings.checkingUpdates")
+                      : t("settings.checkUpdatesBtn")}
+                  </span>
+                </button>
 
-                  {updateStatus && (
-                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                      {updateStatus.update_available && updateStatus.latest_version ? (
-                        <>
-                          <span className="font-medium text-amber-900">
-                            {t("settings.updateAvailable", { version: updateStatus.latest_version })}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void openExternalUrl(
-                                updateStatus.download_url ??
-                                  updateStatus.release_url ??
-                                  "https://github.com/ArdaTkn/academic-research-ide/releases/latest",
-                              )
-                            }
-                            className="inline-flex items-center gap-1 rounded-md bg-amber-700 px-2 py-0.5 font-semibold text-white hover:bg-amber-800"
-                          >
-                            <span>{t("settings.updateDownloadBtn")}</span>
-                            <ExternalLink className="h-3 w-3" />
-                          </button>
-                        </>
-                      ) : updateStatus.checked ? (
-                        <span className="text-emerald-700">
-                          {t("settings.updateUpToDate", { version: updateStatus.current_version })}
+                {updateStatus ? (
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    {updateStatus.update_available && updateStatus.latest_version ? (
+                      <>
+                        <span className="font-medium text-[#613d0b]">
+                          {t("settings.updateAvailable", { version: updateStatus.latest_version })}
                         </span>
-                      ) : (
-                        <span className="text-slate-500">{t("settings.updateCheckOffline")}</span>
-                      )}
-                    </div>
-                  )}
-                </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void openExternalUrl(
+                              updateStatus.download_url ??
+                                updateStatus.release_url ??
+                                "https://github.com/ArdaTkn/academic-research-ide/releases/latest",
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-md bg-[#935711] px-2 py-0.5 font-semibold text-[#fffdf8] hover:bg-[#7b460c]"
+                        >
+                          <span>{t("settings.updateDownloadBtn")}</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </button>
+                      </>
+                    ) : updateStatus.checked ? (
+                      <span className="text-[#245233]">
+                        {t("settings.updateUpToDate", { version: updateStatus.current_version })}
+                      </span>
+                    ) : (
+                      <span className="text-[#746653]">{t("settings.updateCheckOffline")}</span>
+                    )}
+                  </div>
+                ) : (
+                  <span
+                    className="font-mono text-[11px] text-[#746653]"
+                    title={t("settings.versionInfo")}
+                  >
+                    {t("settings.frontendVersion")} v{APP_VERSION} · {t("settings.backendVersion")} v
+                    {cachedHealth?.version ?? APP_VERSION}
+                  </span>
+                )}
               </div>
             </>
           )}
 
           {errorMessage && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+            <div className="rounded-xl border border-[#dfb3aa] bg-[#f7e9e6] px-3 py-2 text-xs text-[#6e2018]">
               {errorMessage}
             </div>
           )}
           {saveNotice && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+            <div className="rounded-xl border border-[#bad2b5] bg-[#ebf2ea] px-3 py-2 text-xs text-[#1d4229]">
               {saveNotice}
             </div>
           )}
           {testMutation.isError && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+            <div className="rounded-xl border border-[#dfb3aa] bg-[#f7e9e6] px-3 py-2 text-xs text-[#6e2018]">
               {testMutation.error instanceof ApiClientError
                 ? `${testMutation.error.error_code}: ${testMutation.error.message}`
                 : t("err.backendUnreachable")}
@@ -840,15 +887,15 @@ export function SettingsModal() {
           )}
           {testResult && (
             <div
-              className={`space-y-2 rounded-lg border px-3 py-2.5 text-xs ${
+              className={`space-y-2 rounded-xl border px-3 py-2.5 text-xs ${
                 testResult.ok
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                  : "border-rose-200 bg-rose-50 text-rose-800"
+                  ? "border-[#bad2b5] bg-[#ebf2ea] text-[#1d4229]"
+                  : "border-[#dfb3aa] bg-[#f7e9e6] text-[#6e2018]"
               }`}
             >
               <div className="font-medium">{testResult.message}</div>
               {testResult.ok && testResult.model_found === false && llmModel.trim() && (
-                <div className="text-[11px] text-amber-800">
+                <div className="text-[11px] text-[#774b0d]">
                   {t("settings.modelNotInList", { model: llmModel.trim() })}
                 </div>
               )}
@@ -867,8 +914,8 @@ export function SettingsModal() {
                           onClick={() => setLlmModel(modelId)}
                           className={`rounded border px-2 py-0.5 font-mono text-[11px] transition ${
                             active
-                              ? "border-indigo-400 bg-indigo-100 font-semibold text-indigo-800"
-                              : "border-emerald-300 bg-white text-slate-800 hover:border-indigo-300"
+                              ? "border-[#b88132] bg-[#f7ebd4] font-semibold text-[#7b460c]"
+                              : "border-[#91b58b] bg-[#faf6ee] text-[#2b241b] hover:border-[#b88132]"
                           }`}
                         >
                           {modelId}
@@ -883,7 +930,7 @@ export function SettingsModal() {
 
           </div>
 
-          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/60 px-5 py-3">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#dfd5c3] bg-[#f3ece0]/70 px-5 py-3">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
@@ -892,38 +939,31 @@ export function SettingsModal() {
                   testMutation.mutate();
                 }}
                 disabled={testMutation.isPending || configQuery.isLoading || !llmBaseUrl.trim()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#dfd5c3] bg-[#faf6ee] px-3 py-2 text-xs font-medium text-[#4c4134] hover:bg-[#efe7d8] disabled:opacity-60"
               >
                 {testMutation.isPending ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Activity className="h-3.5 w-3.5 text-indigo-600" />
+                  <Activity className="h-3.5 w-3.5 text-[#935711]" />
                 )}
                 <span>
                   {testMutation.isPending ? t("settings.testingConnection") : t("settings.testConnection")}
                 </span>
               </button>
-              <span
-                className="hidden font-mono text-[11px] text-slate-500 sm:inline"
-                title={t("settings.versionInfo")}
-              >
-                {t("settings.frontendVersion")} v{APP_VERSION} · {t("settings.backendVersion")} v
-                {cachedHealth?.version ?? APP_VERSION}
-              </span>
             </div>
 
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-[#dfd5c3] px-3.5 py-2 text-xs font-medium text-[#4c4134] hover:bg-[#efe7d8]"
               >
                 {t("common.close")}
               </button>
               <button
                 type="submit"
                 disabled={mutation.isPending || configQuery.isLoading}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white shadow-xs hover:bg-indigo-700 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#935711] px-4 py-2 text-xs font-medium text-[#fffdf8] shadow-xs hover:bg-[#7b460c] disabled:opacity-60"
               >
                 {mutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
                 <span>{t("common.save")}</span>

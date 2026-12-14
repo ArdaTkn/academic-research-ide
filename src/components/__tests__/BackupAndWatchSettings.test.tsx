@@ -128,13 +128,16 @@ describe("Backup, Restore & Background Watch Settings (v0.8.0)", () => {
       </>,
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Watch Folder" }));
     expect(await screen.findByText("Auto-watching every 15s")).toBeInTheDocument();
-    expect(
-      await screen.findByText("3 papers · 1 projects · 1 drafts · 3 PDFs (2.0 MB)"),
-    ).toBeInTheDocument();
 
     const intervalInput = screen.getByLabelText("Scan Interval (sec)") as HTMLInputElement;
     expect(intervalInput.value).toBe("15");
+
+    fireEvent.click(screen.getByRole("button", { name: "Backup & Data" }));
+    expect(
+      await screen.findByText("3 papers · 1 projects · 1 drafts · 3 PDFs (2.0 MB)"),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Download Backup (.zip)" }));
     expect(

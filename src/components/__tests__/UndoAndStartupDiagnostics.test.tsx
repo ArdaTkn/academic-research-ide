@@ -53,7 +53,7 @@ describe("Undo Toast Actions & Startup Diagnostics Report (v0.9.0)", () => {
 
     await waitFor(() => expect(writeTextSpy).toHaveBeenCalledTimes(1));
     const copiedPayload = writeTextSpy.mock.calls[0]?.[0] as string;
-    expect(copiedPayload).toContain("Academic Research IDE v1.0.0");
+    expect(copiedPayload).toContain("Academic Research IDE v1.1.0");
     expect(copiedPayload).toContain("Error:");
     expect(await screen.findByText("Report Copied")).toBeInTheDocument();
 

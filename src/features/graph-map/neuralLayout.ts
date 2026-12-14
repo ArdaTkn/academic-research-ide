@@ -25,10 +25,12 @@ export function computeNeuralLayout(
 
   // 1. Kavram nöronlarını iç yörüngeye yerleştir
   const cCount = Math.max(1, concepts.length);
-  const conceptRadius = Math.min(185, 85 + cCount * 11);
+  const conceptRadius = Math.min(230, 120 + cCount * 14);
+  const paperOrbit = conceptRadius + 185;
+  const claimOrbit = paperOrbit + 115;
   concepts.forEach((n, idx) => {
     const angle = (idx / cCount) * Math.PI * 2 - Math.PI / 2;
-    const r = concepts.length === 1 ? 0 : conceptRadius * (0.85 + (idx % 2) * 0.25);
+    const r = concepts.length === 1 ? 0 : conceptRadius * (0.88 + (idx % 2) * 0.22);
     pos.set(n.id, { x: Math.cos(angle) * r, y: Math.sin(angle) * r });
   });
 
@@ -64,15 +66,15 @@ export function computeNeuralLayout(
       cy /= linked.length;
       const dist = Math.hypot(cx, cy);
       if (dist > 10) {
-        const scale = (dist + 135) / dist;
+        const scale = (dist + 185) / dist;
         pos.set(p.id, {
-          x: cx * scale + Math.cos(fallbackAngle) * 28,
-          y: cy * scale + Math.sin(fallbackAngle) * 28,
+          x: cx * scale + Math.cos(fallbackAngle) * 34,
+          y: cy * scale + Math.sin(fallbackAngle) * 34,
         });
         return;
       }
     }
-    const r = 270 + (idx % 3) * 32;
+    const r = paperOrbit + (idx % 3) * 38;
     pos.set(p.id, { x: Math.cos(fallbackAngle) * r, y: Math.sin(fallbackAngle) * r });
   });
 
@@ -84,23 +86,23 @@ export function computeNeuralLayout(
     const localIdx = parentId ? claimIdxPerPaper.get(parentId) ?? 0 : idx;
     if (parentId) claimIdxPerPaper.set(parentId, localIdx + 1);
     if (parentPt) {
-      const outAngle = Math.atan2(parentPt.y, parentPt.x) + (localIdx === 0 ? -0.38 : 0.38);
+      const outAngle = Math.atan2(parentPt.y, parentPt.x) + (localIdx === 0 ? -0.42 : 0.42);
       pos.set(c.id, {
-        x: parentPt.x + Math.cos(outAngle) * 84,
-        y: parentPt.y + Math.sin(outAngle) * 84,
+        x: parentPt.x + Math.cos(outAngle) * 105,
+        y: parentPt.y + Math.sin(outAngle) * 105,
       });
     } else {
       const a = (idx / Math.max(1, claims.length)) * Math.PI * 2;
-      pos.set(c.id, { x: Math.cos(a) * 360, y: Math.sin(a) * 360 });
+      pos.set(c.id, { x: Math.cos(a) * claimOrbit, y: Math.sin(a) * claimOrbit });
     }
   });
 
   // 4. Hafif deterministik itme + çekme relaksasyonu (çakışmaları önler)
   const ids = nodes.map((n) => n.id);
   const minDist = (a: NeuralNode, b: NeuralNode) =>
-    a.kind === "claim" || b.kind === "claim" ? 64 : 88;
+    a.kind === "concept" || b.kind === "concept" ? 118 : 88;
 
-  for (let iter = 0; iter < 55; iter += 1) {
+  for (let iter = 0; iter < 60; iter += 1) {
     const forces = new Map<string, { fx: number; fy: number }>();
     for (const id of ids) forces.set(id, { fx: 0, fy: 0 });
 
@@ -138,7 +140,7 @@ export function computeNeuralLayout(
       const dx = pb.x - pa.x;
       const dy = pb.y - pa.y;
       const d = Math.hypot(dx, dy) || 1;
-      const ideal = syn.kind === "supports_claim" ? 82 : syn.kind === "causal" ? 165 : 135;
+      const ideal = syn.kind === "supports_claim" ? 108 : syn.kind === "causal" ? 215 : 168;
       const pull = (d - ideal) * 0.035 * Math.max(0.3, syn.weight);
       const ux = (dx / d) * pull;
       const uy = (dy / d) * pull;
@@ -152,8 +154,8 @@ export function computeNeuralLayout(
       const p = pos.get(n.id)!;
       const f = forces.get(n.id)!;
       // Merkeze çok hafif yerçekimi
-      p.x = Math.max(-470, Math.min(470, p.x + Math.max(-18, Math.min(18, f.fx - p.x * 0.008))));
-      p.y = Math.max(-310, Math.min(310, p.y + Math.max(-18, Math.min(18, f.fy - p.y * 0.008))));
+      p.x = Math.max(-620, Math.min(620, p.x + Math.max(-18, Math.min(18, f.fx - p.x * 0.008))));
+      p.y = Math.max(-410, Math.min(410, p.y + Math.max(-18, Math.min(18, f.fy - p.y * 0.008))));
     }
   }
 

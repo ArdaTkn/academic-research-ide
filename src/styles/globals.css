@@ -132,6 +132,16 @@
     background-color: var(--surface-canvas);
     color: var(--text-primary);
   }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid rgb(147 87 17 / 0.45);
+    outline-offset: 2px;
+  }
 }
 
 .text-white {

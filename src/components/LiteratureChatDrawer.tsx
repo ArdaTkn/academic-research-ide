@@ -11,12 +11,68 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
 import { GroundingBadge } from "@/components/GroundingBadge";
 import { useI18n } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import type { QAAnswerResponse, QACitation } from "@/types/contracts";
+
+function renderInlineMarkdown(line: string): ReactNode[] {
+  const parts = line.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-[#2b241b]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return (
+        <em key={idx} className="italic">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code key={idx} className="rounded bg-[#efe7d8] px-1 py-0.5 font-mono text-[11px] text-[#7b460c]">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <Fragment key={idx}>{part}</Fragment>;
+  });
+}
+
+function renderChatAnswerMarkdown(md: string): ReactNode {
+  const blocks = md.split(/\n{2,}/);
+  return blocks.map((block, blockIdx) => {
+    const lines = block.split("\n").map((l) => l.trimEnd());
+    const isList = lines.every((l) => /^[-*]\s+/.test(l.trim()));
+    if (isList) {
+      return (
+        <ul key={blockIdx} className="list-disc space-y-1 pl-4">
+          {lines.map((line, i) => (
+            <li key={i}>{renderInlineMarkdown(line.trim().replace(/^[-*]\s+/, ""))}</li>
+          ))}
+        </ul>
+      );
+    }
+    return (
+      <p key={blockIdx} className="leading-relaxed">
+        {lines.map((line, i) => (
+          <Fragment key={i}>
+            {i > 0 && <br />}
+            {renderInlineMarkdown(line)}
+          </Fragment>
+        ))}
+      </p>
+    );
+  });
+}
 
 interface ChatTurnItem {
   id: string;
@@ -190,16 +246,13 @@ export function LiteratureChatDrawer() {
                   {turn.error}
                 </div>
               ) : turn.response ? (
-                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 text-xs">
-                  <div className="flex items-center justify-between text-[10px] text-slate-500">
+                <div className="space-y-3 rounded-xl border border-[#dfd5c3] bg-[#f3ece0]/65 p-3.5 text-xs">
+                  <div className="flex items-center justify-between text-[10px] text-[#746653]">
                     <span className="font-mono">{turn.response.model_used}</span>
-                    <span className="rounded bg-white px-1.5 py-0.5 uppercase">
-                      {turn.response.mode_used}
-                    </span>
                   </div>
 
-                  <div className="whitespace-pre-wrap leading-relaxed text-slate-800">
-                    {turn.response.answer_markdown}
+                  <div className="space-y-2 text-[#2b241b]">
+                    {renderChatAnswerMarkdown(turn.response.answer_markdown)}
                   </div>
 
                   {turn.response.citations.length > 0 && (

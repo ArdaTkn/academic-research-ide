@@ -6,8 +6,8 @@ export interface NodePosition {
   y: number;
 }
 
-const NODE_WIDTH = 216;
-const NODE_HEIGHT = 76;
+const NODE_WIDTH = 244;
+const NODE_HEIGHT = 90;
 
 /**
  * Compute deterministic Dagre coordinates for concept nodes, safely handling
@@ -38,10 +38,11 @@ export function computeDagreLayout(
   g.setDefaultEdgeLabel(() => ({}));
   g.setGraph({
     rankdir: direction,
-    nodesep: 56,
-    ranksep: 96,
-    marginx: 32,
-    marginy: 32,
+    nodesep: 84,
+    ranksep: 152,
+    edgesep: 36,
+    marginx: 40,
+    marginy: 40,
   });
 
   for (const node of nodes) {
@@ -82,14 +83,14 @@ export function computeDagreLayout(
 
   // İzole (bağlantısız) düğümleri düzenli alt ızgaraya yerleştir
   const isolated = nodes.filter((n) => !positions[n.variable_id]);
-  const startY = connectedIds.size > 0 ? maxY + 64 : 32;
+  const startY = connectedIds.size > 0 ? maxY + 120 : 40;
   const cols = Math.max(1, Math.min(4, Math.ceil(Math.sqrt(isolated.length))));
   isolated.forEach((node, idx) => {
     const col = idx % cols;
     const row = Math.floor(idx / cols);
     positions[node.variable_id] = {
-      x: 32 + col * (NODE_WIDTH + 40),
-      y: startY + row * (NODE_HEIGHT + 36),
+      x: 40 + col * (NODE_WIDTH + 56),
+      y: startY + row * (NODE_HEIGHT + 48),
     };
   });
 

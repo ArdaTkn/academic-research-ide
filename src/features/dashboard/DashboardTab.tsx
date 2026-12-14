@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   BookOpen,
@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Sparkles,
   Table2,
+  Wand2,
 } from "lucide-react";
 import { apiClient, ApiClientError } from "@/api/client";
 import { useI18n } from "@/i18n";
@@ -17,17 +18,48 @@ import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 
 export function DashboardTab() {
   const { t, locale, formatNumber } = useI18n();
+  const queryClient = useQueryClient();
   const activeProjectId = useWorkspaceStore((s) => s.activeProjectId);
+  const setActiveProjectId = useWorkspaceStore((s) => s.setActiveProjectId);
+  const setSelectedDraftId = useWorkspaceStore((s) => s.setSelectedDraftId);
   const setActiveTab = useWorkspaceStore((s) => s.setActiveTab);
   const setGraphViewMode = useWorkspaceStore((s) => s.setGraphViewMode);
   const focusVariableInGraph = useWorkspaceStore((s) => s.focusVariableInGraph);
   const setSelectedGapPair = useWorkspaceStore((s) => s.setSelectedGapPair);
   const setGraphInspectorTab = useWorkspaceStore((s) => s.setGraphInspectorTab);
   const setPrismaModalOpen = useWorkspaceStore((s) => s.setPrismaModalOpen);
+  const setOnboardingOpen = useWorkspaceStore((s) => s.setOnboardingOpen);
+  const pushToast = useWorkspaceStore((s) => s.pushToast);
 
   const overviewQuery = useQuery({
     queryKey: ["overview-analytics", locale, activeProjectId],
     queryFn: () => apiClient.getOverviewAnalytics(activeProjectId),
+  });
+
+  const seedDemoMutation = useMutation({
+    mutationFn: () => apiClient.seedDemoWorkspace(),
+    onSuccess: (res) => {
+      if (res.project_id) setActiveProjectId(res.project_id);
+      if (res.draft_id) setSelectedDraftId(res.draft_id);
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["overview-analytics"] }),
+        queryClient.invalidateQueries({ queryKey: ["papers"] }),
+        queryClient.invalidateQueries({ queryKey: ["projects"] }),
+        queryClient.invalidateQueries({ queryKey: ["graph"] }),
+        queryClient.invalidateQueries({ queryKey: ["neural-map"] }),
+        queryClient.invalidateQueries({ queryKey: ["matrix"] }),
+        queryClient.invalidateQueries({ queryKey: ["drafts"] }),
+      ]);
+      pushToast(
+        "success",
+        t(res.already_existed ? "onboarding.demoAlreadyExists" : "onboarding.demoLoaded", {
+          name: res.project_name,
+        }),
+      );
+    },
+    onError: (err) => {
+      pushToast("error", err instanceof Error ? err.message : t("overview.loadFailed"));
+    },
   });
 
   const data = overviewQuery.data;
@@ -82,6 +114,77 @@ export function DashboardTab() {
                 ? `${overviewQuery.error.error_code}: ${overviewQuery.error.message}`
                 : t("overview.loadFailed")}
             </span>
+          </div>
+        ) : data && data.total_papers === 0 ? (
+          <div className="rounded-2xl border border-[#dfd5c3] bg-[#faf6ee] p-6 shadow-xs">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="max-w-2xl">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dfc088] bg-[#f7ebd4] px-2.5 py-0.5 text-[11px] font-semibold text-[#7b460c]">
+                  <Sparkles className="h-3 w-3" />
+                  <span>{t("app.title")}</span>
+                </span>
+                <h2 className="mt-2.5 font-academic text-xl font-semibold text-[#2b241b]">
+                  {t("overview.welcomeTitle")}
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-[#5f5242]">
+                  {t("overview.welcomeSubtitle")}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={seedDemoMutation.isPending}
+                  onClick={() => seedDemoMutation.mutate()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#935711] px-4 py-2 text-xs font-medium text-[#fffdf8] shadow-xs transition hover:bg-[#7b460c] disabled:opacity-60"
+                >
+                  {seedDemoMutation.isPending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" />
+                  )}
+                  <span>{t("overview.loadDemoBtn")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOnboardingOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#cfc2ac] bg-[#fcf9f3] px-3.5 py-2 text-xs font-medium text-[#4c4134] transition hover:bg-[#ece3d2]"
+                >
+                  <Wand2 className="h-3.5 w-3.5 text-[#935711]" />
+                  <span>{t("overview.openSetupBtn")}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-5 grid grid-cols-1 gap-3.5 md:grid-cols-3">
+              <div className="rounded-xl border border-[#dfd5c3] bg-[#fcf9f3] p-4">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#2b241b]">
+                  <BookOpen className="h-4 w-4 text-[#935711]" />
+                  <span>{t("overview.step1Title")}</span>
+                </div>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[#5f5242]">
+                  {t("overview.step1Desc")}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#dfd5c3] bg-[#fcf9f3] p-4">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#2b241b]">
+                  <Wand2 className="h-4 w-4 text-[#2f6773]" />
+                  <span>{t("overview.step2Title")}</span>
+                </div>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[#5f5242]">
+                  {t("overview.step2Desc")}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#dfd5c3] bg-[#fcf9f3] p-4">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#2b241b]">
+                  <Brain className="h-4 w-4 text-[#2f6842]" />
+                  <span>{t("overview.step3Title")}</span>
+                </div>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[#5f5242]">
+                  {t("overview.step3Desc")}
+                </p>
+              </div>
+            </div>
           </div>
         ) : data ? (
           <>

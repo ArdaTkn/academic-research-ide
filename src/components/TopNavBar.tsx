@@ -210,15 +210,19 @@ export function TopNavBar() {
             <span className="hidden 2xl:inline">{t("nav.connecting")}</span>
           </span>
         ) : isHealthy && health ? (
-          <div
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 text-xs text-emerald-800"
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 text-xs text-emerald-800 transition hover:bg-emerald-100"
             title={`${t("nav.backendHealthyTooltip", { provider: health.active_llm_provider })} · ${health.active_llm_model}`}
           >
             <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-            <span className="hidden max-w-[120px] truncate font-mono text-[11px] font-medium 2xl:inline">
-              {health.active_llm_model}
+            <span className="hidden max-w-[120px] truncate text-[11px] font-medium sm:inline">
+              {configQuery.data?.ai_mode === "library_only"
+                ? t("nav.modeLibrary")
+                : health.active_llm_model}
             </span>
-          </div>
+          </button>
         ) : (
           <button
             type="button"

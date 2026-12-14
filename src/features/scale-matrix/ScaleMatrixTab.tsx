@@ -19,6 +19,7 @@ import {
   FilterX,
   Loader2,
   Search,
+  SlidersHorizontal,
 } from "lucide-react";
 import { useState } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
@@ -58,6 +59,7 @@ export function ScaleMatrixTab() {
   const [exportError, setExportError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState<"csv" | "json" | null>(null);
   const [apaCopiedFormat, setApaCopiedFormat] = useState<string | null>(null);
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   const scopedFilters = { ...matrixFilters, project_id: activeProjectId };
 
@@ -344,8 +346,7 @@ export function ScaleMatrixTab() {
     }
   };
 
-  const activeFilterCount = [
-    Boolean(matrixFilters.search && matrixFilters.search.trim()),
+  const secondaryFilterCount = [
     Boolean(matrixFilters.variable_id),
     matrixFilters.min_alpha !== null && matrixFilters.min_alpha !== undefined,
     matrixFilters.min_sample_size !== null && matrixFilters.min_sample_size !== undefined,
@@ -355,6 +356,9 @@ export function ScaleMatrixTab() {
     matrixFilters.year_to !== null && matrixFilters.year_to !== undefined,
   ].filter(Boolean).length;
 
+  const activeFilterCount =
+    secondaryFilterCount + (matrixFilters.search && matrixFilters.search.trim() ? 1 : 0);
+
   const queryErrorText =
     matrixQuery.error instanceof ApiClientError
       ? `${matrixQuery.error.error_code}: ${matrixQuery.error.message}`
@@ -363,179 +367,225 @@ export function ScaleMatrixTab() {
         : null;
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-slate-50">
-      <div className="border-b border-slate-200 bg-white px-4 py-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 className="font-academic text-base font-semibold tracking-tight text-slate-900">
+    <div className="flex h-full flex-col overflow-hidden bg-[#f3ece0]">
+      <div className="border-b border-[#dfd5c3] bg-[#faf6ee] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <h1 className="font-academic text-base font-semibold tracking-tight text-[#2b241b]">
               {t("matrix.title")}
             </h1>
-            <p className="mt-0.5 hidden text-[11px] text-slate-500 lg:block">{t("matrix.subtitle")}</p>
+            <p className="mt-0.5 hidden text-[11px] text-[#746653] lg:block">{t("matrix.subtitle")}</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              disabled={rows.length === 0}
-              onClick={() => void handleCopyApaTable("html")}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-            >
-              {apaCopiedFormat === "HTML" ? (
-                <Check className="h-3 w-3 text-emerald-600" />
-              ) : (
-                <Copy className="h-3 w-3 text-slate-500" />
-              )}
-              <span>{t("matrix.apaCopyHtml")}</span>
-            </button>
-            <button
-              type="button"
-              disabled={rows.length === 0}
-              onClick={() => void handleCopyApaTable("md")}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-            >
-              {apaCopiedFormat === "MD" ? (
-                <Check className="h-3 w-3 text-emerald-600" />
-              ) : (
-                <Copy className="h-3 w-3 text-slate-500" />
-              )}
-              <span>{t("matrix.apaCopyMd")}</span>
-            </button>
-            <button
-              type="button"
-              disabled={rows.length === 0}
-              onClick={() => void handleCopyApaTable("latex")}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-            >
-              {apaCopiedFormat === "LATEX" ? (
-                <Check className="h-3 w-3 text-emerald-600" />
-              ) : (
-                <Copy className="h-3 w-3 text-slate-500" />
-              )}
-              <span>{t("matrix.apaCopyLatex")}</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
             {apaCopiedFormat && (
-              <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+              <span className="rounded-full border border-[#bad2b5] bg-[#ebf2ea] px-2.5 py-0.5 text-[11px] font-medium text-[#1d4229]">
                 {t("matrix.apaCopied", { format: apaCopiedFormat })}
               </span>
             )}
-            <button
-              type="button"
-              onClick={() => void handleExport("csv")}
-              disabled={isExporting !== null}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-            >
-              {isExporting === "csv" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
-              <span>{t("matrix.exportCsv")}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleExport("json")}
-              disabled={isExporting !== null}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-            >
-              {isExporting === "json" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
-              <span>{t("matrix.exportJson")}</span>
-            </button>
+            <div className="inline-flex items-center overflow-hidden rounded-xl border border-[#dfd5c3] bg-[#fcf9f3] shadow-2xs">
+              <button
+                type="button"
+                disabled={rows.length === 0}
+                onClick={() => void handleCopyApaTable("html")}
+                className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-[11px] font-medium text-[#4c4134] transition hover:bg-[#f3ece0] disabled:opacity-50"
+              >
+                {apaCopiedFormat === "HTML" ? (
+                  <Check className="h-3 w-3 text-[#2f6842]" />
+                ) : (
+                  <Copy className="h-3 w-3 text-[#935711]" />
+                )}
+                <span>{t("matrix.apaCopyHtml")}</span>
+              </button>
+              <span className="h-4 w-px bg-[#dfd5c3]" aria-hidden="true" />
+              <button
+                type="button"
+                disabled={rows.length === 0}
+                onClick={() => void handleCopyApaTable("md")}
+                className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-[11px] font-medium text-[#4c4134] transition hover:bg-[#f3ece0] disabled:opacity-50"
+              >
+                {apaCopiedFormat === "MD" ? (
+                  <Check className="h-3 w-3 text-[#2f6842]" />
+                ) : (
+                  <Copy className="h-3 w-3 text-[#935711]" />
+                )}
+                <span>{t("matrix.apaCopyMd")}</span>
+              </button>
+              <span className="h-4 w-px bg-[#dfd5c3]" aria-hidden="true" />
+              <button
+                type="button"
+                disabled={rows.length === 0}
+                onClick={() => void handleCopyApaTable("latex")}
+                className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-[11px] font-medium text-[#4c4134] transition hover:bg-[#f3ece0] disabled:opacity-50"
+              >
+                {apaCopiedFormat === "LATEX" ? (
+                  <Check className="h-3 w-3 text-[#2f6842]" />
+                ) : (
+                  <Copy className="h-3 w-3 text-[#935711]" />
+                )}
+                <span>{t("matrix.apaCopyLatex")}</span>
+              </button>
+            </div>
+
+            <div className="inline-flex items-center overflow-hidden rounded-xl border border-[#dfd5c3] bg-[#fcf9f3] shadow-2xs">
+              <button
+                type="button"
+                onClick={() => void handleExport("csv")}
+                disabled={isExporting !== null}
+                className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-[11px] font-medium text-[#4c4134] transition hover:bg-[#f3ece0] disabled:opacity-60"
+              >
+                {isExporting === "csv" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3 text-[#935711]" />}
+                <span>{t("matrix.exportCsv")}</span>
+              </button>
+              <span className="h-4 w-px bg-[#dfd5c3]" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => void handleExport("json")}
+                disabled={isExporting !== null}
+                className="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-[11px] font-medium text-[#4c4134] transition hover:bg-[#f3ece0] disabled:opacity-60"
+              >
+                {isExporting === "json" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3 text-[#935711]" />}
+                <span>{t("matrix.exportJson")}</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="mt-2.5 grid grid-cols-1 gap-2 md:grid-cols-6">
-          <div className="relative md:col-span-2">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+        {/* Tek satır kompakt arama + hızlı α çipleri + gelişmiş filtre çekmecesi */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-56 sm:w-64">
+              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#968772]" />
+              <input
+                type="text"
+                aria-label={t("matrix.searchAria")}
+                value={matrixFilters.search ?? ""}
+                onChange={(e) => setMatrixFilters({ search: e.target.value })}
+                placeholder={t("matrix.searchPlaceholder")}
+                className="w-full rounded-xl border border-[#dfd5c3] bg-[#f3ece0]/75 py-1.5 pl-8 pr-3 text-xs text-[#2b241b] placeholder:text-[#968772] focus:border-[#935711] focus:bg-[#faf6ee] focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1">
+              {[
+                { label: t("matrix.quickAlphaAll"), value: null },
+                { label: "α ≥ 0.70", value: 0.7 },
+                { label: "α ≥ 0.80", value: 0.8 },
+              ].map((chip) => {
+                const active = (matrixFilters.min_alpha ?? null) === chip.value;
+                return (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onClick={() => setMatrixFilters({ min_alpha: chip.value })}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                      active
+                        ? "border-[#cca059] bg-[#f7ebd4] text-[#7b460c]"
+                        : "border-[#dfd5c3] bg-[#fcf9f3] text-[#5f5242] hover:bg-[#f3ece0]"
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowAdvancedFilters((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-medium transition ${
+                showAdvancedFilters || secondaryFilterCount > 0
+                  ? "border-[#cca059] bg-[#f7ebd4] text-[#7b460c]"
+                  : "border-[#dfd5c3] bg-[#fcf9f3] text-[#4c4134] hover:bg-[#f3ece0]"
+              }`}
+            >
+              <SlidersHorizontal className="h-3 w-3" />
+              <span>{t("matrix.moreFilters")}</span>
+              {secondaryFilterCount > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#935711] px-1 text-[10px] font-bold text-[#fffdf8] tabular-nums">
+                  {secondaryFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2.5 text-xs text-[#5f5242]">
+            <span className="tabular-nums">
+              {t("matrix.totalScalesPrefix")} <strong className="text-[#2b241b]">{formatNumber(total)}</strong>{" "}
+              {t("matrix.totalScalesSuffix")}
+            </span>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={resetMatrixFilters}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#dfd5c3] bg-[#fcf9f3] px-2.5 py-1 text-[11px] font-medium text-[#4c4134] hover:bg-[#f3ece0]"
+              >
+                <FilterX className="h-3.5 w-3.5" />
+                <span>{t("matrix.resetFilters", { count: activeFilterCount })}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="mt-2.5 grid grid-cols-1 gap-2 rounded-xl border border-[#dfd5c3] bg-[#f3ece0]/75 p-2.5 md:grid-cols-6">
+            <select
+              aria-label={t("matrix.variableAria")}
+              value={matrixFilters.variable_id ?? ""}
+              onChange={(e) => setMatrixFilters({ variable_id: e.target.value || null })}
+              className="rounded-lg border border-[#cfc2ac] bg-[#faf6ee] px-2 py-1.5 text-xs text-[#2b241b] focus:border-[#935711] focus:outline-none"
+            >
+              <option value="">{t("matrix.allVariables")}</option>
+              {(graphQuery.data?.nodes ?? []).map((node) => (
+                <option key={node.variable_id} value={node.variable_id}>
+                  {node.display_label} ({node.paper_count})
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label={t("matrix.methodAria")}
+              value={matrixFilters.statistical_method ?? ""}
+              onChange={(e) => setMatrixFilters({ statistical_method: e.target.value || null })}
+              className="rounded-lg border border-[#cfc2ac] bg-[#faf6ee] px-2 py-1.5 text-xs text-[#2b241b] focus:border-[#935711] focus:outline-none"
+            >
+              <option value="">{t("matrix.allMethods")}</option>
+              {(methodsQuery.data ?? []).map((m) => (
+                <option key={m.method} value={m.method}>
+                  {m.method} ({m.count})
+                </option>
+              ))}
+            </select>
+
             <input
-              type="text"
-              aria-label={t("matrix.searchAria")}
-              value={matrixFilters.search ?? ""}
-              onChange={(e) => setMatrixFilters({ search: e.target.value })}
-              placeholder={t("matrix.searchPlaceholder")}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+              type="number"
+              aria-label={t("matrix.minAlphaAria")}
+              step="0.05"
+              min={0}
+              max={1}
+              value={matrixFilters.min_alpha ?? ""}
+              onChange={(e) => {
+                const v = e.target.value;
+                setMatrixFilters({ min_alpha: v === "" ? null : Number.parseFloat(v) });
+              }}
+              placeholder={t("matrix.minAlphaPlaceholder")}
+              className="rounded-lg border border-[#cfc2ac] bg-[#faf6ee] px-2 py-1.5 text-xs tabular-nums text-[#2b241b] focus:border-[#935711] focus:outline-none"
             />
-          </div>
 
-          <select
-            aria-label={t("matrix.variableAria")}
-            value={matrixFilters.variable_id ?? ""}
-            onChange={(e) => setMatrixFilters({ variable_id: e.target.value || null })}
-            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
-          >
-            <option value="">{t("matrix.allVariables")}</option>
-            {(graphQuery.data?.nodes ?? []).map((node) => (
-              <option key={node.variable_id} value={node.variable_id}>
-                {node.display_label} ({node.paper_count})
-              </option>
-            ))}
-          </select>
+            <input
+              type="number"
+              aria-label={t("matrix.minSampleAria")}
+              min={0}
+              value={matrixFilters.min_sample_size ?? ""}
+              onChange={(e) => {
+                const v = e.target.value;
+                setMatrixFilters({ min_sample_size: v === "" ? null : Number.parseInt(v, 10) });
+              }}
+              placeholder={t("matrix.minSamplePlaceholder")}
+              className="rounded-lg border border-[#cfc2ac] bg-[#faf6ee] px-2 py-1.5 text-xs tabular-nums text-[#2b241b] focus:border-[#935711] focus:outline-none"
+            />
 
-          <select
-            aria-label={t("matrix.methodAria")}
-            value={matrixFilters.statistical_method ?? ""}
-            onChange={(e) => setMatrixFilters({ statistical_method: e.target.value || null })}
-            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
-          >
-            <option value="">{t("matrix.allMethods")}</option>
-            {(methodsQuery.data ?? []).map((m) => (
-              <option key={m.method} value={m.method}>
-                {m.method} ({m.count})
-              </option>
-            ))}
-          </select>
-
-          <input
-            type="number"
-            aria-label={t("matrix.minAlphaAria")}
-            step="0.05"
-            min={0}
-            max={1}
-            value={matrixFilters.min_alpha ?? ""}
-            onChange={(e) => {
-              const v = e.target.value;
-              setMatrixFilters({ min_alpha: v === "" ? null : Number.parseFloat(v) });
-            }}
-            placeholder={t("matrix.minAlphaPlaceholder")}
-            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
-          />
-
-          <input
-            type="number"
-            aria-label={t("matrix.minSampleAria")}
-            min={0}
-            value={matrixFilters.min_sample_size ?? ""}
-            onChange={(e) => {
-              const v = e.target.value;
-              setMatrixFilters({ min_sample_size: v === "" ? null : Number.parseInt(v, 10) });
-            }}
-            placeholder={t("matrix.minSamplePlaceholder")}
-            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
-          />
-        </div>
-
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-medium text-slate-500">{t("matrix.quickAlphaLabel")}</span>
-            {[
-              { label: t("matrix.quickAlphaAll"), value: null },
-              { label: "α ≥ 0.70", value: 0.7 },
-              { label: "α ≥ 0.80", value: 0.8 },
-            ].map((chip) => {
-              const active = (matrixFilters.min_alpha ?? null) === chip.value;
-              return (
-                <button
-                  key={chip.label}
-                  type="button"
-                  onClick={() => setMatrixFilters({ min_alpha: chip.value })}
-                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
-                    active
-                      ? "border-indigo-300 bg-indigo-50 text-indigo-700"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
-
-            <div className="ml-2 flex items-center gap-1 text-[11px] text-slate-500">
-              <span>{t("matrix.yearLabel")}</span>
+            <div className="flex items-center gap-1 text-[11px] text-[#5f5242]">
               <input
                 type="number"
                 aria-label={t("matrix.yearFromAria")}
@@ -547,7 +597,7 @@ export function ScaleMatrixTab() {
                   setMatrixFilters({ year_from: v === "" ? null : Number.parseInt(v, 10) });
                 }}
                 placeholder={t("matrix.yearMinPlaceholder")}
-                className="w-16 rounded border border-slate-200 px-1.5 py-0.5 text-[11px] tabular-nums text-slate-800"
+                className="w-full rounded-lg border border-[#cfc2ac] bg-[#faf6ee] px-2 py-1.5 text-xs tabular-nums text-[#2b241b]"
               />
               <span>–</span>
               <input
@@ -561,46 +611,26 @@ export function ScaleMatrixTab() {
                   setMatrixFilters({ year_to: v === "" ? null : Number.parseInt(v, 10) });
                 }}
                 placeholder={t("matrix.yearMaxPlaceholder")}
-                className="w-16 rounded border border-slate-200 px-1.5 py-0.5 text-[11px] tabular-nums text-slate-800"
+                className="w-full rounded-lg border border-[#cfc2ac] bg-[#faf6ee] px-2 py-1.5 text-xs tabular-nums text-[#2b241b]"
               />
             </div>
 
-            <div className="ml-2 flex items-center gap-1 text-[11px] text-slate-500">
-              <span>{t("grounding.filterLabel")}</span>
-              <select
-                aria-label={t("grounding.filterLabel")}
-                value={matrixFilters.grounding_status ?? ""}
-                onChange={(e) => {
-                  const val = e.target.value as GroundingStatus | "";
-                  setMatrixFilters({ grounding_status: val === "" ? null : val });
-                }}
-                className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-800 focus:border-indigo-500 focus:outline-none"
-              >
-                <option value="">{t("grounding.filterAll")}</option>
-                <option value="verified">{t("grounding.verified")}</option>
-                <option value="partial">{t("grounding.partial")}</option>
-                <option value="unverified">{t("grounding.unverified")}</option>
-              </select>
-            </div>
+            <select
+              aria-label={t("grounding.filterLabel")}
+              value={matrixFilters.grounding_status ?? ""}
+              onChange={(e) => {
+                const val = e.target.value as GroundingStatus | "";
+                setMatrixFilters({ grounding_status: val === "" ? null : val });
+              }}
+              className="rounded-lg border border-[#cfc2ac] bg-[#faf6ee] px-2 py-1.5 text-xs text-[#2b241b] focus:border-[#935711] focus:outline-none"
+            >
+              <option value="">{t("grounding.filterAll")}</option>
+              <option value="verified">{t("grounding.verified")}</option>
+              <option value="partial">{t("grounding.partial")}</option>
+              <option value="unverified">{t("grounding.unverified")}</option>
+            </select>
           </div>
-
-          <div className="flex items-center gap-3 text-xs text-slate-600">
-            <span className="tabular-nums">
-              {t("matrix.totalScalesPrefix")} <strong className="text-slate-900">{formatNumber(total)}</strong>{" "}
-              {t("matrix.totalScalesSuffix")}
-            </span>
-            {activeFilterCount > 0 && (
-              <button
-                type="button"
-                onClick={resetMatrixFilters}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
-              >
-                <FilterX className="h-3.5 w-3.5" />
-                <span>{t("matrix.resetFilters", { count: activeFilterCount })}</span>
-              </button>
-            )}
-          </div>
-        </div>
+        )}
       </div>
 
       {(queryErrorText || exportError) && (

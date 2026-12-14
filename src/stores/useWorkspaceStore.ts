@@ -392,10 +392,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     }),
 
   focusPaperDetail: (paperId, scaleId = null) =>
-    set({
+    set((state) => ({
       selectedPaperId: paperId,
       selectedScaleId: scaleId,
-    }),
+      isChatDrawerOpen: paperId !== null ? false : state.isChatDrawerOpen,
+    })),
 
   openPdfAtPage: (paperId, pageNumber, quote = null, paperTitle = null) =>
     set((state) => ({
@@ -514,8 +515,16 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   setScreeningFilter: (screeningFilter) => set({ screeningFilter }),
   setProjectModalOpen: (isProjectModalOpen) => set({ isProjectModalOpen }),
   setPrismaModalOpen: (isPrismaModalOpen) => set({ isPrismaModalOpen }),
-  setChatDrawerOpen: (isChatDrawerOpen) => set({ isChatDrawerOpen }),
-  toggleChatDrawer: () => set((state) => ({ isChatDrawerOpen: !state.isChatDrawerOpen })),
+  setChatDrawerOpen: (isChatDrawerOpen) =>
+    set((state) => ({
+      isChatDrawerOpen,
+      selectedPaperId: isChatDrawerOpen ? null : state.selectedPaperId,
+    })),
+  toggleChatDrawer: () =>
+    set((state) => ({
+      isChatDrawerOpen: !state.isChatDrawerOpen,
+      selectedPaperId: !state.isChatDrawerOpen ? null : state.selectedPaperId,
+    })),
   setGraphViewMode: (graphViewMode) => set({ graphViewMode }),
   setOnboardingOpen: (isOnboardingOpen) => set({ isOnboardingOpen }),
   setShortcutsModalOpen: (isShortcutsModalOpen) => set({ isShortcutsModalOpen }),

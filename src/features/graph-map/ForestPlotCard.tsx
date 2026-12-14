@@ -22,36 +22,36 @@ export function ForestPlotCard({ edgeKey, projectId }: ForestPlotCardProps) {
   const data = metaQuery.data;
 
   return (
-    <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs">
+    <div className="mt-4 rounded-2xl border border-[#dfd5c3] bg-[#faf6ee] p-3.5 text-xs shadow-2xs">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 font-semibold text-slate-900">
-          <BarChart3 className="h-3.5 w-3.5 text-indigo-600" />
-          <span>{t("forest.title")}</span>
+        <div className="flex min-w-0 items-center gap-1.5 font-semibold text-[#2b241b]">
+          <BarChart3 className="h-3.5 w-3.5 shrink-0 text-[#935711]" />
+          <span className="truncate">{t("forest.title")}</span>
         </div>
         {data && data.heterogeneity_i2 !== null && (
-          <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-800 tabular-nums">
+          <span className="shrink-0 rounded-full border border-[#dfc088] bg-[#f7ebd4] px-2 py-0.5 text-[10px] font-semibold text-[#7b460c] tabular-nums">
             {t("forest.i2Badge", { i2: data.heterogeneity_i2 })}
           </span>
         )}
       </div>
 
       {metaQuery.isLoading ? (
-        <div className="flex items-center gap-2 py-4 text-[11px] text-slate-500">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
+        <div className="flex items-center gap-2 py-4 text-[11px] text-[#746653]">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#935711]" />
           <span>{t("forest.loading")}</span>
         </div>
       ) : !data || data.studies.length === 0 ? (
-        <p className="mt-2 text-[11px] text-slate-500">{t("forest.empty")}</p>
+        <p className="mt-2 text-[11px] text-[#746653]">{t("forest.empty")}</p>
       ) : (
         <div className="mt-2.5 space-y-2.5">
-          <div className="text-[11px] text-slate-600">
+          <div className="text-[11px] text-[#5f5242]">
             {t("forest.studiesN", { count: data.study_count, n: data.total_sample_size })}
             {data.metrics_seen.length > 0 && ` · ${data.metrics_seen.join(", ")}`}
           </div>
 
           {data.mixed_metrics_warning && (
-            <div className="flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[10px] text-amber-900">
-              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" />
+            <div className="flex items-start gap-1.5 rounded-xl border border-[#e7c87e] bg-[#faf0d7] px-2.5 py-2 text-[10px] text-[#613d0b]">
+              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-[#b07817]" />
               <span>{t("forest.mixedWarning", { metrics: data.metrics_seen.join(", ") })}</span>
             </div>
           )}
@@ -66,69 +66,76 @@ export function ForestPlotCard({ edgeKey, projectId }: ForestPlotCardProps) {
             const maxVal = Math.max(...allValues, 0.5);
             const span = Math.max(0.2, maxVal - minVal);
             const plotLeft = 10;
-            const plotWidth = 170;
+            const plotWidth = 200;
             const toX = (v: number) => plotLeft + ((v - minVal) / span) * plotWidth;
             const zeroX = toX(0);
 
             return (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {data.studies.map((st) => {
                   const cx = toX(st.effect_size);
                   const lx = toX(st.ci_low);
                   const hx = toX(st.ci_high);
-                  const boxSize = Math.max(4, Math.min(10, 3.5 + (st.weight_pct / 100) * 8));
+                  const boxSize = Math.max(4.5, Math.min(10, 4 + (st.weight_pct / 100) * 8));
                   const authorLabel = st.authors[0]?.split(" ").pop() ?? st.paper_title.slice(0, 14);
                   return (
                     <div
                       key={st.relationship_id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px]"
+                      className="rounded-xl border border-[#dfd5c3] bg-[#fcf9f3] px-3 py-2 text-[11px]"
                     >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openPdfAtPage(st.paper_id, st.page_number, undefined, st.paper_title)
-                        }
-                        className="flex min-w-0 flex-1 items-center gap-1 text-left hover:text-indigo-700"
-                        title={st.paper_title}
-                      >
-                        <FileText className="h-3 w-3 shrink-0 text-slate-400" />
-                        <span className="truncate font-medium text-slate-800">
-                          {authorLabel} {st.year ? `(${st.year})` : ""}
-                        </span>
-                      </button>
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openPdfAtPage(st.paper_id, st.page_number, undefined, st.paper_title)
+                          }
+                          className="flex min-w-0 flex-1 items-center gap-1.5 text-left hover:text-[#935711]"
+                          title={st.paper_title}
+                        >
+                          <FileText className="h-3 w-3 shrink-0 text-[#968772]" />
+                          <span className="truncate font-medium text-[#2b241b]">
+                            {authorLabel} {st.year ? `(${st.year})` : ""}
+                          </span>
+                        </button>
 
-                      <svg width={190} height={18} className="shrink-0">
+                        <span className="shrink-0 font-mono text-[10px] font-medium text-[#4c4134] tabular-nums">
+                          {st.effect_size.toFixed(2)} ({st.weight_pct}%)
+                        </span>
+                      </div>
+
+                      <svg viewBox="0 0 220 18" className="mt-1 h-4 w-full overflow-visible">
+                        <line x1={plotLeft} y1={9} x2={plotLeft + plotWidth} y2={9} stroke="#ece3d2" strokeWidth={1} />
                         <line x1={zeroX} y1={1} x2={zeroX} y2={17} stroke="#cfc2ac" strokeDasharray="2 2" />
-                        <line x1={lx} y1={9} x2={hx} y2={9} stroke="#5f5242" strokeWidth={1.3} />
+                        <line x1={lx} y1={9} x2={hx} y2={9} stroke="#5f5242" strokeWidth={1.4} strokeLinecap="round" />
                         <rect
                           x={cx - boxSize / 2}
                           y={9 - boxSize / 2}
                           width={boxSize}
                           height={boxSize}
+                          rx={1.5}
                           fill={st.direction === "negative" ? "#a13428" : "#2f6842"}
                         />
                       </svg>
-
-                      <span className="shrink-0 font-mono text-[10px] text-slate-700 tabular-nums">
-                        {st.effect_size.toFixed(2)} ({st.weight_pct}%)
-                      </span>
                     </div>
                   );
                 })}
 
                 {data.pooled_effect !== null && data.ci_low !== null && data.ci_high !== null && (
-                  <div className="flex items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-2 text-[11px] font-semibold text-indigo-950">
-                    <span className="truncate">{t("forest.pooled")}</span>
-                    <svg width={190} height={20} className="shrink-0">
+                  <div className="rounded-xl border border-[#dfc088] bg-[#f7ebd4]/70 px-3 py-2.5 text-[11px] font-semibold text-[#4f2c08]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate">{t("forest.pooled")}</span>
+                      <span className="shrink-0 font-mono text-[10px] tabular-nums">
+                        {data.pooled_effect.toFixed(2)} [{data.ci_low.toFixed(2)}, {data.ci_high.toFixed(2)}]
+                      </span>
+                    </div>
+                    <svg viewBox="0 0 220 20" className="mt-1.5 h-5 w-full overflow-visible">
+                      <line x1={plotLeft} y1={10} x2={plotLeft + plotWidth} y2={10} stroke="#efdcb7" strokeWidth={1} />
                       <line x1={zeroX} y1={1} x2={zeroX} y2={19} stroke="#b88132" strokeDasharray="2 2" />
                       <polygon
                         points={`${toX(data.ci_low)},10 ${toX(data.pooled_effect)},4 ${toX(data.ci_high)},10 ${toX(data.pooled_effect)},16`}
                         fill="#935711"
                       />
                     </svg>
-                    <span className="shrink-0 font-mono text-[10px] tabular-nums">
-                      {data.pooled_effect.toFixed(2)} [{data.ci_low.toFixed(2)}, {data.ci_high.toFixed(2)}]
-                    </span>
                   </div>
                 )}
               </div>
@@ -136,7 +143,7 @@ export function ForestPlotCard({ edgeKey, projectId }: ForestPlotCardProps) {
           })()}
 
           {data.studies.some((s) => s.estimated_se) && (
-            <p className="text-[10px] text-slate-500">{t("forest.estimatedSeNote")}</p>
+            <p className="text-[10px] text-[#746653]">{t("forest.estimatedSeNote")}</p>
           )}
         </div>
       )}

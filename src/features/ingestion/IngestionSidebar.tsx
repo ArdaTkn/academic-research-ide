@@ -943,7 +943,13 @@ export function IngestionSidebar() {
                     </div>
                   )}
 
-                  <div className="mt-2 flex items-center justify-end gap-1 opacity-75 transition group-hover:opacity-100">
+                  <div
+                    className={`mt-2 flex items-center justify-end gap-1 transition-opacity ${
+                      isSelected || confirmDeletePaperId === paper.id
+                        ? "opacity-100"
+                        : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+                    }`}
+                  >
                     {confirmDeletePaperId === paper.id ? (
                       <>
                         <span className="mr-1 text-[11px] font-medium text-rose-700">
