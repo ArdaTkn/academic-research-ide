@@ -441,6 +441,228 @@ fn restart_backend(state: State<BackendState>) -> BackendDiagnostics {
     state.snapshot()
 }
 
+fn escape_applescript_string(input: &str) -> String {
+    input
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', " ")
+        .replace('\r', " ")
+}
+
+#[cfg(target_os = "macos")]
+fn pick_folder_blocking(prompt: String) -> Result<Option<String>, String> {
+    let escaped = escape_applescript_string(&prompt);
+    let expr = format!(r#"POSIX path of (choose folder with prompt "{escaped}")"#);
+    let out = Command::new("osascript")
+        .arg("-e")
+        .arg(expr)
+        .output()
+        .map_err(|e| format!("Failed to invoke osascript: {e}"))?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        if stderr.contains("-128") || stderr.to_lowercase().contains("cancel") {
+            return Ok(None);
+        }
+        return Err(stderr.trim().to_string());
+    }
+    let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if path.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(path))
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn pick_folder_blocking(prompt: String) -> Result<Option<String>, String> {
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+    let safe_prompt = prompt.replace('\'', "''").replace('\n', " ");
+    let script = format!(
+        "Add-Type -AssemblyName System.Windows.Forms; \
+         $d = New-Object System.Windows.Forms.FolderBrowserDialog; \
+         $d.Description = '{safe_prompt}'; \
+         if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output $d.SelectedPath }}"
+    );
+    let mut cmd = Command::new("powershell");
+    cmd.args(["-NoProfile", "-STA", "-Command", &script]);
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let out = cmd.output().map_err(|e| format!("PowerShell error: {e}"))?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+    }
+    let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    Ok(if path.is_empty() { None } else { Some(path) })
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn pick_folder_blocking(prompt: String) -> Result<Option<String>, String> {
+    if let Ok(out) = Command::new("zenity")
+        .args(["--file-selection", "--directory", "--title", &prompt])
+        .output()
+    {
+        if out.status.success() {
+            let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            return Ok(if path.is_empty() { None } else { Some(path) });
+        }
+        if out.status.code() == Some(1) {
+            return Ok(None);
+        }
+    }
+    if let Ok(out) = Command::new("kdialog")
+        .args(["--getexistingdirectory", ".", "--title", &prompt])
+        .output()
+    {
+        if out.status.success() {
+            let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            return Ok(if path.is_empty() { None } else { Some(path) });
+        }
+        return Ok(None);
+    }
+    Err("No native file picker available (install zenity or kdialog).".to_string())
+}
+
+#[cfg(target_os = "macos")]
+fn pick_files_blocking(prompt: String, ext: &str, multi: bool) -> Result<Vec<String>, String> {
+    let escaped = escape_applescript_string(&prompt);
+    let escaped_ext = escape_applescript_string(ext);
+    let select_line = if multi {
+        format!(
+            r#"set chosen to choose file of type {{"{escaped_ext}"}} with prompt "{escaped}" with multiple selections allowed"#
+        )
+    } else {
+        format!(
+            r#"set chosen to {{choose file of type {{"{escaped_ext}"}} with prompt "{escaped}"}}"#
+        )
+    };
+    let out = Command::new("osascript")
+        .arg("-e")
+        .arg(select_line)
+        .arg("-e")
+        .arg("set outPaths to \"\"")
+        .arg("-e")
+        .arg("repeat with f in chosen")
+        .arg("-e")
+        .arg("set outPaths to outPaths & (POSIX path of f) & linefeed")
+        .arg("-e")
+        .arg("end repeat")
+        .arg("-e")
+        .arg("return outPaths")
+        .output()
+        .map_err(|e| format!("Failed to invoke osascript: {e}"))?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        if stderr.contains("-128") || stderr.to_lowercase().contains("cancel") {
+            return Ok(Vec::new());
+        }
+        return Err(stderr.trim().to_string());
+    }
+    let paths = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string)
+        .collect();
+    Ok(paths)
+}
+
+#[cfg(target_os = "windows")]
+fn pick_files_blocking(prompt: String, ext: &str, multi: bool) -> Result<Vec<String>, String> {
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+    let safe_prompt = prompt.replace('\'', "''").replace('\n', " ");
+    let filter_label = format!("{} Files (*.{ext})|*.{ext}", ext.to_uppercase());
+    let multi_flag = if multi { "$true" } else { "$false" };
+    let script = format!(
+        "Add-Type -AssemblyName System.Windows.Forms; \
+         $d = New-Object System.Windows.Forms.OpenFileDialog; \
+         $d.Title = '{safe_prompt}'; \
+         $d.Filter = '{filter_label}'; \
+         $d.Multiselect = {multi_flag}; \
+         if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ $d.FileNames | ForEach-Object {{ Write-Output $_ }} }}"
+    );
+    let mut cmd = Command::new("powershell");
+    cmd.args(["-NoProfile", "-STA", "-Command", &script]);
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let out = cmd.output().map_err(|e| format!("PowerShell error: {e}"))?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+    }
+    let paths = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string)
+        .collect();
+    Ok(paths)
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn pick_files_blocking(prompt: String, ext: &str, multi: bool) -> Result<Vec<String>, String> {
+    let filter_arg = format!("--file-filter=*.{ext}");
+    let mut zenity = Command::new("zenity");
+    zenity.args(["--file-selection", "--title", &prompt, &filter_arg]);
+    if multi {
+        zenity.args(["--multiple", "--separator=\n"]);
+    }
+    if let Ok(out) = zenity.output() {
+        if out.status.success() {
+            let paths = String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToString::to_string)
+                .collect();
+            return Ok(paths);
+        }
+        if out.status.code() == Some(1) {
+            return Ok(Vec::new());
+        }
+    }
+    let kfilter = format!("*.{ext}");
+    let mut kdialog = Command::new("kdialog");
+    kdialog.args(["--getopenfilename", ".", &kfilter, "--title", &prompt]);
+    if multi {
+        kdialog.arg("--multiple");
+    }
+    if let Ok(out) = kdialog.output() {
+        if out.status.success() {
+            let paths = String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToString::to_string)
+                .collect();
+            return Ok(paths);
+        }
+        return Ok(Vec::new());
+    }
+    Err("No native file picker available (install zenity or kdialog).".to_string())
+}
+
+#[tauri::command]
+async fn pick_folder(title: Option<String>) -> Result<Option<String>, String> {
+    let prompt = title.unwrap_or_else(|| "Select Folder".to_string());
+    tauri::async_runtime::spawn_blocking(move || pick_folder_blocking(prompt))
+        .await
+        .map_err(|e| format!("Dialog task failed: {e}"))?
+}
+
+#[tauri::command]
+async fn pick_pdf_files(title: Option<String>) -> Result<Vec<String>, String> {
+    let prompt = title.unwrap_or_else(|| "Select PDF Papers".to_string());
+    tauri::async_runtime::spawn_blocking(move || pick_files_blocking(prompt, "pdf", true))
+        .await
+        .map_err(|e| format!("Dialog task failed: {e}"))?
+}
+
+#[tauri::command]
+async fn pick_backup_file(title: Option<String>) -> Result<Option<String>, String> {
+    let prompt = title.unwrap_or_else(|| "Select Backup Archive (.zip)".to_string());
+    let mut list = tauri::async_runtime::spawn_blocking(move || pick_files_blocking(prompt, "zip", false))
+        .await
+        .map_err(|e| format!("Dialog task failed: {e}"))??;
+    Ok(list.pop())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -485,7 +707,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_backend_url,
             get_backend_diagnostics,
-            restart_backend
+            restart_backend,
+            pick_folder,
+            pick_pdf_files,
+            pick_backup_file
         ])
         .build(tauri::generate_context!())
         .expect("error while building Tauri application");

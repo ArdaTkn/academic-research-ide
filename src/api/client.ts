@@ -4,6 +4,8 @@ import type {
   AuditParagraphRequest,
   AuditResult,
   BackendDiagnostics,
+  BackupRestoreResponse,
+  BackupSummaryResponse,
   BibliographyResponse,
   CitationImportResult,
   CitationStyle,
@@ -73,6 +75,7 @@ import type {
   VariableMergeRequest,
   WatchFolderScanRequest,
   WatchFolderScanResponse,
+  WatchFolderStatusResponse,
 } from "@/types/contracts";
 import { translate } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
@@ -941,6 +944,62 @@ export const apiClient = {
     const locale = useWorkspaceStore.getState().locale;
     return requestJson<DemoSeedResponse>(`/system/seed-demo?locale=${locale}`, {
       method: "POST",
+    });
+  },
+
+  // --- v0.8.0: Background Watch Status & Portable ZIP Backup/Restore ---
+
+  getWatchFolderStatus(): Promise<WatchFolderStatusResponse> {
+    return requestJson<WatchFolderStatusResponse>("/system/watch-status");
+  },
+
+  getBackupSummary(): Promise<BackupSummaryResponse> {
+    return requestJson<BackupSummaryResponse>("/system/backup/summary");
+  },
+
+  async downloadWorkspaceBackup(): Promise<string> {
+    const baseUrl = await resolveApiBaseUrl();
+    const locale = useWorkspaceStore.getState().locale;
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/system/backup`, {
+        headers: { "Accept-Language": locale },
+      });
+    } catch (err) {
+      throw new ApiClientError(0, {
+        error_code: "BACKEND_UNREACHABLE",
+        message: translate(locale, "err.backendUnreachable"),
+        details: { cause: err instanceof Error ? err.message : String(err) },
+        request_id: null,
+      });
+    }
+    if (!response.ok) {
+      throw await parseErrorResponse(response);
+    }
+    const cd = response.headers.get("Content-Disposition") ?? "";
+    const match = /filename="([^"]+)"/.exec(cd);
+    const filename = match?.[1] ?? "academic-research-ide-backup.zip";
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+    return filename;
+  },
+
+  restoreWorkspaceBackup(file: File): Promise<BackupRestoreResponse> {
+    const form = new FormData();
+    form.append("file", file);
+    return requestJson<BackupRestoreResponse>("/system/restore", {
+      method: "POST",
+      body: form,
     });
   },
 };

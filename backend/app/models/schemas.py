@@ -598,6 +598,7 @@ class ConfigResponse(ContractModel):
     onboarding_completed: bool = False
     watch_folder_path: str | None = None
     watch_folder_enabled: bool = False
+    watch_folder_interval_sec: int = 30
     has_api_key: bool
     llm_api_key_masked: str = ""
 
@@ -616,6 +617,7 @@ class ConfigPatchRequest(ContractModel):
     onboarding_completed: bool | None = None
     watch_folder_path: str | None = None
     watch_folder_enabled: bool | None = None
+    watch_folder_interval_sec: int | None = Field(default=None, ge=5, le=3600)
 
 
 class ConnectionTestRequest(ContractModel):
@@ -1194,3 +1196,36 @@ class DemoSeedResponse(ContractModel):
     papers_created: int
     draft_id: str | None = None
     already_existed: bool = False
+
+
+# --- v0.8.0: Background Watch Folder & Workspace Backup/Restore ---
+
+
+class WatchFolderStatusResponse(ContractModel):
+    enabled: bool
+    folder_path: str | None = None
+    folder_exists: bool
+    interval_sec: int
+    running: bool
+    last_scan_at: str | None = None
+    last_enqueued_count: int = 0
+    total_enqueued_count: int = 0
+    last_error: str | None = None
+
+
+class BackupSummaryResponse(ContractModel):
+    paper_count: int
+    project_count: int
+    draft_count: int
+    pdf_file_count: int
+    total_size_bytes: int
+    data_dir: str
+
+
+class BackupRestoreResponse(ContractModel):
+    restored_papers: int
+    restored_projects: int
+    restored_drafts: int
+    restored_pdfs: int
+    backup_created_at: str | None = None
+    warnings: list[str] = Field(default_factory=list)

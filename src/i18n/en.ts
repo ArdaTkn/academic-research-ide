@@ -709,6 +709,27 @@ export const en = {
   "errorBoundary.reload": "Reload Workspace",
   "errorBoundary.copyDetail": "Copy Technical Detail",
   "errorBoundary.copied": "Copied!",
+
+  // Native OS Dialogs, Background Watch Folder & Workspace Backup/Restore (v0.8.0)
+  "settings.watchFolderBrowseBtn": "Browse...",
+  "settings.watchFolderIntervalLabel": "Scan Interval (sec)",
+  "settings.watchFolderAutoDesc": "Automatically scans this folder in the background while the app is open.",
+  "settings.watchFolderStatusActive": "Auto-watching every {sec}s",
+  "settings.watchFolderStatusIdle": "Auto-watch inactive",
+  "settings.watchFolderLastScan": "Last scan: {time}",
+  "sidebar.autoWatchActive": "Auto-watch ({sec}s)",
+  "sidebar.browsePdfsTooltip": "Choose PDF files from your computer",
+  "settings.backupTitle": "Workspace Backup & Restore (.zip)",
+  "settings.backupSubtitle": "Portable archive with database, PDFs, vector index, and settings (API keys excluded).",
+  "settings.backupSummary": "{papers} papers · {projects} projects · {drafts} drafts · {pdfs} PDFs ({size})",
+  "settings.backupDownloadBtn": "Download Backup (.zip)",
+  "settings.backupDownloading": "Preparing backup...",
+  "settings.backupDownloaded": "Backup saved: {filename}",
+  "settings.backupRestoreBtn": "Restore from Backup...",
+  "settings.backupRestoring": "Restoring...",
+  "settings.backupRestoreConfirm": "Restoring '{name}' replaces your current local database and PDFs (a safety copy is kept). Continue?",
+  "settings.backupRestored": "Restored {papers} paper(s), {projects} project(s), {drafts} draft(s).",
+  "settings.backupFailed": "Backup or restore failed.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

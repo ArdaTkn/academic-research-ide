@@ -1,7 +1,7 @@
 # SCHEMA_AND_CONTRACTS.md — Tek Hakikat Kaynağı (Single Source of Truth)
 
 > **Proje:** Academic Research IDE (Tauri v2 + React/TypeScript + Python FastAPI + SQLite/LanceDB)  
-> **Son Güncelleme:** 2026-12-14 | **Faz:** Faz 13 / v0.7.0 (Sıfır-Terminal Kurulum Sihirbazı, Ollama Model İndirme, AI'sız Kütüphane Modu, Demo Alanı & Dayanıklılık) | **Sorumlu:** `[Agent-Architect]`  
+> **Son Güncelleme:** 2026-12-14 | **Faz:** Faz 14 / v0.8.0 (Doğal OS Seçiciler, Arka Plan İzleme Klasörü & Taşınabilir ZIP Yedekleme/Geri Yükleme) | **Sorumlu:** `[Agent-Architect]`  
 > **Kural:** Tüm ajanlar ve LLM oturumları veritabanı, Pydantic v2, FastAPI HTTP/SSE ve TypeScript tiplerini yalnızca bu dosyadaki tanımlara birebir sadık kalarak üretir. Şema değişikliği gerektiğinde önce bu dosya güncellenir, ardından `DECISION_LOG.md` içine kayıt düşülür.
 
 ---
@@ -1686,3 +1686,18 @@ export interface PdfPageRenderResponse {
   - `GET /system/ollama-status`: Yerel Ollama erişilebilirliğini ve kurulu modelleri döner (`running=False` güvenli hatasız yanıt).
   - `POST /system/ollama-pull`: Ollama model indirme ilerlemesini SSE (`OllamaPullProgress`) olarak yayınlar.
   - `POST /system/seed-demo`: 3 çok sayfalı sentetik akademik PDF + proje + çelişki + boşluk + ölçek + başlangıç taslağını idempotent olarak oluşturur (`DemoSeedResponse`).
+
+---
+
+## 15. Bölüm N — Arka Plan İzleme Klasörü, Doğal OS Seçiciler & Taşınabilir ZIP Yedekleme (`v0.8.0`)
+
+- **Arka Plan İzleme Klasörü (`backend/app/services/watch_service.py`, `api/system.py`, `core/config.py`):**
+  - `ConfigResponse` / `ConfigPatchRequest` şemalarına `watch_folder_interval_sec: int` (5–3600 sn, varsayılan 30) eklendi.
+  - `WatchFolderService` uygulama yaşam döngüsünde arka plan taraması çalıştırır, SHA-256 ve aktif kuyruk yolları (`list_active_job_paths`) ile yinelenen alımı engeller ve ayar değişikliklerinde anında uyanır (`notify_config_changed`).
+  - `GET /system/watch-status` → `WatchFolderStatusResponse`.
+- **Taşınabilir Çalışma Alanı Yedekleme & Geri Yükleme (`backend/app/services/backup_service.py`, `api/system.py`):**
+  - `GET /system/backup/summary` → `BackupSummaryResponse` (makale/proje/taslak/PDF sayıları ve toplam boyut).
+  - `GET /system/backup` → `sqlite3.Connection.backup()` ile WAL-güvenli anlık kopya, `pdfs/`, `lancedb/`, API anahtarsız `config.json` ve `manifest.json` içeren `.zip` arşivi indirir.
+  - `POST /system/restore` → Zip-Slip/sembolik bağ kontrolü + `PRAGMA integrity_check` doğrulaması sonrası veritabanı/PDF/vektör dizinini geri yükler ve farklı makineler arasında taşınabilmesi için `papers.file_path` yollarını yeni `pdfs/` dizinine günceller (`BackupRestoreResponse`).
+- **Doğal OS Dosya & Klasör Seçicileri (`src-tauri/src/lib.rs`, `src/utils/nativeDialog.ts`):**
+  - `pick_folder`, `pick_pdf_files` ve `pick_backup_file` Tauri komutları ek harici Rust paketi olmadan macOS (`osascript`), Windows (`PowerShell`) ve Linux (`zenity`/`kdialog`) üzerinde çalışır.

@@ -22,6 +22,7 @@ import { subscribeToJob } from "@/api/sse";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import type { IngestionJob, IngestionStatus, ScreeningStatus } from "@/types/contracts";
+import { isTauriDesktop, pickNativePdfPaths } from "@/utils/nativeDialog";
 
 const SCREENING_STYLE: Record<ScreeningStatus, string> = {
   unscreened: "border-slate-200 bg-slate-50 text-slate-600",
@@ -93,6 +94,7 @@ export function IngestionSidebar() {
   const [confirmDeletePaperId, setConfirmDeletePaperId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const subscriptionsRef = useRef<Record<string, () => void>>({});
+  const lastWatchEnqueuedRef = useRef<number>(0);
 
   useEffect(() => {
     return () => {
@@ -172,6 +174,21 @@ export function IngestionSidebar() {
     void queryClient.invalidateQueries({ queryKey: ["citation-suggestions"] });
     void queryClient.invalidateQueries({ queryKey: ["project-prisma"] });
   };
+
+  const watchStatusQuery = useQuery({
+    queryKey: ["watch-status"],
+    queryFn: () => apiClient.getWatchFolderStatus(),
+    enabled: Boolean(configQuery.data?.watch_folder_enabled),
+    refetchInterval: configQuery.data?.watch_folder_enabled ? 15_000 : false,
+  });
+
+  useEffect(() => {
+    const count = watchStatusQuery.data?.total_enqueued_count ?? 0;
+    if (count > lastWatchEnqueuedRef.current) {
+      lastWatchEnqueuedRef.current = count;
+      invalidateWorkspaceData();
+    }
+  }, [watchStatusQuery.data?.total_enqueued_count]);
 
   const trackJobs = (jobs: IngestionJob[]) => {
     for (const job of jobs) {
@@ -401,13 +418,20 @@ export function IngestionSidebar() {
                 type="button"
                 disabled={watchScanMutation.isPending}
                 onClick={() => watchScanMutation.mutate()}
-                title={t("sidebar.scanWatchFolder")}
-                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                title={
+                  watchStatusQuery.data?.running
+                    ? `${t("sidebar.scanWatchFolder")} · ${t("sidebar.autoWatchActive", { sec: watchStatusQuery.data.interval_sec })}`
+                    : t("sidebar.scanWatchFolder")
+                }
+                className="relative inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
               >
                 {watchScanMutation.isPending ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <FolderSearch className="h-3.5 w-3.5" />
+                )}
+                {watchStatusQuery.data?.running && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 )}
               </button>
             )}
@@ -445,11 +469,37 @@ export function IngestionSidebar() {
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          onClick={() => fileInputRef.current?.click()}
+          onClick={() => {
+            if (isTauriDesktop()) {
+              void pickNativePdfPaths(t("sidebar.browsePdfsTooltip")).then((picked) => {
+                if (picked !== null) {
+                  if (picked.length > 0) {
+                    pathMutation.mutate(picked);
+                  }
+                  return;
+                }
+                fileInputRef.current?.click();
+              });
+              return;
+            }
+            fileInputRef.current?.click();
+          }}
           role="button"
           tabIndex={0}
           onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") fileInputRef.current?.click();
+            if (e.key === "Enter" || e.key === " ") {
+              if (isTauriDesktop()) {
+                void pickNativePdfPaths(t("sidebar.browsePdfsTooltip")).then((picked) => {
+                  if (picked !== null) {
+                    if (picked.length > 0) pathMutation.mutate(picked);
+                    return;
+                  }
+                  fileInputRef.current?.click();
+                });
+                return;
+              }
+              fileInputRef.current?.click();
+            }
           }}
           className={`flex cursor-pointer items-center gap-2.5 rounded-lg border-2 border-dashed px-3 py-2 text-left transition ${
             isDragging

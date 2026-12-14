@@ -420,6 +420,7 @@ export interface ConfigResponse {
   onboarding_completed: boolean;
   watch_folder_path: string | null;
   watch_folder_enabled: boolean;
+  watch_folder_interval_sec?: number;
   has_api_key: boolean;
   llm_api_key_masked: string;
 }
@@ -438,6 +439,7 @@ export interface ConfigPatchRequest {
   onboarding_completed?: boolean | null;
   watch_folder_path?: string | null;
   watch_folder_enabled?: boolean | null;
+  watch_folder_interval_sec?: number | null;
 }
 
 export interface ConnectionTestRequest {
@@ -1030,4 +1032,36 @@ export interface DemoSeedResponse {
   papers_created: number;
   draft_id: string | null;
   already_existed: boolean;
+}
+
+// --- v0.8.0: Background Watch Folder & Workspace Backup/Restore ---
+
+export interface WatchFolderStatusResponse {
+  enabled: boolean;
+  folder_path: string | null;
+  folder_exists: boolean;
+  interval_sec: number;
+  running: boolean;
+  last_scan_at: string | null;
+  last_enqueued_count: number;
+  total_enqueued_count: number;
+  last_error: string | null;
+}
+
+export interface BackupSummaryResponse {
+  paper_count: number;
+  project_count: number;
+  draft_count: number;
+  pdf_file_count: number;
+  total_size_bytes: number;
+  data_dir: string;
+}
+
+export interface BackupRestoreResponse {
+  restored_papers: number;
+  restored_projects: number;
+  restored_drafts: number;
+  restored_pdfs: number;
+  backup_created_at: string | null;
+  warnings: string[];
 }

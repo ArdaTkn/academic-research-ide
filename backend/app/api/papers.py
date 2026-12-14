@@ -16,7 +16,9 @@ from app.api.deps import (
     get_request_locale,
     get_settings,
     get_vector_store,
+    get_watch_service,
 )
+from app.services.watch_service import WatchFolderService
 from app.core.config import Settings
 from app.core.errors import BadRequestError, NotFoundError, PDFExtractionError
 from app.core.i18n import Locale, t
@@ -468,44 +470,11 @@ def delete_paper_note(
 async def scan_watch_folder(
     body: WatchFolderScanRequest | None = None,
     locale: Locale = Depends(get_request_locale),
-    settings: Settings = Depends(get_settings),
-    repo: ResearchRepository = Depends(get_repo),
-    manager: IngestionManager = Depends(get_ingestion_manager),
+    watch_service: WatchFolderService = Depends(get_watch_service),
 ) -> WatchFolderScanResponse:
-    raw_folder = (body.folder_path if body and body.folder_path else settings.watch_folder_path) or ""
-    cleaned_folder = raw_folder.strip()
-    if not cleaned_folder:
-        raise BadRequestError(
-            error_code="WATCH_FOLDER_NOT_CONFIGURED",
-            message=t(locale, "err.watch_folder_not_configured"),
-        )
-    folder = Path(cleaned_folder).expanduser()
-    if not folder.exists() or not folder.is_dir():
-        raise BadRequestError(
-            error_code="WATCH_FOLDER_NOT_FOUND",
-            message=t(locale, "err.watch_folder_not_found"),
-            details={"folder_path": str(folder)},
-        )
-
-    pdf_files = sorted(
-        p for p in folder.iterdir() if p.is_file() and p.suffix.lower() == ".pdf"
-    )
-    jobs: list[IngestionJob] = []
-    skipped_existing = 0
-    target_project_id = body.project_id if body else None
-
-    for pdf_path in pdf_files:
-        sha = compute_sha256(pdf_path)
-        if repo.get_paper_by_hash(sha) is not None:
-            skipped_existing += 1
-            continue
-        job = manager.enqueue_path(pdf_path, project_id=target_project_id, locale=locale)
-        jobs.append(job)
-
-    return WatchFolderScanResponse(
-        folder_path=str(folder),
-        scanned_files=len(pdf_files),
-        enqueued_count=len(jobs),
-        skipped_existing_count=skipped_existing,
-        jobs=jobs,
+    return watch_service.scan_once(
+        folder_override=body.folder_path if body else None,
+        project_id=body.project_id if body else None,
+        locale=locale,
+        strict=True,
     )

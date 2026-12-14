@@ -46,7 +46,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="RESEARCH_IDE_", extra="ignore")
 
-    app_version: str = "0.7.0"
+    app_version: str = "0.8.0"
     api_host: str = "127.0.0.1"
     api_port: int = 8765
 
@@ -66,6 +66,7 @@ class Settings(BaseSettings):
     onboarding_completed: bool = False
     watch_folder_path: str | None = None
     watch_folder_enabled: bool = False
+    watch_folder_interval_sec: int = 30
 
     @property
     def sqlite_path(self) -> Path:
@@ -112,11 +113,17 @@ class Settings(BaseSettings):
             "onboarding_completed",
             "watch_folder_path",
             "watch_folder_enabled",
+            "watch_folder_interval_sec",
         }
         for key, value in raw.items():
             if key in allowed and value is not None:
                 if key == "watch_folder_path" and isinstance(value, str):
                     setattr(self, key, value.strip() or None)
+                elif key == "watch_folder_interval_sec":
+                    try:
+                        setattr(self, key, max(5, min(3600, int(value))))
+                    except (TypeError, ValueError):
+                        pass
                 else:
                     setattr(self, key, value)
 
@@ -136,6 +143,7 @@ class Settings(BaseSettings):
             "onboarding_completed",
             "watch_folder_path",
             "watch_folder_enabled",
+            "watch_folder_interval_sec",
         }
         existing: dict[str, Any] = {}
         if self.config_file.exists():
@@ -151,6 +159,10 @@ class Settings(BaseSettings):
                     cleaned = value.strip() or None
                     setattr(self, key, cleaned)
                     existing[key] = cleaned
+                elif key == "watch_folder_interval_sec":
+                    clamped = max(5, min(3600, int(value)))
+                    setattr(self, key, clamped)
+                    existing[key] = clamped
                 else:
                     setattr(self, key, value)
                     existing[key] = value
@@ -177,6 +189,7 @@ class Settings(BaseSettings):
             "onboarding_completed": self.onboarding_completed,
             "watch_folder_path": self.watch_folder_path,
             "watch_folder_enabled": self.watch_folder_enabled,
+            "watch_folder_interval_sec": self.watch_folder_interval_sec,
             "has_api_key": bool(self.llm_api_key),
             "llm_api_key_masked": masked_key,
         }

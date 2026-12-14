@@ -4,15 +4,25 @@ import json
 import time
 
 import httpx
-from fastapi import APIRouter, Depends, FastAPI, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, FastAPI, File, Query, Request, UploadFile
+from fastapi.responses import Response, StreamingResponse
 
-from app.api.deps import get_db, get_demo_service, get_request_locale, get_settings, get_vector_store
+from app.api.deps import (
+    get_backup_service,
+    get_db,
+    get_demo_service,
+    get_request_locale,
+    get_settings,
+    get_vector_store,
+    get_watch_service,
+)
 from app.core.config import Settings
 from app.core.i18n import Locale, t
 from app.db.sqlite import SQLiteDatabase
 from app.db.vector_store import EmbeddingProvider, LocalHashEmbedder, OpenAICompatibleEmbedder, VectorStore
 from app.models.schemas import (
+    BackupRestoreResponse,
+    BackupSummaryResponse,
     ConfigPatchRequest,
     ConfigResponse,
     ConnectionTestRequest,
@@ -21,10 +31,13 @@ from app.models.schemas import (
     HealthResponse,
     OllamaPullRequest,
     OllamaStatusResponse,
+    WatchFolderStatusResponse,
 )
 from app.pipeline.llm_extractor import LLMExtractor, OpenAICompatibleLLMExtractor
+from app.services.backup_service import BackupService
 from app.services.chat_client import ChatLLMClient, OpenAICompatibleChatClient
 from app.services.demo_service import DemoService
+from app.services.watch_service import WatchFolderService
 
 router = APIRouter(tags=["system"])
 
@@ -61,6 +74,8 @@ def refresh_runtime_providers(app: FastAPI, settings: Settings) -> None:
     manager = getattr(app.state, "ingestion_manager", None)
     if manager is not None:
         manager.ai_mode = settings.ai_mode
+    if hasattr(app.state, "watch_service"):
+        app.state.watch_service.notify_config_changed()
     if getattr(app.state, "preserve_custom_providers", False):
         return
     llm_extractor = build_llm_extractor(settings)
@@ -327,3 +342,45 @@ def seed_demo_workspace(
     demo_service: DemoService = Depends(get_demo_service),
 ) -> DemoSeedResponse:
     return demo_service.seed_demo_workspace(locale=locale)
+
+
+@router.get("/system/watch-status", response_model=WatchFolderStatusResponse)
+def get_watch_folder_status(
+    watch_service: WatchFolderService = Depends(get_watch_service),
+) -> WatchFolderStatusResponse:
+    return watch_service.get_status()
+
+
+@router.get("/system/backup/summary", response_model=BackupSummaryResponse)
+def get_backup_summary(
+    backup_service: BackupService = Depends(get_backup_service),
+) -> BackupSummaryResponse:
+    return backup_service.get_summary()
+
+
+@router.get("/system/backup")
+def download_backup_zip(
+    backup_service: BackupService = Depends(get_backup_service),
+) -> Response:
+    zip_bytes, filename = backup_service.create_backup_zip()
+    return Response(
+        content=zip_bytes,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+        },
+    )
+
+
+@router.post("/system/restore", response_model=BackupRestoreResponse)
+async def restore_backup_zip(
+    request: Request,
+    file: UploadFile = File(...),
+    locale: Locale = Depends(get_request_locale),
+    settings: Settings = Depends(get_settings),
+    backup_service: BackupService = Depends(get_backup_service),
+) -> BackupRestoreResponse:
+    raw_bytes = await file.read()
+    result = backup_service.restore_backup_zip(raw_bytes, locale=locale)
+    refresh_runtime_providers(request.app, settings)
+    return result

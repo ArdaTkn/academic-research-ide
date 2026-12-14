@@ -8,6 +8,7 @@ from app.db.sqlite import ResearchRepository, SQLiteDatabase
 from app.db.vector_store import EmbeddingProvider, VectorStore
 from app.pipeline.worker import IngestionManager
 from app.services.analytics_service import AnalyticsService
+from app.services.backup_service import BackupService
 from app.services.citation_service import CitationService
 from app.services.critic_service import CriticService
 from app.services.demo_service import DemoService
@@ -17,6 +18,7 @@ from app.services.hypothesis_service import HypothesisService
 from app.services.metadata_service import MetadataService
 from app.services.qa_service import QAService
 from app.services.style_service import StyleService
+from app.services.watch_service import WatchFolderService
 
 
 def get_settings(request: Request) -> Settings:
@@ -81,6 +83,14 @@ def get_export_service(request: Request) -> ExportService:
 
 def get_demo_service(request: Request) -> DemoService:
     return request.app.state.demo_service  # type: ignore[no-any-return]
+
+
+def get_watch_service(request: Request) -> WatchFolderService:
+    return request.app.state.watch_service  # type: ignore[no-any-return]
+
+
+def get_backup_service(request: Request) -> BackupService:
+    return request.app.state.backup_service  # type: ignore[no-any-return]
 
 
 def get_request_locale(request: Request) -> Locale:

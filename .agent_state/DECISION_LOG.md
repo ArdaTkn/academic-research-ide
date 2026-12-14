@@ -165,3 +165,11 @@
 ### [2026-12-14] [Faz 13] [ADR-039] `library_only` Modu, `local_hash` Varsayılanı & `LocalHashEmbedder` Otomatik Yedeği
 - **Karar:** Varsayılan `embedding_provider` `"local_hash"` yapıldı ve vektör gömme çağrısı `AppError` üretirse `IngestionManager` otomatik `LocalHashEmbedder` yedeğine düşer. `ai_mode="library_only"` modunda LLM çağrısı atlanarak `build_library_only_payload()` ile PDF metni, kaynakça anahtarı (`citation_key`) ve LanceDB parçaları indekslenip makale `partial` durumunda tamamlanır.
 - **Gerekçe:** Yerel veya bulut gömme uç noktası olmayan sistemlerde makale alımının %80 aşamasında çökmesini tamamen önlemek ve AI kurmayan kullanıcılara tam PDF kütüphanesi, not alma ve Word/LaTeX dışa aktarım işlevini anında açmak.
+
+### [2026-12-14] [Faz 14] [ADR-040] Sıfır Ek Sandık ile Doğal OS Dosya Seçiciler & Arka Plan İzleme Klasörü
+- **Karar:** `src-tauri/src/lib.rs` içinde harici Rust bağımlılığı eklemeden platforma özgü yerel seçici komutları (`pick_folder`, `pick_pdf_files`, `pick_backup_file`) ve `WatchFolderService` arka plan zamanlayıcısı eklendi; ön yüz `isTauriDesktop()` ile masaüstünde yerel pencere açarken web/test modunda HTML dosya seçiciye düşer.
+- **Gerekçe:** Son kullanıcıların elle dosya/klasör yolu yapıştırma zorunluluğunu kaldırmak, ek derleme/sertifika bağımlılığı yaratmamak ve izleme klasörüne bırakılan PDF'leri arka planda otomatik işlemek.
+
+### [2026-12-14] [Faz 14] [ADR-041] WAL-Güvenli Taşınabilir ZIP Yedekleme/Geri Yükleme & PDF Yol Yeniden Bağlama
+- **Karar:** `BackupService` canlı SQLite veritabanını `sqlite3.Connection.backup()` ile kilit çatışması olmadan dondurup `pdfs/`, `lancedb/`, `llm_api_key` alanı temizlenmiş `config.json` ve `manifest.json` ile `.zip` paketler; geri yüklemede Zip-Slip + `PRAGMA integrity_check` doğrulamasının ardından farklı kullanıcı/işletim sistemi yollarındaki PDF kayıtlarını yeni `pdfs/` dizinine otomatik yeniden bağlar.
+- **Gerekçe:** Araştırmacıların tez ve makale havuzlarını tek dosyayla güvenle yedekleyip başka bir bilgisayara API anahtarı sızdırmadan ve kırık dosya yolu bırakmadan taşıyabilmesi.

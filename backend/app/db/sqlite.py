@@ -400,6 +400,27 @@ class ResearchRepository:
         assert row is not None
         return self._row_to_job(row)
 
+    def list_active_job_paths(self) -> set[str]:
+        """Return file paths (raw and resolved) for currently queued or running ingestion jobs."""
+        with self.db.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT file_path FROM ingestion_jobs
+                WHERE status IN ('queued', 'extracting_text', 'parsing_llm', 'indexing_vectors')
+                """
+            ).fetchall()
+        paths: set[str] = set()
+        for row in rows:
+            raw = str(row["file_path"] or "").strip()
+            if not raw:
+                continue
+            paths.add(raw)
+            try:
+                paths.add(str(Path(raw).resolve()))
+            except OSError:
+                pass
+        return paths
+
     def update_job(
         self,
         job_id: str,

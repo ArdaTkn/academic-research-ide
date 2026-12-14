@@ -1,11 +1,32 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, FolderSearch, KeyRound, Loader2, Save, Sparkles, Wand2, X } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import {
+  Activity,
+  Download,
+  FolderOpen,
+  FolderSearch,
+  HardDrive,
+  KeyRound,
+  Loader2,
+  Save,
+  Sparkles,
+  Upload,
+  Wand2,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
 import { useI18n } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import type { AiMode, ConnectionTestResponse, HealthResponse, UiLocale } from "@/types/contracts";
+import { isTauriDesktop, pickNativeFolder } from "@/utils/nativeDialog";
 import { APP_VERSION } from "@/version";
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 KB";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 const PROVIDER_DEFAULT_URLS: Record<string, string> = {
   ollama: "http://127.0.0.1:11434/v1",
@@ -25,6 +46,7 @@ export function SettingsModal() {
   const setOpen = useWorkspaceStore((s) => s.setSettingsOpen);
   const setOnboardingOpen = useWorkspaceStore((s) => s.setOnboardingOpen);
   const setActiveProjectId = useWorkspaceStore((s) => s.setActiveProjectId);
+  const setSelectedPaperId = useWorkspaceStore((s) => s.setSelectedPaperId);
   const setSelectedDraftId = useWorkspaceStore((s) => s.setSelectedDraftId);
   const setActiveTab = useWorkspaceStore((s) => s.setActiveTab);
   const pushToast = useWorkspaceStore((s) => s.pushToast);
@@ -34,6 +56,19 @@ export function SettingsModal() {
   const configQuery = useQuery({
     queryKey: ["config"],
     queryFn: () => apiClient.getConfig(),
+    enabled: isOpen,
+  });
+
+  const watchStatusQuery = useQuery({
+    queryKey: ["watch-status"],
+    queryFn: () => apiClient.getWatchFolderStatus(),
+    enabled: isOpen,
+    refetchInterval: isOpen ? 10_000 : false,
+  });
+
+  const backupSummaryQuery = useQuery({
+    queryKey: ["backup-summary"],
+    queryFn: () => apiClient.getBackupSummary(),
     enabled: isOpen,
   });
 
@@ -53,11 +88,20 @@ export function SettingsModal() {
   const [testResult, setTestResult] = useState<ConnectionTestResponse | null>(null);
   const [watchFolderPath, setWatchFolderPath] = useState("");
   const [watchFolderEnabled, setWatchFolderEnabled] = useState(false);
+  const [watchFolderIntervalSec, setWatchFolderIntervalSec] = useState("30");
   const [watchScanNotice, setWatchScanNotice] = useState<string | null>(null);
+  const [pendingRestoreFile, setPendingRestoreFile] = useState<File | null>(null);
+  const [backupBusy, setBackupBusy] = useState<"download" | "restore" | null>(null);
+  const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
+  const restoreInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!isOpen) {
       setTestResult(null);
+      setPendingRestoreFile(null);
+      setBackupNotice(null);
+      setBackupError(null);
     }
   }, [isOpen]);
 
@@ -75,6 +119,7 @@ export function SettingsModal() {
       setEmbeddingDim(String(configQuery.data.embedding_dim));
       setWatchFolderPath(configQuery.data.watch_folder_path ?? "");
       setWatchFolderEnabled(Boolean(configQuery.data.watch_folder_enabled));
+      setWatchFolderIntervalSec(String(configQuery.data.watch_folder_interval_sec ?? 30));
       setSaveNotice(null);
       setTestResult(null);
       setWatchScanNotice(null);
@@ -157,6 +202,10 @@ export function SettingsModal() {
   const mutation = useMutation({
     mutationFn: () => {
       const parsedDim = Number.parseInt(embeddingDim, 10);
+      const parsedInterval = Number.parseInt(watchFolderIntervalSec, 10);
+      const clampedInterval = Number.isFinite(parsedInterval)
+        ? Math.max(5, Math.min(3600, parsedInterval))
+        : 30;
       return apiClient.patchConfig({
         llm_provider: llmProvider.trim(),
         llm_base_url: llmBaseUrl.trim(),
@@ -170,6 +219,7 @@ export function SettingsModal() {
         ai_mode: aiMode,
         watch_folder_path: watchFolderPath.trim(),
         watch_folder_enabled: watchFolderEnabled,
+        watch_folder_interval_sec: clampedInterval,
       });
     },
     onSuccess: (updated) => {
@@ -178,10 +228,90 @@ export function SettingsModal() {
       void queryClient.invalidateQueries({ queryKey: ["health"] });
       void queryClient.invalidateQueries({ queryKey: ["graph"] });
       void queryClient.invalidateQueries({ queryKey: ["draft-audits"] });
+      void queryClient.invalidateQueries({ queryKey: ["watch-status"] });
       setLlmApiKey("");
       setSaveNotice(t("settings.saved"));
     },
   });
+
+  const handleBrowseWatchFolder = async () => {
+    const selected = await pickNativeFolder(t("settings.watchFolderTitle"));
+    if (selected) {
+      setWatchFolderPath(selected);
+    }
+  };
+
+  const handleDownloadBackup = async () => {
+    setBackupBusy("download");
+    setBackupError(null);
+    setBackupNotice(null);
+    try {
+      const filename = await apiClient.downloadWorkspaceBackup();
+      const msg = t("settings.backupDownloaded", { filename });
+      setBackupNotice(msg);
+      pushToast("success", msg);
+    } catch (err) {
+      setBackupError(err instanceof Error ? err.message : t("settings.backupFailed"));
+    } finally {
+      setBackupBusy(null);
+    }
+  };
+
+  const handleRestoreFileChosen = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    e.target.value = "";
+    if (!file) return;
+    setBackupError(null);
+    setBackupNotice(null);
+    setPendingRestoreFile(file);
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!pendingRestoreFile) return;
+    setBackupBusy("restore");
+    setBackupError(null);
+    setBackupNotice(null);
+    try {
+      const res = await apiClient.restoreWorkspaceBackup(pendingRestoreFile);
+      setPendingRestoreFile(null);
+      setActiveProjectId(null);
+      setSelectedPaperId(null);
+      setSelectedDraftId(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["config"] }),
+        queryClient.invalidateQueries({ queryKey: ["health"] }),
+        queryClient.invalidateQueries({ queryKey: ["projects"] }),
+        queryClient.invalidateQueries({ queryKey: ["papers"] }),
+        queryClient.invalidateQueries({ queryKey: ["matrix"] }),
+        queryClient.invalidateQueries({ queryKey: ["matrix-methods"] }),
+        queryClient.invalidateQueries({ queryKey: ["graph"] }),
+        queryClient.invalidateQueries({ queryKey: ["neural-map"] }),
+        queryClient.invalidateQueries({ queryKey: ["overview-analytics"] }),
+        queryClient.invalidateQueries({ queryKey: ["drafts"] }),
+        queryClient.invalidateQueries({ queryKey: ["citation-suggestions"] }),
+        queryClient.invalidateQueries({ queryKey: ["project-prisma"] }),
+        queryClient.invalidateQueries({ queryKey: ["backup-summary"] }),
+        queryClient.invalidateQueries({ queryKey: ["watch-status"] }),
+      ]);
+      const msg = t("settings.backupRestored", {
+        papers: res.restored_papers,
+        projects: res.restored_projects,
+        drafts: res.restored_drafts,
+      });
+      setBackupNotice(msg);
+      pushToast("success", msg);
+    } catch (err) {
+      setBackupError(
+        err instanceof ApiClientError
+          ? `${err.error_code}: ${err.message}`
+          : err instanceof Error
+            ? err.message
+            : t("settings.backupFailed"),
+      );
+    } finally {
+      setBackupBusy(null);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -433,30 +563,188 @@ export function SettingsModal() {
                   </button>
                 </div>
 
-                <label className="block text-xs font-medium text-slate-700">
-                  {t("settings.watchFolderPathLabel")}
-                  <input
-                    type="text"
-                    value={watchFolderPath}
-                    onChange={(e) => setWatchFolderPath(e.target.value)}
-                    placeholder={t("settings.watchFolderPathPlaceholder")}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
-                  />
-                </label>
+                <div className="block text-xs font-medium text-slate-700">
+                  <label htmlFor="settings-watch-folder-path">{t("settings.watchFolderPathLabel")}</label>
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      id="settings-watch-folder-path"
+                      type="text"
+                      value={watchFolderPath}
+                      onChange={(e) => setWatchFolderPath(e.target.value)}
+                      placeholder={t("settings.watchFolderPathPlaceholder")}
+                      className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    />
+                    {isTauriDesktop() && (
+                      <button
+                        type="button"
+                        onClick={() => void handleBrowseWatchFolder()}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <FolderOpen className="h-3.5 w-3.5 text-amber-700" />
+                        <span>{t("settings.watchFolderBrowseBtn")}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
 
-                <label className="mt-2 flex items-center gap-2 text-xs text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={watchFolderEnabled}
-                    onChange={(e) => setWatchFolderEnabled(e.target.checked)}
-                    className="rounded border-slate-300 accent-amber-700"
-                  />
-                  <span>{t("settings.watchFolderEnabled")}</span>
-                </label>
+                <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <label className="flex items-start gap-2 text-xs text-slate-700 sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={watchFolderEnabled}
+                      onChange={(e) => setWatchFolderEnabled(e.target.checked)}
+                      className="mt-0.5 rounded border-slate-300 accent-amber-700"
+                    />
+                    <span>
+                      <span className="block font-medium">{t("settings.watchFolderEnabled")}</span>
+                      <span className="block text-[11px] text-slate-500">{t("settings.watchFolderAutoDesc")}</span>
+                    </span>
+                  </label>
+
+                  <label className="block text-xs font-medium text-slate-700">
+                    {t("settings.watchFolderIntervalLabel")}
+                    <input
+                      type="number"
+                      min={5}
+                      max={3600}
+                      value={watchFolderIntervalSec}
+                      onChange={(e) => setWatchFolderIntervalSec(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    />
+                  </label>
+                </div>
+
+                {watchStatusQuery.data && (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-[11px] text-slate-600">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          watchStatusQuery.data.running ? "bg-emerald-500" : "bg-slate-400"
+                        }`}
+                      />
+                      {watchStatusQuery.data.running
+                        ? t("settings.watchFolderStatusActive", { sec: watchStatusQuery.data.interval_sec })
+                        : t("settings.watchFolderStatusIdle")}
+                    </span>
+                    {watchStatusQuery.data.last_scan_at && (
+                      <span className="font-mono text-[10px] text-slate-500">
+                        {t("settings.watchFolderLastScan", {
+                          time: watchStatusQuery.data.last_scan_at.replace("T", " ").replace("Z", " UTC"),
+                        })}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 {watchScanNotice && (
                   <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] text-emerald-800">
                     {watchScanNotice}
+                  </div>
+                )}
+              </div>
+
+              {/* Portable Workspace Backup & Restore (.zip) */}
+              <div className="border-t border-slate-200 pt-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+                      <HardDrive className="h-3.5 w-3.5 text-amber-700" />
+                      <span>{t("settings.backupTitle")}</span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-slate-500">{t("settings.backupSubtitle")}</p>
+                  </div>
+                </div>
+
+                {backupSummaryQuery.data && (
+                  <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-[11px] text-slate-700">
+                    {t("settings.backupSummary", {
+                      papers: backupSummaryQuery.data.paper_count,
+                      projects: backupSummaryQuery.data.project_count,
+                      drafts: backupSummaryQuery.data.draft_count,
+                      pdfs: backupSummaryQuery.data.pdf_file_count,
+                      size: formatBytes(backupSummaryQuery.data.total_size_bytes),
+                    })}
+                  </div>
+                )}
+
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={backupBusy !== null}
+                    onClick={() => void handleDownloadBackup()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    {backupBusy === "download" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5 text-indigo-600" />
+                    )}
+                    <span>
+                      {backupBusy === "download"
+                        ? t("settings.backupDownloading")
+                        : t("settings.backupDownloadBtn")}
+                    </span>
+                  </button>
+
+                  <input
+                    ref={restoreInputRef}
+                    type="file"
+                    accept=".zip,application/zip"
+                    className="hidden"
+                    onChange={handleRestoreFileChosen}
+                  />
+                  <button
+                    type="button"
+                    disabled={backupBusy !== null}
+                    onClick={() => restoreInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    {backupBusy === "restore" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5 text-amber-700" />
+                    )}
+                    <span>
+                      {backupBusy === "restore"
+                        ? t("settings.backupRestoring")
+                        : t("settings.backupRestoreBtn")}
+                    </span>
+                  </button>
+                </div>
+
+                {pendingRestoreFile && (
+                  <div className="mt-2.5 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950">
+                    <p className="leading-snug">
+                      {t("settings.backupRestoreConfirm", { name: pendingRestoreFile.name })}
+                    </p>
+                    <div className="mt-2 flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPendingRestoreFile(null)}
+                        className="rounded border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        {t("common.cancel")}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={backupBusy !== null}
+                        onClick={() => void handleConfirmRestore()}
+                        className="rounded bg-amber-700 px-3 py-1 text-[11px] font-semibold text-white hover:bg-amber-800 disabled:opacity-50"
+                      >
+                        {t("settings.backupRestoreBtn")}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {backupNotice && (
+                  <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] text-emerald-800">
+                    {backupNotice}
+                  </div>
+                )}
+                {backupError && (
+                  <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-800">
+                    {backupError}
                   </div>
                 )}
               </div>

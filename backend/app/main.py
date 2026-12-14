@@ -14,6 +14,7 @@ from app.db.vector_store import EmbeddingProvider, VectorStore
 from app.pipeline.llm_extractor import LLMExtractor
 from app.pipeline.worker import IngestionManager
 from app.services.analytics_service import AnalyticsService
+from app.services.backup_service import BackupService
 from app.services.chat_client import ChatLLMClient
 from app.services.citation_service import CitationService
 from app.services.critic_service import CriticService
@@ -24,6 +25,7 @@ from app.services.hypothesis_service import HypothesisService
 from app.services.metadata_service import MetadataService
 from app.services.qa_service import QAService
 from app.services.style_service import StyleService
+from app.services.watch_service import WatchFolderService
 
 
 def create_app(
@@ -57,6 +59,18 @@ def create_app(
         ai_mode=active_settings.ai_mode,
     )
 
+    watch_service = WatchFolderService(
+        settings=active_settings,
+        repo=repo,
+        manager=ingestion_manager,
+    )
+    backup_service = BackupService(
+        settings=active_settings,
+        db=db,
+        repo=repo,
+        vector_store=vector_store,
+    )
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         active_settings.ensure_data_dirs()
@@ -65,7 +79,11 @@ def create_app(
         db.initialize()
         repo.backfill_citation_keys()
         vector_store.initialize()
-        yield
+        await watch_service.start()
+        try:
+            yield
+        finally:
+            await watch_service.stop()
 
     application = FastAPI(
         title="Academic Research IDE Backend",
@@ -91,6 +109,8 @@ def create_app(
     application.state.qa_service = QAService(repo, vector_store, active_embedder, active_chat)
     application.state.hypothesis_service = HypothesisService(repo, active_chat)
     application.state.analytics_service = AnalyticsService(repo, vector_store, graph_service)
+    application.state.watch_service = watch_service
+    application.state.backup_service = backup_service
     application.state.preserve_custom_providers = (
         llm_extractor is not None or embedder is not None or chat_client is not None
     )
