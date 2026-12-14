@@ -68,14 +68,18 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: v__VERSION__
           releaseName: "Academic Research IDE v__VERSION__"
+          includeUpdaterJson: true
           releaseBody: |
-            Cross-platform desktop installers (macOS Apple Silicon `.dmg`, Windows `.exe`/`.msi`, Linux `.AppImage`/`.deb`/`.rpm`) bundled with standalone Python sidecar.
+            Cross-platform desktop installers (macOS Apple Silicon `.dmg`, Windows `.exe`/`.msi`, Linux `.AppImage`/`.deb`/`.rpm`) bundled with standalone Python sidecar and built-in automatic updates.
 
-            ### First-Launch Note (Unsigned Community Builds)
-            - **macOS (`"is damaged and can't be opened"`):** Drag the app to **Applications**, then clear macOS's download quarantine flag once in Terminal:
+            ### First-Launch & Auto-Update Notes
+            - **Automatic Updates:** Starting from `v1.2.0`, future updates are downloaded, signature-verified, and installed automatically inside the app with one click.
+            - **macOS (`"is damaged and can't be opened"` on first download):** Drag the app to **Applications**, then clear macOS's download quarantine flag once in Terminal:
               ```bash
               xattr -cr "/Applications/Academic Research IDE.app"
               ```

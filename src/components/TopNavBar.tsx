@@ -16,12 +16,13 @@ import {
   Settings,
   Table2,
 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { useWorkspaceStore, type WorkspaceTabId } from "@/stores/useWorkspaceStore";
 import type { UiLocale } from "@/types/contracts";
-import { openExternalUrl } from "@/utils/nativeDialog";
+import { isTauriDesktop, openExternalUrl } from "@/utils/nativeDialog";
+import { checkNativeUpdate, type NativeUpdateProgress } from "@/utils/updater";
 import { APP_VERSION } from "@/version";
 
 const TABS: Array<{ id: WorkspaceTabId; labelKey: TranslationKey; icon: typeof Table2 }> = [
@@ -43,6 +44,9 @@ export function TopNavBar() {
   const setCommandPaletteOpen = useWorkspaceStore((s) => s.setCommandPaletteOpen);
   const toggleZenMode = useWorkspaceStore((s) => s.toggleZenMode);
   const toggleChatDrawer = useWorkspaceStore((s) => s.toggleChatDrawer);
+  const pushToast = useWorkspaceStore((s) => s.pushToast);
+
+  const [updateProgress, setUpdateProgress] = useState<NativeUpdateProgress | null>(null);
 
   const healthQuery = useQuery({
     queryKey: ["health"],
@@ -59,6 +63,14 @@ export function TopNavBar() {
   const updateQuery = useQuery({
     queryKey: ["update-check"],
     queryFn: () => apiClient.checkForUpdates(),
+    staleTime: Infinity,
+    retry: false,
+  });
+
+  const nativeUpdateQuery = useQuery({
+    queryKey: ["native-update-check"],
+    queryFn: () => checkNativeUpdate(),
+    enabled: isTauriDesktop(),
     staleTime: Infinity,
     retry: false,
   });
@@ -131,20 +143,42 @@ export function TopNavBar() {
             >
               v{APP_VERSION}
             </span>
-            {updateQuery.data?.update_available && updateQuery.data.latest_version && (
+            {(nativeUpdateQuery.data ||
+              (updateQuery.data?.update_available && updateQuery.data.latest_version)) && (
               <button
                 type="button"
-                onClick={() =>
-                  void openExternalUrl(
+                disabled={updateProgress !== null}
+                onClick={() => {
+                  const nativeHandle = nativeUpdateQuery.data;
+                  const fallbackUrl =
                     updateQuery.data?.download_url ??
-                      updateQuery.data?.release_url ??
-                      "https://github.com/ArdaTkn/academic-research-ide/releases/latest",
-                  )
+                    updateQuery.data?.release_url ??
+                    "https://github.com/ArdaTkn/academic-research-ide/releases/latest";
+                  if (nativeHandle) {
+                    void nativeHandle.install(setUpdateProgress).catch(() => {
+                      setUpdateProgress(null);
+                      pushToast("error", t("update.installFailed"));
+                      void openExternalUrl(fallbackUrl);
+                    });
+                  } else {
+                    void openExternalUrl(fallbackUrl);
+                  }
+                }}
+                title={
+                  nativeUpdateQuery.data
+                    ? t("update.autoTooltip", { version: nativeUpdateQuery.data.version })
+                    : t("update.badgeTooltip", { version: updateQuery.data?.latest_version ?? "" })
                 }
-                title={t("update.badgeTooltip", { version: updateQuery.data.latest_version })}
-                className="rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-semibold leading-none text-amber-900 transition hover:bg-amber-200"
+                className="rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-semibold leading-none text-amber-900 transition hover:bg-amber-200 disabled:opacity-70"
               >
-                {t("update.badge", { version: updateQuery.data.latest_version })}
+                {updateProgress
+                  ? updateProgress.phase === "installing" || updateProgress.percent === null
+                    ? t("update.installing")
+                    : t("update.downloadingPct", { pct: updateProgress.percent })
+                  : t("update.badge", {
+                      version:
+                        nativeUpdateQuery.data?.version ?? updateQuery.data?.latest_version ?? "",
+                    })}
               </button>
             )}
           </div>

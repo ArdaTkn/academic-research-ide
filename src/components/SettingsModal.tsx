@@ -27,6 +27,11 @@ import type {
   UpdateCheckResponse,
 } from "@/types/contracts";
 import { isTauriDesktop, openExternalUrl, pickNativeFolder } from "@/utils/nativeDialog";
+import {
+  checkNativeUpdate,
+  type NativeUpdateHandle,
+  type NativeUpdateProgress,
+} from "@/utils/updater";
 import { APP_VERSION } from "@/version";
 
 function formatBytes(bytes: number): string {
@@ -103,6 +108,8 @@ export function SettingsModal() {
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
   const [updateStatus, setUpdateStatus] = useState<UpdateCheckResponse | null>(null);
+  const [nativeUpdate, setNativeUpdate] = useState<NativeUpdateHandle | null>(null);
+  const [nativeUpdateProgress, setNativeUpdateProgress] = useState<NativeUpdateProgress | null>(null);
   const [activeSection, setActiveSection] = useState<"general" | "watch" | "backup">("general");
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -113,6 +120,8 @@ export function SettingsModal() {
       setBackupNotice(null);
       setBackupError(null);
       setUpdateStatus(null);
+      setNativeUpdate(null);
+      setNativeUpdateProgress(null);
       setActiveSection("general");
     }
   }, [isOpen]);
@@ -165,10 +174,20 @@ export function SettingsModal() {
   });
 
   const updateCheckMutation = useMutation({
-    mutationFn: () => apiClient.checkForUpdates(),
-    onSuccess: (res) => {
-      setUpdateStatus(res);
-      queryClient.setQueryData(["update-check"], res);
+    mutationFn: async () => {
+      const [apiRes, nativeHandle] = await Promise.all([
+        apiClient.checkForUpdates(),
+        isTauriDesktop() ? checkNativeUpdate().catch(() => null) : Promise.resolve(null),
+      ]);
+      return { apiRes, nativeHandle };
+    },
+    onSuccess: ({ apiRes, nativeHandle }) => {
+      setUpdateStatus(apiRes);
+      setNativeUpdate(nativeHandle);
+      queryClient.setQueryData(["update-check"], apiRes);
+      if (nativeHandle) {
+        queryClient.setQueryData(["native-update-check"], nativeHandle);
+      }
     },
   });
 
@@ -827,25 +846,56 @@ export function SettingsModal() {
 
                 {updateStatus ? (
                   <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                    {updateStatus.update_available && updateStatus.latest_version ? (
+                    {(nativeUpdate || (updateStatus.update_available && updateStatus.latest_version)) ? (
                       <>
                         <span className="font-medium text-[#613d0b]">
-                          {t("settings.updateAvailable", { version: updateStatus.latest_version })}
+                          {t("settings.updateAvailable", {
+                            version: nativeUpdate?.version ?? updateStatus.latest_version ?? "",
+                          })}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void openExternalUrl(
-                              updateStatus.download_url ??
+                        {nativeUpdate ? (
+                          <button
+                            type="button"
+                            disabled={nativeUpdateProgress !== null}
+                            onClick={() => {
+                              const fallbackUrl =
+                                updateStatus.download_url ??
                                 updateStatus.release_url ??
-                                "https://github.com/ArdaTkn/academic-research-ide/releases/latest",
-                            )
-                          }
-                          className="inline-flex items-center gap-1 rounded-md bg-[#935711] px-2 py-0.5 font-semibold text-[#fffdf8] hover:bg-[#7b460c]"
-                        >
-                          <span>{t("settings.updateDownloadBtn")}</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </button>
+                                "https://github.com/ArdaTkn/academic-research-ide/releases/latest";
+                              void nativeUpdate.install(setNativeUpdateProgress).catch(() => {
+                                setNativeUpdateProgress(null);
+                                pushToast("error", t("update.installFailed"));
+                                void openExternalUrl(fallbackUrl);
+                              });
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md bg-[#935711] px-2.5 py-0.5 font-semibold text-[#fffdf8] hover:bg-[#7b460c] disabled:opacity-70"
+                          >
+                            {nativeUpdateProgress && <Loader2 className="h-3 w-3 animate-spin" />}
+                            <span>
+                              {nativeUpdateProgress
+                                ? nativeUpdateProgress.phase === "installing" ||
+                                  nativeUpdateProgress.percent === null
+                                  ? t("update.installing")
+                                  : t("update.downloadingPct", { pct: nativeUpdateProgress.percent })
+                                : t("update.installNowBtn")}
+                            </span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void openExternalUrl(
+                                updateStatus.download_url ??
+                                  updateStatus.release_url ??
+                                  "https://github.com/ArdaTkn/academic-research-ide/releases/latest",
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded-md bg-[#935711] px-2 py-0.5 font-semibold text-[#fffdf8] hover:bg-[#7b460c]"
+                          >
+                            <span>{t("settings.updateDownloadBtn")}</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </button>
+                        )}
                       </>
                     ) : updateStatus.checked ? (
                       <span className="text-[#245233]">

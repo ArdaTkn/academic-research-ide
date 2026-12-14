@@ -441,6 +441,11 @@ fn restart_backend(state: State<BackendState>) -> BackendDiagnostics {
     state.snapshot()
 }
 
+#[tauri::command]
+fn shutdown_backend_for_update(state: State<BackendState>) {
+    state.shutdown();
+}
+
 fn escape_applescript_string(input: &str) -> String {
     input
         .replace('\\', "\\\\")
@@ -717,7 +722,12 @@ async fn open_external_url(url: String) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
+            #[cfg(desktop)]
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())?;
+
             let data_dir = app
                 .path()
                 .app_data_dir()
@@ -759,6 +769,7 @@ pub fn run() {
             get_backend_url,
             get_backend_diagnostics,
             restart_backend,
+            shutdown_backend_for_update,
             pick_folder,
             pick_pdf_files,
             pick_backup_file,

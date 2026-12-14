@@ -791,6 +791,13 @@ export const en = {
   "matrix.moreFilters": "More Filters",
   "nav.modeLibrary": "Library Mode",
   "nav.modeAiReady": "AI Ready",
+
+  // v1.2.0 Full In-App Auto-Updater
+  "update.installNowBtn": "Update & Restart",
+  "update.downloadingPct": "Updating {pct}%...",
+  "update.installing": "Installing & restarting...",
+  "update.installFailed": "Auto-update failed; opening download page instead.",
+  "update.autoTooltip": "Click to download and install v{version} automatically inside the app",
 } as const;
 
 export type TranslationKey = keyof typeof en;

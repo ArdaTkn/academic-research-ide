@@ -793,4 +793,11 @@ export const tr: Record<TranslationKey, string> = {
   "matrix.moreFilters": "Gelişmiş Filtreler",
   "nav.modeLibrary": "Kütüphane Modu",
   "nav.modeAiReady": "AI Hazır",
+
+  // v1.2.0 Uygulama İçi Tam Otomatik Güncelleyici
+  "update.installNowBtn": "Güncelle & Yeniden Başlat",
+  "update.downloadingPct": "Güncelleniyor %{pct}...",
+  "update.installing": "Kuruluyor ve yeniden başlatılıyor...",
+  "update.installFailed": "Otomatik güncelleme başarısız oldu; indirme sayfası açılıyor.",
+  "update.autoTooltip": "v{version} sürümünü uygulama içinde otomatik indirip kurmak için tıklayın",
 };

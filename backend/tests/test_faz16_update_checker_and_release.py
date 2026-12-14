@@ -66,7 +66,7 @@ def test_update_check_endpoint_handles_newer_release_and_offline_gracefully(
             resp = client.get("/api/v1/system/update-check")
         assert resp.status_code == 200
         data = resp.json()
-        assert data["current_version"] == "1.1.0"
+        assert data["current_version"] == "1.2.0"
         assert data["latest_version"] == "2.0.0"
         assert data["update_available"] is True
         assert data["checked"] is True

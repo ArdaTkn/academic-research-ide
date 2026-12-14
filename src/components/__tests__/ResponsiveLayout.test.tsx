@@ -45,7 +45,7 @@ describe("Responsive Viewport-Fit Layout (v0.6.1)", () => {
     expect(header).not.toBeNull();
     expect(header?.className).not.toContain("overflow-x-auto");
     expect(header?.className).toContain("overflow-hidden");
-    expect(screen.getByText("v1.1.0")).toBeInTheDocument();
+    expect(screen.getByText("v1.2.0")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Model Settings" })).toBeInTheDocument();
   });
 
