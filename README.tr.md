@@ -45,11 +45,16 @@ flowchart LR
 > **Intel Mac mi kullanıyorsunuz?** Üst akış Python paketleri (`lancedb`, `pymupdf`) macOS `x86_64` için hazır tekerlek (wheel) yayınlamayı bıraktığından hazır Intel `.dmg` üretilmez; en alttaki geliştirici adımlarıyla kaynak koddan çalıştırabilirsiniz.
 
 <details>
-<summary>İlk açılışta güvenlik uyarısı mı çıktı? (macOS Gatekeeper / Windows SmartScreen — 10 sn çözüm)</summary>
+<summary><strong>İlk açılış uyarısı mı çıktı? macOS "hasar görmüş ve açılamıyor" / Windows SmartScreen çözümü</strong></summary>
 
-Ücretsiz açık kaynak sürümler henüz ücretli Apple/Microsoft sertifikasıyla imzalanmadığı için işletim sistemi ilk çalıştırmada bir kez onay isteyebilir:
-- **macOS ("geliştiricisi doğrulanamadığı için açılamıyor"):** Uygulamalar klasöründe **Academic Research IDE** üzerine sağ tıklayın (veya `Ctrl` + tık) -> **Aç** deyin -> çıkan pencerede tekrar **Aç**'a basın *(veya Sistem Ayarları -> Gizlilik ve Güvenlik -> Yine de Aç)*.
-- **Windows ("Windows bilgisayarınızı korudu"):** **Ek bilgi** -> **Yine de çalıştır** bağlantısına tıklayın.
+Ücretsiz topluluk sürümleri henüz ücretli Apple/Microsoft sertifikasıyla imzalanmadığı için işletim sistemi indirilen uygulamada ilk çalıştırmada bir kez güvenlik uyarısı gösterebilir:
+- **macOS (`"damaged and can't be opened"` / `"hasar görmüş ve açılamıyor"` uyarısı):**  
+  macOS Sonoma / Sequoia sürümlerinde tarayıcıdan indirilen imzasız Apple Silicon uygulamalara otomatik karantina etiketi (`com.apple.quarantine`) eklendiği için bu uyarı çıkar (**dosya bozuk değildir**). Uygulamayı **Uygulamalar (`Applications`)** klasörüne sürükledikten sonra Terminal'de tek seferlik şu komutu çalıştırın:
+  ```bash
+  xattr -cr "/Applications/Academic Research IDE.app"
+  ```
+  Ardından **Academic Research IDE**'yi normal şekilde açabilirsiniz.
+- **Windows (`"Windows bilgisayarınızı korudu"`):** **Ek bilgi** -> **Yine de çalıştır** bağlantısına tıklayın.
 
 </details>
 

@@ -45,11 +45,16 @@ Go to the **[Latest Releases Page](https://github.com/ArdaTkn/academic-research-
 > **Using an Intel Mac?** Prebuilt Intel `.dmg` installers are skipped because upstream Python wheels for LanceDB/PyMuPDF dropped `macOS x86_64`. You can run from source via the developer guide below.
 
 <details>
-<summary>First-launch security popup? (macOS Gatekeeper / Windows SmartScreen — 10-second fix)</summary>
+<summary><strong>First-launch warning? macOS "is damaged and can't be opened" / Windows SmartScreen fix</strong></summary>
 
-Because community releases are not yet signed with paid Apple/Microsoft certificates, your OS may ask once on first launch:
-- **macOS ("cannot be opened because the developer cannot be verified"):** Right-click (or Control-click) **Academic Research IDE** in Applications -> click **Open** -> click **Open** again *(or go to **System Settings -> Privacy & Security -> Open Anyway**)*.
-- **Windows ("Windows protected your PC"):** Click **More info** -> click **Run anyway**.
+Because free community releases are not signed with paid Apple/Microsoft certificates, your OS may show a one-time Gatekeeper / SmartScreen check after download:
+- **macOS (`"Academic Research IDE" is damaged and can't be opened` or unverified developer):**  
+  This happens on macOS Sonoma / Sequoia because browsers attach a `com.apple.quarantine` flag to unsigned Apple Silicon apps (the file is **not** damaged). After dragging the app into **Applications**, run this one-time command in Terminal:
+  ```bash
+  xattr -cr "/Applications/Academic Research IDE.app"
+  ```
+  Then open **Academic Research IDE** normally.
+- **Windows (`"Windows protected your PC"`):** Click **More info** -> click **Run anyway**.
 
 </details>
 

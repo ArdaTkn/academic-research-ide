@@ -71,7 +71,15 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "Academic Research IDE v__VERSION__"
-          releaseBody: "Cross-platform desktop installers (.dmg, .exe, .msi, .AppImage, .deb, .rpm) bundled with standalone Python sidecar."
+          releaseBody: |
+            Cross-platform desktop installers (macOS Apple Silicon `.dmg`, Windows `.exe`/`.msi`, Linux `.AppImage`/`.deb`/`.rpm`) bundled with standalone Python sidecar.
+
+            ### First-Launch Note (Unsigned Community Builds)
+            - **macOS (`"is damaged and can't be opened"`):** Drag the app to **Applications**, then clear macOS's download quarantine flag once in Terminal:
+              ```bash
+              xattr -cr "/Applications/Academic Research IDE.app"
+              ```
+            - **Windows (SmartScreen):** Click **More info -> Run anyway**.
           releaseDraft: false
           prerelease: false
           args: --target ${{ matrix.target }}

@@ -33,5 +33,8 @@ Installers build and work without signing secrets, though macOS Gatekeeper / Win
 
 ## 3. Unsigned Community Build First-Launch Notes
 
-- **macOS:** Right-click (Control-click) `Academic Research IDE.app` -> **Open** on first run (or *System Settings -> Privacy & Security -> Open Anyway*).
+- **macOS Sonoma / Sequoia (`"damaged and can't be opened"`):** Unsigned Apple Silicon `.app` bundles receive the browser `com.apple.quarantine` attribute. Drag the app to **Applications** and run once:
+  ```bash
+  xattr -cr "/Applications/Academic Research IDE.app"
+  ```
 - **Windows:** In the SmartScreen prompt, click **More info -> Run anyway**.
