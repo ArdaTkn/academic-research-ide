@@ -107,7 +107,14 @@ def main() -> int:
             assert healthy_payload["sqlite_ok"] is True, healthy_payload
             assert healthy_payload["lancedb_ok"] is True, healthy_payload
 
-            for path in ("/config", "/matrix/scales", "/graph"):
+            for path in (
+                "/config",
+                "/matrix/scales",
+                "/graph",
+                "/system/backup/summary",
+                "/system/watch-status",
+                "/system/update-check",
+            ):
                 st, _ = http_get_json(f"{base_url}{path}")
                 assert st == 200, f"GET {path} returned {st}"
 

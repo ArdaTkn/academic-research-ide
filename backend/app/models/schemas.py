@@ -1234,3 +1234,18 @@ class BackupRestoreResponse(ContractModel):
     restored_pdfs: int
     backup_created_at: str | None = None
     warnings: list[str] = Field(default_factory=list)
+
+
+# --- v1.0.0: In-App Release Update Checker ---
+
+
+class UpdateCheckResponse(ContractModel):
+    current_version: str
+    latest_version: str | None = None
+    update_available: bool = False
+    checked: bool = False
+    release_url: str | None = None
+    download_url: str | None = None
+    release_notes: str | None = None
+    published_at: str | None = None
+    error: str | None = None

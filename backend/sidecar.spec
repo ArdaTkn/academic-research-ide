@@ -48,6 +48,7 @@ hiddenimports = [
     "app.services.metadata_service",
     "app.services.qa_service",
     "app.services.style_service",
+    "app.services.update_service",
     "app.services.watch_service",
     "sqlite3",
     "fitz",

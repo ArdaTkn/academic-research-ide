@@ -31,12 +31,14 @@ from app.models.schemas import (
     HealthResponse,
     OllamaPullRequest,
     OllamaStatusResponse,
+    UpdateCheckResponse,
     WatchFolderStatusResponse,
 )
 from app.pipeline.llm_extractor import LLMExtractor, OpenAICompatibleLLMExtractor
 from app.services.backup_service import BackupService
 from app.services.chat_client import ChatLLMClient, OpenAICompatibleChatClient
 from app.services.demo_service import DemoService
+from app.services.update_service import check_latest_release
 from app.services.watch_service import WatchFolderService
 
 router = APIRouter(tags=["system"])
@@ -384,3 +386,10 @@ async def restore_backup_zip(
     result = backup_service.restore_backup_zip(raw_bytes, locale=locale)
     refresh_runtime_providers(request.app, settings)
     return result
+
+
+@router.get("/system/update-check", response_model=UpdateCheckResponse)
+async def check_updates(
+    settings: Settings = Depends(get_settings),
+) -> UpdateCheckResponse:
+    return await check_latest_release(settings.app_version, settings.update_repo)

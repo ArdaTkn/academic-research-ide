@@ -745,4 +745,14 @@ export const tr: Record<TranslationKey, string> = {
   "draft.deletedNotice": "'{title}' taslağı silindi.",
   "citations.importLinkedPdfs": "Bağlı yerel PDF'leri de içeri aktar (Zotero)",
   "cite.importSummaryWithPdfs": "İçe aktarıldı: {imported}, eşleşti: {matched}, atlandı: {skipped} · Kuyruğa alınan PDF: {pdfs}.",
+
+  // Uygulama İçi Güncelleme Denetleyici (v1.0.0)
+  "update.badge": "v{version} Hazır",
+  "update.badgeTooltip": "Yeni sürüm v{version} yayınlandı — indirmek için tıklayın",
+  "settings.checkUpdatesBtn": "Güncellemeleri Denetle",
+  "settings.checkingUpdates": "Denetleniyor...",
+  "settings.updateUpToDate": "En güncel sürümü kullanıyorsunuz (v{version}).",
+  "settings.updateAvailable": "Yeni sürüm v{version} hazır!",
+  "settings.updateDownloadBtn": "Güncellemeyi İndir",
+  "settings.updateCheckOffline": "Güncelleme denetlenemedi (çevrimdışı veya GitHub'a ulaşılamıyor).",
 };

@@ -46,9 +46,10 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="RESEARCH_IDE_", extra="ignore")
 
-    app_version: str = "0.9.0"
+    app_version: str = "1.0.0"
     api_host: str = "127.0.0.1"
     api_port: int = 8765
+    update_repo: str = "ArdaTkn/academic-research-ide"
 
     data_dir: Path = Field(default_factory=_default_data_dir)
 

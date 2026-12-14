@@ -1067,3 +1067,17 @@ export interface BackupRestoreResponse {
   backup_created_at: string | null;
   warnings: string[];
 }
+
+// --- v1.0.0: In-App Release Update Checker ---
+
+export interface UpdateCheckResponse {
+  current_version: string;
+  latest_version: string | null;
+  update_available: boolean;
+  checked: boolean;
+  release_url: string | null;
+  download_url: string | null;
+  release_notes: string | null;
+  published_at: string | null;
+  error: string | null;
+}

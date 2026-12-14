@@ -30,3 +30,21 @@ export async function pickNativePdfPaths(title?: string): Promise<string[] | nul
     return null;
   }
 }
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (!url || !(url.startsWith("https://") || url.startsWith("http://"))) {
+    return;
+  }
+  if (isTauriDesktop()) {
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("open_external_url", { url });
+      return;
+    } catch {
+      // Fallback to window.open if invoke fails
+    }
+  }
+  if (typeof window !== "undefined") {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+}

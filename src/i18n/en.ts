@@ -743,6 +743,16 @@ export const en = {
   "draft.deletedNotice": "Draft '{title}' deleted.",
   "citations.importLinkedPdfs": "Also import linked local PDFs (Zotero)",
   "cite.importSummaryWithPdfs": "Imported: {imported}, matched: {matched}, skipped: {skipped} · PDFs queued: {pdfs}.",
+
+  // In-App Release Update Checker (v1.0.0)
+  "update.badge": "v{version} Available",
+  "update.badgeTooltip": "New release v{version} is available — click to download",
+  "settings.checkUpdatesBtn": "Check Updates",
+  "settings.checkingUpdates": "Checking...",
+  "settings.updateUpToDate": "You are on the latest version (v{version}).",
+  "settings.updateAvailable": "New version v{version} is ready!",
+  "settings.updateDownloadBtn": "Download Update",
+  "settings.updateCheckOffline": "Could not check updates (offline or GitHub unreachable).",
 } as const;
 
 export type TranslationKey = keyof typeof en;

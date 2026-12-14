@@ -2,11 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   Download,
+  ExternalLink,
   FolderOpen,
   FolderSearch,
   HardDrive,
   KeyRound,
   Loader2,
+  RefreshCw,
   Save,
   Sparkles,
   Upload,
@@ -17,8 +19,14 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { apiClient, ApiClientError } from "@/api/client";
 import { useI18n } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
-import type { AiMode, ConnectionTestResponse, HealthResponse, UiLocale } from "@/types/contracts";
-import { isTauriDesktop, pickNativeFolder } from "@/utils/nativeDialog";
+import type {
+  AiMode,
+  ConnectionTestResponse,
+  HealthResponse,
+  UiLocale,
+  UpdateCheckResponse,
+} from "@/types/contracts";
+import { isTauriDesktop, openExternalUrl, pickNativeFolder } from "@/utils/nativeDialog";
 import { APP_VERSION } from "@/version";
 
 function formatBytes(bytes: number): string {
@@ -94,6 +102,7 @@ export function SettingsModal() {
   const [backupBusy, setBackupBusy] = useState<"download" | "restore" | null>(null);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<UpdateCheckResponse | null>(null);
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -102,6 +111,7 @@ export function SettingsModal() {
       setPendingRestoreFile(null);
       setBackupNotice(null);
       setBackupError(null);
+      setUpdateStatus(null);
     }
   }, [isOpen]);
 
@@ -149,6 +159,14 @@ export function SettingsModal() {
       }),
     onSuccess: (res) => {
       setTestResult(res);
+    },
+  });
+
+  const updateCheckMutation = useMutation({
+    mutationFn: () => apiClient.checkForUpdates(),
+    onSuccess: (res) => {
+      setUpdateStatus(res);
+      queryClient.setQueryData(["update-check"], res);
     },
   });
 
@@ -747,6 +765,58 @@ export function SettingsModal() {
                     {backupError}
                   </div>
                 )}
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5">
+                  <button
+                    type="button"
+                    disabled={updateCheckMutation.isPending}
+                    onClick={() => updateCheckMutation.mutate()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 text-amber-700 ${
+                        updateCheckMutation.isPending ? "animate-spin" : ""
+                      }`}
+                    />
+                    <span>
+                      {updateCheckMutation.isPending
+                        ? t("settings.checkingUpdates")
+                        : t("settings.checkUpdatesBtn")}
+                    </span>
+                  </button>
+
+                  {updateStatus && (
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      {updateStatus.update_available && updateStatus.latest_version ? (
+                        <>
+                          <span className="font-medium text-amber-900">
+                            {t("settings.updateAvailable", { version: updateStatus.latest_version })}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void openExternalUrl(
+                                updateStatus.download_url ??
+                                  updateStatus.release_url ??
+                                  "https://github.com/ArdaTkn/academic-research-ide/releases/latest",
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded-md bg-amber-700 px-2 py-0.5 font-semibold text-white hover:bg-amber-800"
+                          >
+                            <span>{t("settings.updateDownloadBtn")}</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </button>
+                        </>
+                      ) : updateStatus.checked ? (
+                        <span className="text-emerald-700">
+                          {t("settings.updateUpToDate", { version: updateStatus.current_version })}
+                        </span>
+                      ) : (
+                        <span className="text-slate-500">{t("settings.updateCheckOffline")}</span>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </>
           )}

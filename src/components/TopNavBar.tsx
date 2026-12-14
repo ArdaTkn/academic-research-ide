@@ -21,6 +21,7 @@ import { apiClient, ApiClientError } from "@/api/client";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { useWorkspaceStore, type WorkspaceTabId } from "@/stores/useWorkspaceStore";
 import type { UiLocale } from "@/types/contracts";
+import { openExternalUrl } from "@/utils/nativeDialog";
 import { APP_VERSION } from "@/version";
 
 const TABS: Array<{ id: WorkspaceTabId; labelKey: TranslationKey; icon: typeof Table2 }> = [
@@ -53,6 +54,13 @@ export function TopNavBar() {
     queryKey: ["config"],
     queryFn: () => apiClient.getConfig(),
     staleTime: 60_000,
+  });
+
+  const updateQuery = useQuery({
+    queryKey: ["update-check"],
+    queryFn: () => apiClient.checkForUpdates(),
+    staleTime: Infinity,
+    retry: false,
   });
 
   // İlk açılışta localStorage seçimi yoksa backend config'teki ui_locale ile hizala
@@ -123,6 +131,22 @@ export function TopNavBar() {
             >
               v{APP_VERSION}
             </span>
+            {updateQuery.data?.update_available && updateQuery.data.latest_version && (
+              <button
+                type="button"
+                onClick={() =>
+                  void openExternalUrl(
+                    updateQuery.data?.download_url ??
+                      updateQuery.data?.release_url ??
+                      "https://github.com/ArdaTkn/academic-research-ide/releases/latest",
+                  )
+                }
+                title={t("update.badgeTooltip", { version: updateQuery.data.latest_version })}
+                className="rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-semibold leading-none text-amber-900 transition hover:bg-amber-200"
+              >
+                {t("update.badge", { version: updateQuery.data.latest_version })}
+              </button>
+            )}
           </div>
         </div>
 

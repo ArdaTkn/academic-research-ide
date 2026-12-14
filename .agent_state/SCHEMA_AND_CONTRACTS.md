@@ -1,7 +1,7 @@
 # SCHEMA_AND_CONTRACTS.md — Tek Hakikat Kaynağı (Single Source of Truth)
 
 > **Proje:** Academic Research IDE (Tauri v2 + React/TypeScript + Python FastAPI + SQLite/LanceDB)  
-> **Son Güncelleme:** 2026-12-14 | **Faz:** Faz 15 / v0.9.0 (Taranmış PDF OCR/Yedeği, Zotero Bağlı PDF Aktarımı, Kod Bölme & Geri Al/Sürükle-Bırak) | **Sorumlu:** `[Agent-Architect]`  
+> **Son Güncelleme:** 2026-12-14 | **Faz:** Faz 16 / v1.0.0 GA (Çok Platformlu Dağıtım Hattı, Uygulama İçi Güncelleme Denetleyici & Son Kullanıcı Vitrini) | **Sorumlu:** `[Agent-Architect]`  
 > **Kural:** Tüm ajanlar ve LLM oturumları veritabanı, Pydantic v2, FastAPI HTTP/SSE ve TypeScript tiplerini yalnızca bu dosyadaki tanımlara birebir sadık kalarak üretir. Şema değişikliği gerektiğinde önce bu dosya güncellenir, ardından `DECISION_LOG.md` içine kayıt düşülür.
 
 ---
@@ -1714,4 +1714,14 @@ export interface PdfPageRenderResponse {
   - `POST /citations/import` artık `ingest_linked_pdfs` ve `project_id` kabul eder; `CitationImportResult` içine `linked_pdf_paths_found` ve `linked_pdfs_enqueued` alanları eklendi.
 - **Kod Bölme, Basitleştirilmiş Açılış & 5 Sn Geri Al (`vite.config.ts`, `App.tsx`, `sidecar.spec`, `ToastContainer.tsx`, `StartupReadinessGate.tsx`, `PdfReaderPanel.tsx`, `DraftCriticTab.tsx`, `IngestionSidebar.tsx`):**
   - Sekmeler ve modallar `React.lazy` + `Suspense` ile bölündü, Vite satıcı yığınları (`manualChunks`) ayrıldı ve `sidecar.spec` ek `excludes` ile küçültüldü.
-  - Taslak ve sayfa notu silmede 5.5 sn **Geri Al (Undo)** bildirimi, makale kartından proje etiketine **sürükle-bırak** atama ve `StartupReadinessGate` ilerleme çubuğu + **Tanı Raporunu Kopyala** düğmesi eklendi.
+  - Taslak ve sayfa notu silme işlemlerinde 5.5 sn **Geri Al (Undo)** bildirimi, makale kartından proje etiketine **sürükle-bırak** atama ve `StartupReadinessGate` ilerleme çubuğu + **Tanı Raporunu Kopyala** düğmesi eklendi.
+
+---
+
+## 17. Bölüm P — Çok Platformlu Kurulum Paketleri & Uygulama İçi Güncelleme Denetleyicisi (`v1.0.0 GA`)
+
+- **Güncelleme Denetleyicisi (`backend/app/services/update_service.py`, `api/system.py`, `TopNavBar.tsx`, `SettingsModal.tsx`):**
+  - `GET /api/v1/system/update-check` → `UpdateCheckResponse`: GitHub Releases (`ArdaTkn/academic-research-ide`) üzerinden en son etiketi ve platforma uygun (`.dmg` arm64/x64, `.exe`/`.msi`, `.AppImage`/`.deb`) indirme bağlantısını döner; ağ yoksa veya çevrimdışıysa asla 500 üretmez (`checked=False`).
+  - `open_external_url` Tauri komutu yalnızca `http://` ve `https://` adreslerine izin vererek sistem tarayıcısını açar (`src-tauri/src/lib.rs`, `src/utils/nativeDialog.ts`).
+- **CI & Otomatik Yayın Hattı (`.github/workflows/ci.yml`, `release.yml`, `scripts/smoke_test_sidecar.py`):**
+  - `v*` etiketinde 4 hedef (macOS arm64, macOS Intel, Windows x64, Linux x64) için sidecar derleme + smoke testi + Tauri kurulum paketi üretimi otomatize edildi (`ADR-044`).

@@ -663,6 +663,57 @@ async fn pick_backup_file(title: Option<String>) -> Result<Option<String>, Strin
     Ok(list.pop())
 }
 
+fn open_external_url_blocking(url: String) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let status = Command::new("open")
+            .arg(&url)
+            .status()
+            .map_err(|e| format!("Failed to open URL: {e}"))?;
+        if status.success() {
+            return Ok(());
+        }
+        return Err(format!("open exited with status {status}"));
+    }
+    #[cfg(target_os = "windows")]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let mut cmd = Command::new("cmd");
+        cmd.args(["/C", "start", "", &url]);
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        let status = cmd.status().map_err(|e| format!("Failed to open URL: {e}"))?;
+        if status.success() {
+            return Ok(());
+        }
+        return Err(format!("cmd start exited with status {status}"));
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let status = Command::new("xdg-open")
+            .arg(&url)
+            .status()
+            .map_err(|e| format!("Failed to open URL: {e}"))?;
+        if status.success() {
+            return Ok(());
+        }
+        return Err(format!("xdg-open exited with status {status}"));
+    }
+}
+
+#[tauri::command]
+async fn open_external_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim().to_string();
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+        return Err("Only http(s) URLs are allowed.".to_string());
+    }
+    if trimmed.contains('\r') || trimmed.contains('\n') || trimmed.contains('\0') {
+        return Err("Invalid URL characters.".to_string());
+    }
+    tauri::async_runtime::spawn_blocking(move || open_external_url_blocking(trimmed))
+        .await
+        .map_err(|e| format!("Open URL task failed: {e}"))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -710,7 +761,8 @@ pub fn run() {
             restart_backend,
             pick_folder,
             pick_pdf_files,
-            pick_backup_file
+            pick_backup_file,
+            open_external_url
         ])
         .build(tauri::generate_context!())
         .expect("error while building Tauri application");

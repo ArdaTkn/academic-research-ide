@@ -71,6 +71,7 @@ import type {
   ScreeningUpdateRequest,
   StyleExtractRequest,
   StyleProfile,
+  UpdateCheckResponse,
   Variable,
   VariableMergeRequest,
   WatchFolderScanRequest,
@@ -1018,5 +1019,11 @@ export const apiClient = {
       method: "POST",
       body: form,
     });
+  },
+
+  // --- v1.0.0: Release Update Checker ---
+
+  checkForUpdates(): Promise<UpdateCheckResponse> {
+    return requestJson<UpdateCheckResponse>("/system/update-check");
   },
 };

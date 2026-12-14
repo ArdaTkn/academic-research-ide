@@ -181,3 +181,7 @@
 ### [2026-12-14] [Faz 15] [ADR-043] `React.lazy` Kod Bölme, `sidecar.spec` Ayıklama & 5.5 Sn Geri Al (Undo) Bildirimi
 - **Karar:** Sekme, çekmece ve modallar `React.lazy` + `Suspense` ile bölündü, Vite satıcı kütüphaneleri `manualChunks` altında ayrıldı ve `sidecar.spec` kullanılmayan GUI/bilim paketlerini (`scipy`, `PyQt`, vb.) dışladı. Ayrıca `ToastItem.action` üzerinden taslak ve sayfa notu silme işlemlerine 5.5 sn geri alma mekanizması eklendi.
 - **Gerekçe:** İlk açılış JS yükünü düşürmek, derlenmiş sidecar boyutunu azaltmak ve yanlışlıkla silinen akademik not/taslakları anında kurtarabilmek.
+
+### [2026-12-14] [Faz 16] [ADR-044] GitHub Actions Çok Platformlu Release Hattı & Sıfır-Sandık Güncelleme Denetleyicisi
+- **Karar:** `.github/workflows/release.yml` ile macOS (`arm64` + `x64`), Windows ve Linux için PyInstaller sidecar smoke testi zorunlu kılınarak otomatik Tauri kurulum paketleri üretilir. Uygulama içi güncelleme kontrolü için ek Rust paketi yerine GitHub Releases API (`GET /api/v1/system/update-check`) + strict `http(s)://` izin listeli `open_external_url` Tauri komutu tercih edildi.
+- **Gerekçe:** Son kullanıcıların sıfır terminal ile `.dmg`/`.exe`/`.AppImage` kurabilmesini sağlarken harici Rust güncelleme/signing anahtarı olmadan güvenli, çevrimdışı-dostu sürüm bildirimi sunmak.
