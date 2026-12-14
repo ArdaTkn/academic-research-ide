@@ -4,12 +4,12 @@
 
 **Özel, çevrimdışı çalışabilen akademik masaüstü araştırma masanız — ham PDF'lerden kanıtlı Word & LaTeX taslaklarına.**
 
-[![Release v1.0.0](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v1.0.0-935711?style=for-the-badge)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/ArdaTkn/academic-research-ide?style=for-the-badge&color=935711&label=S%C3%BCr%C3%BCm)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/ArdaTkn/academic-research-ide/ci.yml?branch=main&style=for-the-badge&label=Kontroller)](https://github.com/ArdaTkn/academic-research-ide/actions/workflows/ci.yml)
 [![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-Masa%C3%BCst%C3%BC-2b241b?style=for-the-badge)](#1-ad%C4%B1m--i%CC%87ndirme-ve-kurulum-terminal-gerekmez)
 [![Languages](https://img.shields.io/badge/Aray%C3%BCz-T%C3%BCrk%C3%A7e%20%7C%20English-6b5d4d?style=for-the-badge)](README.md)
 
-**[Son Sürümü İndir (v1.0.0)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** &nbsp;·&nbsp; **[English Guide (README.md)](README.md)**
+**[Son Sürümü İndir (v1.2.0)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** &nbsp;·&nbsp; **[English Guide (README.md)](README.md)**
 
 </div>
 
@@ -38,9 +38,11 @@ flowchart LR
 
 | Bilgisayar | İndirilecek Dosya | Nasıl Kurulur? |
 |---|---|---|
-| **Windows (64-bit)** | `Academic-Research-IDE_1.0.0_x64-setup.exe` *(veya `.msi`)* | Çift tıklayın ve kurulum sihirbazıyla kurun. |
-| **macOS (Apple Silicon M1–M4)** | `Academic-Research-IDE_1.0.0_aarch64.dmg` | `.dmg` dosyasını açıp uygulamayı **Uygulamalar**'a sürükleyin. |
+| **Windows (64-bit)** | `Academic.Research.IDE_1.2.0_x64-setup.exe` *(veya `.msi`)* | Çift tıklayın ve kurulum sihirbazıyla kurun. |
+| **macOS (Apple Silicon M1–M4)** | `Academic.Research.IDE_1.2.0_aarch64.dmg` | `.dmg` dosyasını açıp uygulamayı **Uygulamalar**'a sürükleyin. |
 | **Linux (Ubuntu / Fedora / Arch)** | `.AppImage`, `.deb` veya `.rpm` | `.AppImage` için *Çalıştırılabilir* izni verin *(veya `.deb`/`.rpm` kurun)*. |
+
+> **Tek Tıkla Uygulama İçi Otomatik Güncelleme (`v1.2.0+`):** `v1.2.0` sürümünü bir kez kurduktan sonra sonraki tüm güncellemeler **uygulama içinde otomatik indirilir, imzası doğrulanır, kurulur ve uygulama yeniden başlar** — macOS'ta sonraki oto-güncellemelerde bir daha `xattr -cr` çalıştırmanız gerekmez.
 
 > **Intel Mac mi kullanıyorsunuz?** Üst akış Python paketleri (`lancedb`, `pymupdf`) macOS `x86_64` için hazır tekerlek (wheel) yayınlamayı bıraktığından hazır Intel `.dmg` üretilmez; en alttaki geliştirici adımlarıyla kaynak koddan çalıştırabilirsiniz.
 
@@ -76,12 +78,13 @@ Uygulama ilk açıldığında sizi terminal kullanmadan çalışan **3 seçenekl
 
 ## 3. Adım — 4 Ana Çalışma Alanını Keşfedin
 
-- **Genel Bakış Paneli (`Ctrl/Cmd + 4`):** Proje istatistikleri, kanıt dayanak oranı, yıllara göre yayın grafiği, kullanılan yöntemler ve öncelikli araştırma boşlukları.
-- **Kavram, Çelişki & Nöron Haritası (`Ctrl/Cmd + 1`):** Yapılandırılmış **Nedensel Harita** ile **Nöronal Literatür Haritası** arasında geçiş yapın; 1/2 adımlı ego-ağ gezin, seçili ilişkide **Forest Plot meta-analizini** görün, boşluklar için hipotez taslağı üretin veya `.svg` / `.mmd` indirin.
+- **Genel Bakış Paneli (`Ctrl/Cmd + 4`):** Proje istatistikleri, kanıt dayanak oranı, yıllara göre yayın grafiği, kullanılan yöntemler, öncelikli araştırma boşlukları ve yeni kullanıcılar için 3 adımlı başlangıç rehberi.
+- **Kavram, Çelişki & Nöron Haritası (`Ctrl/Cmd + 1`):** Modernize edilen **Nedensel Harita** ile etkileşimli **Nöronal Literatür Haritası** arasında geçiş yapın (tekerlek zoom, hover önizleme, 1/2 adımlı ego-ağ, satır içi arama ve çakışmasız yüzer kontroller); seçili ilişkide duyarlı **Forest Plot meta-analizini** görün, boşluklar için hipotez taslağı üretin veya `.svg` / `.mmd` indirin.
 - **Ölçek & Yöntem Matrisi (`Ctrl/Cmd + 2`):** Ölçekleri Cronbach $\alpha$, örneklem büyüklüğü, yıl veya istatistiksel yönteme göre filtreleyin; tek tıkla **APA 7 tablosu** (Word/HTML, Markdown, LaTeX) veya `.csv` kopyalayın.
 - **Taslak Editörü, Denetçi & Yayın Çıktısı (`Ctrl/Cmd + 3`):** Yazarken `@` tuşuyla kanıtlı atıf ekleyin, paragrafınızı **Hızlı veya Derin Kanıt Denetçisi** ile kontrol edin, stilinize uygun yeniden yazım alın ve **APA 7, IEEE, Chicago, MLA veya Vancouver** formatında **`.docx` (Word)**, **`.tex`** ya da **LaTeX `.zip`** indirin.
 
 ### Günlük Konfor & Veri Güvenliği
+- **Uygulama İçi Oto-Güncelleme (`v1.2.0+`):** Üst çubuktan veya 3 sekmeli **Ayarlar** penceresinden imzalı güncellemeleri tek tıkla indirip kurun.
 - **Zotero Geçişi:** `.bib` / `.ris` dosyalarını bağlı yerel PDF'leriyle birlikte tek adımda aktarın.
 - **Taranmış PDF Desteği:** Bilgisayarda `tesseract` varsa otomatik OCR dener; yoksa tek tık **"Taranmış PDF'i Kütüphaneye Kaydet"** ile okuma ve not alma için saklar.
 - **Otomatik İzleme Klasörü:** Belirlediğiniz klasöre attığınız PDF'leri uygulama açıkken arka planda otomatik işler.

@@ -75,15 +75,29 @@ jobs:
           releaseName: "Academic Research IDE v__VERSION__"
           includeUpdaterJson: true
           releaseBody: |
-            Cross-platform desktop installers (macOS Apple Silicon `.dmg`, Windows `.exe`/`.msi`, Linux `.AppImage`/`.deb`/`.rpm`) bundled with standalone Python sidecar and built-in automatic updates.
+            ## English — Desktop Installers (`v__VERSION__`)
 
-            ### First-Launch & Auto-Update Notes
-            - **Automatic Updates:** Starting from `v1.2.0`, future updates are downloaded, signature-verified, and installed automatically inside the app with one click.
-            - **macOS (`"is damaged and can't be opened"` on first download):** Drag the app to **Applications**, then clear macOS's download quarantine flag once in Terminal:
+            Standalone desktop installers for **macOS (Apple Silicon `.dmg`)**, **Windows (`.exe` / `.msi`)**, and **Linux (`.AppImage` / `.deb` / `.rpm`)** with the local Python AI sidecar built in — no terminal or Python setup needed.
+
+            - **Automatic Updates (`v1.2.0+`):** Future updates download, signature-verify, and install automatically inside the app in one click (**Update & Restart**).
+            - **macOS First Launch (`"is damaged and can't be opened"`):** Drag the app to **Applications**, then clear macOS's download quarantine flag once in Terminal (**only needed on initial browser download**, not on future in-app auto-updates):
               ```bash
               xattr -cr "/Applications/Academic Research IDE.app"
               ```
             - **Windows (SmartScreen):** Click **More info -> Run anyway**.
+
+            ---
+
+            ## Türkçe — Masaüstü Kurulum Paketleri (`v__VERSION__`)
+
+            Yerel Python yapay zeka motoru içine gömülü tek tıkla kurulum dosyaları (**macOS Apple Silicon `.dmg`**, **Windows `.exe` / `.msi`**, **Linux `.AppImage` / `.deb` / `.rpm`**) — terminal veya Python kurulumu gerekmez.
+
+            - **Otomatik Güncelleme (`v1.2.0+`):** Bundan sonraki tüm sürümler uygulama içinden tek tıkla (**Güncelle & Yeniden Başlat**) imzası doğrulanarak otomatik indirilir ve kurulur.
+            - **macOS İlk Kurulum Notu (`"hasar görmüş ve açılamıyor"` uyarısı):** Uygulamayı **Uygulamalar (`Applications`)** klasörüne sürükledikten sonra Terminal'de **yalnızca ilk kurulumda bir kez** şu komutu çalıştırın (sonraki uygulama içi oto-güncellemelerde bir daha gerekmez):
+              ```bash
+              xattr -cr "/Applications/Academic Research IDE.app"
+              ```
+            - **Windows (SmartScreen):** **Ek bilgi -> Yine de çalıştır** bağlantısına tıklayın.
           releaseDraft: false
           prerelease: false
           args: --target ${{ matrix.target }}

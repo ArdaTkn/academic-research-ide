@@ -124,13 +124,20 @@ describe("DraftCriticTab", () => {
           })
         );
       }
+      if (url.includes("/citations/search")) {
+        return Promise.resolve(
+          new Response(JSON.stringify([]), { status: 200, headers: { "Content-Type": "application/json" } })
+        );
+      }
       return Promise.reject(new Error(`Unexpected URL: ${url}`));
     });
 
     renderWithQuery(<DraftCriticTab />);
 
     expect(await screen.findByDisplayValue("Literature Review")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Audit Paragraph" }));
+    const auditBtn = screen.getByRole("button", { name: "Audit Paragraph" });
+    await waitFor(() => expect(auditBtn).toBeEnabled());
+    fireEvent.click(auditBtn);
 
     expect(await screen.findByText("Contradiction Detected")).toBeInTheDocument();
     expect(screen.getByText("p. 2")).toBeInTheDocument();

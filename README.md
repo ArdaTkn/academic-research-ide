@@ -4,12 +4,12 @@
 
 **Your private, offline-ready research desk — from raw PDFs to verified Word & LaTeX drafts.**
 
-[![Release v1.0.0](https://img.shields.io/badge/Release-v1.0.0-935711?style=for-the-badge)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/ArdaTkn/academic-research-ide?style=for-the-badge&color=935711&label=Release)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/ArdaTkn/academic-research-ide/ci.yml?branch=main&style=for-the-badge&label=Checks)](https://github.com/ArdaTkn/academic-research-ide/actions/workflows/ci.yml)
 [![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-Desktop%20App-2b241b?style=for-the-badge)](#step-1--download--install-no-terminal-required)
 [![Languages](https://img.shields.io/badge/Interface-English%20%7C%20T%C3%BCrk%C3%A7e-6b5d4d?style=for-the-badge)](README.tr.md)
 
-**[Download Latest Installer (v1.0.0)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** &nbsp;·&nbsp; **[Türkçe Rehber (README.tr.md)](README.tr.md)**
+**[Download Latest Installer (v1.2.0)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** &nbsp;·&nbsp; **[Türkçe Rehber (README.tr.md)](README.tr.md)**
 
 </div>
 
@@ -38,9 +38,11 @@ Go to the **[Latest Releases Page](https://github.com/ArdaTkn/academic-research-
 
 | Computer | Which File to Download | How to Install |
 |---|---|---|
-| **Windows (64-bit)** | `Academic-Research-IDE_1.0.0_x64-setup.exe` *(or `.msi`)* | Double-click to run the setup wizard. |
-| **macOS (Apple Silicon M1–M4)** | `Academic-Research-IDE_1.0.0_aarch64.dmg` | Open the `.dmg` and drag the app into **Applications**. |
+| **Windows (64-bit)** | `Academic.Research.IDE_1.2.0_x64-setup.exe` *(or `.msi`)* | Double-click to run the setup wizard. |
+| **macOS (Apple Silicon M1–M4)** | `Academic.Research.IDE_1.2.0_aarch64.dmg` | Open the `.dmg` and drag the app into **Applications**. |
 | **Linux (Ubuntu / Fedora / Arch)** | `.AppImage`, `.deb`, or `.rpm` | Right-click `.AppImage` -> **Allow Executing** *(or install `.deb` / `.rpm`)*. |
+
+> **Built-In 1-Click Automatic Updates (`v1.2.0+`):** Once you install `v1.2.0`, future releases are downloaded, ed25519-signature verified, installed, and relaunched **automatically inside the app** — and on macOS, subsequent auto-updates won't even require `xattr -cr` again.
 
 > **Using an Intel Mac?** Prebuilt Intel `.dmg` installers are skipped because upstream Python wheels for LanceDB/PyMuPDF dropped `macOS x86_64`. You can run from source via the developer guide below.
 
@@ -76,12 +78,13 @@ The first time you open the app, a **3-option Setup Wizard** walks you through s
 
 ## Step 3 — Explore the 4 Workspaces
 
-- **Overview Dashboard (`Ctrl/Cmd + 4`):** Project KPIs, grounded-evidence ratio, publication year timeline, statistical methods distribution, and top unstudied research gaps.
-- **Concept, Contradiction & Synaptic Neural Map (`Ctrl/Cmd + 1`):** Switch between structured **Causal Graph** and **Neural Literature Map** (connecting papers, concepts, empirical claims, and semantic similarity bridges), explore 1-hop/2-hop ego networks, inspect **Forest Plot mini meta-analyses** on any edge, generate testable hypotheses for gaps, or export `.svg` / `.mmd`.
+- **Overview Dashboard (`Ctrl/Cmd + 4`):** Project KPIs, grounded-evidence ratio, publication year timeline, statistical methods distribution, top unstudied research gaps, and a guided 3-step empty state for first-time users.
+- **Concept, Contradiction & Synaptic Neural Map (`Ctrl/Cmd + 1`):** Switch between the spacious modernized **Causal Graph** and interactive **Neural Literature Map** (mouse-wheel zoom, hover highlights, 1-hop/2-hop ego networks, inline search, and clean floating HUDs), inspect responsive **Forest Plot mini meta-analyses** on any edge, generate testable hypotheses for gaps, or export `.svg` / `.mmd`.
 - **Scale & Method Matrix (`Ctrl/Cmd + 2`):** Search and filter validated instruments by Cronbach's $\alpha$, sample size, year, or statistical method — copy an **APA 7 table** (Word HTML, Markdown, or LaTeX) or `.csv` in one click.
 - **Draft Editor, Evidence Critic & Publisher (`Ctrl/Cmd + 3`):** Type `@` to insert grounded citations, run **Fast or Deep Evidence Audits** against your library with clickable page jumps, rewrite paragraphs matching your own academic style, and export **`.docx` (Word)**, **`.tex`**, or **LaTeX `.zip`** formatted in **APA 7, IEEE, Chicago, MLA, or Vancouver**.
 
 ### Everyday Comfort & Data Safety
+- **In-App Auto-Updater (`v1.2.0+`):** One-click signed updates (`Update & Restart`) directly inside the top bar or the 3-tab **Settings** dialog.
 - **Zotero Migration:** Import `.bib` / `.ris` libraries along with linked local PDFs in one step.
 - **Scanned PDF Support:** Optional automatic local `tesseract` OCR, plus one-click **"Save Scanned PDF to Library"** fallback so image-based scans are never blocked.
 - **Auto Watch Folder:** Point to your downloads/papers folder and let the app import new PDFs automatically in the background.
@@ -119,7 +122,7 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -e . && pip install pytest pytest-asyncio pyinstaller
 pytest -q
 
-# Frontend checks (56 Vitest tests, tsc, code-split Vite build)
+# Frontend checks (58 Vitest tests, tsc, code-split Vite build)
 cd ..
 npm ci
 npm run typecheck && npm run test && npm run build

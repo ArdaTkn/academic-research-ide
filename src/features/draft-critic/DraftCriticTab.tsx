@@ -271,6 +271,9 @@ export function DraftCriticTab() {
         mode: auditMode,
         locale,
       }),
+    onMutate: async (vars) => {
+      await queryClient.cancelQueries({ queryKey: ["draft-audits", vars.draftId] });
+    },
     onSuccess: (result) => {
       setAuditError(null);
       queryClient.setQueryData(["draft-audits", result.draft_id, locale], (prev: AuditResult[] | undefined) => {
