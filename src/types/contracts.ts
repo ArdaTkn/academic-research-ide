@@ -405,6 +405,7 @@ export interface HealthResponse {
 }
 
 export type UiLocale = "en" | "tr";
+export type AiMode = "ai" | "library_only";
 
 export interface ConfigResponse {
   llm_provider: string;
@@ -415,6 +416,8 @@ export interface ConfigResponse {
   embedding_model: string;
   embedding_dim: number;
   ui_locale: UiLocale;
+  ai_mode: AiMode;
+  onboarding_completed: boolean;
   watch_folder_path: string | null;
   watch_folder_enabled: boolean;
   has_api_key: boolean;
@@ -431,6 +434,8 @@ export interface ConfigPatchRequest {
   embedding_model?: string | null;
   embedding_dim?: number | null;
   ui_locale?: UiLocale | null;
+  ai_mode?: AiMode | null;
+  onboarding_completed?: boolean | null;
   watch_folder_path?: string | null;
   watch_folder_enabled?: boolean | null;
 }
@@ -1000,4 +1005,29 @@ export interface WatchFolderScanResponse {
   enqueued_count: number;
   skipped_existing_count: number;
   jobs: IngestionJob[];
+}
+
+// --- v0.7.0: First-Run Onboarding, Ollama Pull & Demo Seeding ---
+
+export interface OllamaStatusResponse {
+  running: boolean;
+  base_url: string;
+  models: string[];
+  recommended_models: string[];
+  error: string | null;
+}
+
+export interface OllamaPullProgress {
+  status: string;
+  percent: number | null;
+  done: boolean;
+  error?: string | null;
+}
+
+export interface DemoSeedResponse {
+  project_id: string;
+  project_name: string;
+  papers_created: number;
+  draft_id: string | null;
+  already_existed: boolean;
 }

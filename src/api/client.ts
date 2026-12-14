@@ -16,6 +16,7 @@ import type {
   DeleteDraftResponse,
   DeletePaperResponse,
   DeleteReferenceResponse,
+  DemoSeedResponse,
   DoiLookupResponse,
   Draft,
   DraftCreateRequest,
@@ -32,6 +33,8 @@ import type {
   MetadataEnrichResponse,
   MethodCountItem,
   NeuralMapResponse,
+  OllamaPullProgress,
+  OllamaStatusResponse,
   OverviewAnalyticsResponse,
   PaginatedResponse,
   Paper,
@@ -881,6 +884,63 @@ export const apiClient = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body ?? {}),
+    });
+  },
+
+  // --- v0.7.0: Onboarding, Ollama Helper & Demo Workspace ---
+
+  getOllamaStatus(base_url?: string | null): Promise<OllamaStatusResponse> {
+    const qs = new URLSearchParams();
+    if (base_url && base_url.trim()) qs.set("base_url", base_url.trim());
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return requestJson<OllamaStatusResponse>(`/system/ollama-status${suffix}`);
+  },
+
+  async pullOllamaModel(
+    model: string,
+    onProgress: (ev: OllamaPullProgress) => void,
+    base_url?: string | null,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const baseUrl = await resolveApiBaseUrl();
+    const res = await fetch(`${baseUrl}/system/ollama-pull`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, base_url: base_url ?? null }),
+      signal,
+    });
+    if (!res.ok) {
+      throw await parseErrorResponse(res);
+    }
+    const reader = res.body?.getReader();
+    if (!reader) return;
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop() ?? "";
+      for (const block of blocks) {
+        for (const line of block.split("\n")) {
+          if (line.startsWith("data:")) {
+            try {
+              const payload = JSON.parse(line.slice(5).trim()) as OllamaPullProgress;
+              onProgress(payload);
+            } catch {
+              // Ignore malformed SSE chunk
+            }
+          }
+        }
+      }
+    }
+  },
+
+  seedDemoWorkspace(): Promise<DemoSeedResponse> {
+    const locale = useWorkspaceStore.getState().locale;
+    return requestJson<DemoSeedResponse>(`/system/seed-demo?locale=${locale}`, {
+      method: "POST",
     });
   },
 };

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import json
 import time
 
 import httpx
-from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Query, Request
+from fastapi.responses import StreamingResponse
 
-from app.api.deps import get_db, get_request_locale, get_settings, get_vector_store
+from app.api.deps import get_db, get_demo_service, get_request_locale, get_settings, get_vector_store
 from app.core.config import Settings
 from app.core.i18n import Locale, t
 from app.db.sqlite import SQLiteDatabase
@@ -15,10 +17,14 @@ from app.models.schemas import (
     ConfigResponse,
     ConnectionTestRequest,
     ConnectionTestResponse,
+    DemoSeedResponse,
     HealthResponse,
+    OllamaPullRequest,
+    OllamaStatusResponse,
 )
 from app.pipeline.llm_extractor import LLMExtractor, OpenAICompatibleLLMExtractor
 from app.services.chat_client import ChatLLMClient, OpenAICompatibleChatClient
+from app.services.demo_service import DemoService
 
 router = APIRouter(tags=["system"])
 
@@ -52,6 +58,9 @@ def build_chat_client(settings: Settings) -> ChatLLMClient:
 
 def refresh_runtime_providers(app: FastAPI, settings: Settings) -> None:
     """Rebuild runtime LLM and embedding clients unless test stubs are explicitly preserved."""
+    manager = getattr(app.state, "ingestion_manager", None)
+    if manager is not None:
+        manager.ai_mode = settings.ai_mode
     if getattr(app.state, "preserve_custom_providers", False):
         return
     llm_extractor = build_llm_extractor(settings)
@@ -59,10 +68,11 @@ def refresh_runtime_providers(app: FastAPI, settings: Settings) -> None:
     chat_client = build_chat_client(settings)
     app.state.embedder = embedder
     app.state.chat_client = chat_client
-    manager = getattr(app.state, "ingestion_manager", None)
     if manager is not None:
         manager.llm_extractor = llm_extractor
         manager.embedder = embedder
+    if hasattr(app.state, "demo_service"):
+        app.state.demo_service.embedder = embedder
     if hasattr(app.state, "style_service"):
         app.state.style_service.embedder = embedder
     if hasattr(app.state, "critic_service"):
@@ -206,3 +216,114 @@ async def test_config_connection(
         model_found=None,
         message=t(locale, "config_test.failed", error=last_error or "Unknown error"),
     )
+
+
+_RECOMMENDED_OLLAMA_MODELS = ["qwen2.5:7b", "qwen2.5:14b", "llama3.1:8b", "gemma2:9b"]
+
+
+def _resolve_ollama_root(base_url: str | None) -> str:
+    raw = (base_url or "http://127.0.0.1:11434").strip().rstrip("/")
+    if raw.endswith("/v1"):
+        raw = raw[:-3]
+    return raw.rstrip("/") or "http://127.0.0.1:11434"
+
+
+@router.get("/system/ollama-status", response_model=OllamaStatusResponse)
+async def get_ollama_status(
+    base_url: str | None = Query(default=None),
+    settings: Settings = Depends(get_settings),
+) -> OllamaStatusResponse:
+    root = _resolve_ollama_root(
+        base_url or (settings.llm_base_url if settings.llm_provider == "ollama" else None)
+    )
+    models: list[str] = []
+    running = False
+    error: str | None = None
+
+    try:
+        async with httpx.AsyncClient(timeout=2.0) as client:
+            resp = await client.get(f"{root}/api/tags")
+            if 200 <= resp.status_code < 300:
+                running = True
+                data = resp.json()
+                raw_models = data.get("models") if isinstance(data, dict) else []
+                if isinstance(raw_models, list):
+                    for item in raw_models:
+                        if isinstance(item, dict) and isinstance(item.get("name"), str) and item["name"].strip():
+                            models.append(item["name"].strip())
+            else:
+                error = f"HTTP {resp.status_code}"
+    except Exception as exc:
+        error = str(exc) or type(exc).__name__
+
+    return OllamaStatusResponse(
+        running=running,
+        base_url=root,
+        models=sorted(set(models)),
+        recommended_models=_RECOMMENDED_OLLAMA_MODELS,
+        error=error,
+    )
+
+
+@router.post("/system/ollama-pull")
+async def pull_ollama_model(
+    body: OllamaPullRequest,
+    settings: Settings = Depends(get_settings),
+) -> StreamingResponse:
+    root = _resolve_ollama_root(
+        body.base_url or (settings.llm_base_url if settings.llm_provider == "ollama" else None)
+    )
+    model_name = body.model.strip()
+
+    async def event_stream():
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(connect=5.0, read=600.0, write=10.0, pool=10.0)) as client:
+                async with client.stream(
+                    "POST",
+                    f"{root}/api/pull",
+                    json={"name": model_name, "stream": True},
+                ) as resp:
+                    if resp.status_code >= 400:
+                        err_ev = json.dumps({"status": f"HTTP {resp.status_code}", "error": f"HTTP {resp.status_code}", "done": True})
+                        yield f"data: {err_ev}\n\n"
+                        return
+                    async for line in resp.aiter_lines():
+                        if not line or not line.strip():
+                            continue
+                        try:
+                            chunk = json.loads(line)
+                        except json.JSONDecodeError:
+                            continue
+                        status_text = str(chunk.get("status", "pulling"))
+                        total = chunk.get("total")
+                        completed = chunk.get("completed")
+                        percent: int | None = None
+                        if isinstance(total, (int, float)) and total > 0 and isinstance(completed, (int, float)):
+                            percent = max(0, min(100, int(round((completed / total) * 100))))
+                        done = bool(chunk.get("done")) or status_text == "success"
+                        ev = json.dumps(
+                            {
+                                "status": status_text,
+                                "percent": 100 if done else percent,
+                                "done": done,
+                                "error": chunk.get("error"),
+                            }
+                        )
+                        yield f"data: {ev}\n\n"
+        except Exception as exc:
+            ev = json.dumps({"status": "error", "error": str(exc) or type(exc).__name__, "done": True})
+            yield f"data: {ev}\n\n"
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.post("/system/seed-demo", response_model=DemoSeedResponse)
+def seed_demo_workspace(
+    locale: Locale = Depends(get_request_locale),
+    demo_service: DemoService = Depends(get_demo_service),
+) -> DemoSeedResponse:
+    return demo_service.seed_demo_workspace(locale=locale)

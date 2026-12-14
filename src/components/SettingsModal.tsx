@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, FolderSearch, KeyRound, Loader2, Save, X } from "lucide-react";
+import { Activity, FolderSearch, KeyRound, Loader2, Save, Sparkles, Wand2, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
 import { useI18n } from "@/i18n";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
-import type { ConnectionTestResponse, HealthResponse, UiLocale } from "@/types/contracts";
+import type { AiMode, ConnectionTestResponse, HealthResponse, UiLocale } from "@/types/contracts";
 import { APP_VERSION } from "@/version";
 
 const PROVIDER_DEFAULT_URLS: Record<string, string> = {
@@ -13,10 +13,21 @@ const PROVIDER_DEFAULT_URLS: Record<string, string> = {
   openai: "https://api.openai.com/v1",
 };
 
+const QUICK_CLOUD_PRESETS = [
+  { label: "Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.5-flash" },
+  { label: "Groq", baseUrl: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" },
+  { label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", model: "openai/gpt-4o-mini" },
+];
+
 export function SettingsModal() {
   const { t, setLocale } = useI18n();
   const isOpen = useWorkspaceStore((s) => s.isSettingsOpen);
   const setOpen = useWorkspaceStore((s) => s.setSettingsOpen);
+  const setOnboardingOpen = useWorkspaceStore((s) => s.setOnboardingOpen);
+  const setActiveProjectId = useWorkspaceStore((s) => s.setActiveProjectId);
+  const setSelectedDraftId = useWorkspaceStore((s) => s.setSelectedDraftId);
+  const setActiveTab = useWorkspaceStore((s) => s.setActiveTab);
+  const pushToast = useWorkspaceStore((s) => s.pushToast);
   const currentLocale = useWorkspaceStore((s) => s.locale);
   const queryClient = useQueryClient();
 
@@ -29,6 +40,7 @@ export function SettingsModal() {
   const cachedHealth = queryClient.getQueryData<HealthResponse>(["health"]);
 
   const [uiLocale, setUiLocale] = useState<UiLocale>(currentLocale);
+  const [aiMode, setAiMode] = useState<AiMode>("ai");
   const [llmProvider, setLlmProvider] = useState("ollama");
   const [llmBaseUrl, setLlmBaseUrl] = useState("http://127.0.0.1:11434/v1");
   const [llmModel, setLlmModel] = useState("qwen2.5:14b");
@@ -52,6 +64,7 @@ export function SettingsModal() {
   useEffect(() => {
     if (configQuery.data) {
       setUiLocale(currentLocale);
+      setAiMode(configQuery.data.ai_mode ?? "ai");
       setLlmProvider(configQuery.data.llm_provider);
       setLlmBaseUrl(configQuery.data.llm_base_url);
       setLlmModel(configQuery.data.llm_model);
@@ -111,6 +124,36 @@ export function SettingsModal() {
     },
   });
 
+  const seedDemoMutation = useMutation({
+    mutationFn: () => apiClient.seedDemoWorkspace(),
+    onSuccess: async (res) => {
+      await apiClient.patchConfig({ onboarding_completed: true });
+      setActiveProjectId(res.project_id);
+      if (res.draft_id) setSelectedDraftId(res.draft_id);
+      setActiveTab("overview");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["config"] }),
+        queryClient.invalidateQueries({ queryKey: ["projects"] }),
+        queryClient.invalidateQueries({ queryKey: ["papers"] }),
+        queryClient.invalidateQueries({ queryKey: ["matrix"] }),
+        queryClient.invalidateQueries({ queryKey: ["matrix-methods"] }),
+        queryClient.invalidateQueries({ queryKey: ["graph"] }),
+        queryClient.invalidateQueries({ queryKey: ["neural-map"] }),
+        queryClient.invalidateQueries({ queryKey: ["overview-analytics"] }),
+        queryClient.invalidateQueries({ queryKey: ["drafts"] }),
+        queryClient.invalidateQueries({ queryKey: ["citation-suggestions"] }),
+        queryClient.invalidateQueries({ queryKey: ["project-prisma"] }),
+      ]);
+      pushToast(
+        "success",
+        res.already_existed
+          ? t("onboarding.demoAlreadyExists", { name: res.project_name })
+          : t("onboarding.demoLoaded", { name: res.project_name }),
+      );
+      setOpen(false);
+    },
+  });
+
   const mutation = useMutation({
     mutationFn: () => {
       const parsedDim = Number.parseInt(embeddingDim, 10);
@@ -124,6 +167,7 @@ export function SettingsModal() {
         embedding_model: embeddingModel.trim(),
         embedding_dim: Number.isFinite(parsedDim) && parsedDim > 0 ? parsedDim : null,
         ui_locale: uiLocale,
+        ai_mode: aiMode,
         watch_folder_path: watchFolderPath.trim(),
         watch_folder_enabled: watchFolderEnabled,
       });
@@ -186,6 +230,47 @@ export function SettingsModal() {
             </div>
           ) : (
             <>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      setOnboardingOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                  >
+                    <Wand2 className="h-3.5 w-3.5 text-indigo-600" />
+                    {t("settings.openWizardBtn")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={seedDemoMutation.isPending}
+                    onClick={() => seedDemoMutation.mutate()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                  >
+                    {seedDemoMutation.isPending ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                    )}
+                    {t("settings.seedDemoBtn")}
+                  </button>
+                </div>
+
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                  <span>{t("settings.aiModeLabel")}</span>
+                  <select
+                    value={aiMode}
+                    onChange={(e) => setAiMode(e.target.value as AiMode)}
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  >
+                    <option value="ai">{t("settings.aiModeAi")}</option>
+                    <option value="library_only">{t("settings.aiModeLibrary")}</option>
+                  </select>
+                </label>
+              </div>
+
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <label className="block text-xs font-medium text-slate-700">
                   {t("settings.uiLanguage")}
@@ -224,16 +309,36 @@ export function SettingsModal() {
                 </label>
               </div>
 
-              <label className="block text-xs font-medium text-slate-700">
-                {t("settings.llmBaseUrl")}
+              <div className="block text-xs font-medium text-slate-700">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label htmlFor="settings-llm-base-url">{t("settings.llmBaseUrl")}</label>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {QUICK_CLOUD_PRESETS.map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          setLlmProvider("openai");
+                          setLlmBaseUrl(preset.baseUrl);
+                          setLlmModel(preset.model);
+                          setTestResult(null);
+                        }}
+                        className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <input
+                  id="settings-llm-base-url"
                   type="url"
                   value={llmBaseUrl}
                   onChange={(e) => setLlmBaseUrl(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
                   required
                 />
-              </label>
+              </div>
 
               <label className="block text-xs font-medium text-slate-700">
                 <span className="flex items-center justify-between">

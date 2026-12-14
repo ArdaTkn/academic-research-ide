@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  BookOpen,
   CheckCircle2,
   FileUp,
   FolderKanban,
@@ -12,6 +13,7 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  Wand2,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
@@ -75,6 +77,8 @@ export function IngestionSidebar() {
   const setScreeningFilter = useWorkspaceStore((s) => s.setScreeningFilter);
   const setProjectModalOpen = useWorkspaceStore((s) => s.setProjectModalOpen);
   const setPrismaModalOpen = useWorkspaceStore((s) => s.setPrismaModalOpen);
+  const setOnboardingOpen = useWorkspaceStore((s) => s.setOnboardingOpen);
+  const pushToast = useWorkspaceStore((s) => s.pushToast);
 
   const [paperSearch, setPaperSearch] = useState("");
   const [isDragging, setIsDragging] = useState(false);
@@ -157,6 +161,18 @@ export function IngestionSidebar() {
     },
   });
 
+  const invalidateWorkspaceData = () => {
+    void queryClient.invalidateQueries({ queryKey: ["papers"] });
+    void queryClient.invalidateQueries({ queryKey: ["projects"] });
+    void queryClient.invalidateQueries({ queryKey: ["matrix"] });
+    void queryClient.invalidateQueries({ queryKey: ["matrix-methods"] });
+    void queryClient.invalidateQueries({ queryKey: ["graph"] });
+    void queryClient.invalidateQueries({ queryKey: ["neural-map"] });
+    void queryClient.invalidateQueries({ queryKey: ["overview-analytics"] });
+    void queryClient.invalidateQueries({ queryKey: ["citation-suggestions"] });
+    void queryClient.invalidateQueries({ queryKey: ["project-prisma"] });
+  };
+
   const trackJobs = (jobs: IngestionJob[]) => {
     for (const job of jobs) {
       upsertJob(job);
@@ -170,11 +186,7 @@ export function IngestionSidebar() {
         onComplete: (done) => {
           upsertJob(done);
           delete subscriptionsRef.current[job.id];
-          void queryClient.invalidateQueries({ queryKey: ["papers"] });
-          void queryClient.invalidateQueries({ queryKey: ["projects"] });
-          void queryClient.invalidateQueries({ queryKey: ["matrix"] });
-          void queryClient.invalidateQueries({ queryKey: ["matrix-methods"] });
-          void queryClient.invalidateQueries({ queryKey: ["graph"] });
+          invalidateWorkspaceData();
         },
         onError: (err) => {
           setUploadError(err.message);
@@ -254,11 +266,7 @@ export function IngestionSidebar() {
     onSuccess: () => {
       setEditingNotePaperId(null);
       setScreeningNoteText("");
-      void queryClient.invalidateQueries({ queryKey: ["papers"] });
-      void queryClient.invalidateQueries({ queryKey: ["projects"] });
-      void queryClient.invalidateQueries({ queryKey: ["project-prisma"] });
-      void queryClient.invalidateQueries({ queryKey: ["matrix"] });
-      void queryClient.invalidateQueries({ queryKey: ["graph"] });
+      invalidateWorkspaceData();
     },
   });
 
@@ -268,17 +276,30 @@ export function IngestionSidebar() {
       if (selectedPaperId === paperId) {
         focusPaperDetail(null);
       }
-      void queryClient.invalidateQueries({ queryKey: ["papers"] });
-      void queryClient.invalidateQueries({ queryKey: ["projects"] });
-      void queryClient.invalidateQueries({ queryKey: ["matrix"] });
-      void queryClient.invalidateQueries({ queryKey: ["matrix-methods"] });
-      void queryClient.invalidateQueries({ queryKey: ["graph"] });
+      invalidateWorkspaceData();
     },
   });
 
   const reprocessMutation = useMutation({
     mutationFn: (paperId: string) => apiClient.reprocessPaper(paperId),
     onSuccess: (job) => trackJobs([job]),
+  });
+
+  const switchToLibraryMutation = useMutation({
+    mutationFn: async (paperId: string | null) => {
+      await apiClient.patchConfig({ ai_mode: "library_only", embedding_provider: "local_hash" });
+      await queryClient.invalidateQueries({ queryKey: ["config"] });
+      if (paperId) {
+        return apiClient.reprocessPaper(paperId);
+      }
+      return null;
+    },
+    onSuccess: (job) => {
+      pushToast("info", t("sidebar.libraryModeActive"));
+      if (job) {
+        trackJobs([job]);
+      }
+    },
   });
 
   if (isCollapsed || isZenMode) {
@@ -362,7 +383,18 @@ export function IngestionSidebar() {
 
       <div className="border-b border-slate-200 px-3 py-2.5">
         <div className="mb-2 flex items-center justify-between gap-1">
-          <h2 className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">{t("sidebar.title")}</h2>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">{t("sidebar.title")}</h2>
+            {configQuery.data?.ai_mode === "library_only" && (
+              <span
+                className="inline-flex items-center gap-1 truncate rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold text-amber-800"
+                title={t("sidebar.libraryModeActive")}
+              >
+                <BookOpen className="h-2.5 w-2.5 shrink-0" />
+                <span className="truncate">{t("sidebar.libraryModeActive")}</span>
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-1">
             {configQuery.data?.watch_folder_enabled && configQuery.data?.watch_folder_path && (
               <button
@@ -574,9 +606,39 @@ export function IngestionSidebar() {
                 </div>
 
                 {isFailed && job.error_detail && (
-                  <p className="mt-1.5 text-[11px] leading-snug text-rose-700">
-                    {parseJobError(job.error_detail, t("sidebar.jobDefaultError"))}
-                  </p>
+                  <div className="mt-1.5 space-y-1.5">
+                    <p className="text-[11px] leading-snug text-rose-700">
+                      {parseJobError(job.error_detail, t("sidebar.jobDefaultError"))}
+                    </p>
+                    {(job.error_detail.includes("LLM_SERVICE_UNAVAILABLE") ||
+                      job.error_detail.includes("LLM_PROVIDER_ERROR")) && (
+                      <div className="rounded-lg border border-amber-200 bg-amber-50/90 p-2 text-[11px] text-amber-900">
+                        <p className="leading-snug">{t("sidebar.llmErrorFriendly")}</p>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setOnboardingOpen(true)}
+                            className="inline-flex items-center gap-1 rounded border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-medium text-amber-900 hover:bg-amber-100"
+                          >
+                            <Wand2 className="h-2.5 w-2.5" />
+                            {t("sidebar.openWizardAction")}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={switchToLibraryMutation.isPending}
+                            onClick={() => {
+                              dismissJob(job.id);
+                              switchToLibraryMutation.mutate(job.paper_id ?? null);
+                            }}
+                            className="inline-flex items-center gap-1 rounded border border-amber-400 bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-950 hover:bg-amber-200 disabled:opacity-50"
+                          >
+                            <BookOpen className="h-2.5 w-2.5" />
+                            {t("sidebar.switchLibraryAction")}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             );

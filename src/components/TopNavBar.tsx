@@ -5,6 +5,7 @@ import {
   BookOpenCheck,
   FileText,
   GitFork,
+  HelpCircle,
   LayoutDashboard,
   Maximize2,
   MessageSquareText,
@@ -37,6 +38,7 @@ export function TopNavBar() {
   const isSidebarCollapsed = useWorkspaceStore((s) => s.isSidebarCollapsed);
   const setSidebarCollapsed = useWorkspaceStore((s) => s.setSidebarCollapsed);
   const setSettingsOpen = useWorkspaceStore((s) => s.setSettingsOpen);
+  const setShortcutsModalOpen = useWorkspaceStore((s) => s.setShortcutsModalOpen);
   const setCommandPaletteOpen = useWorkspaceStore((s) => s.setCommandPaletteOpen);
   const toggleZenMode = useWorkspaceStore((s) => s.toggleZenMode);
   const toggleChatDrawer = useWorkspaceStore((s) => s.toggleChatDrawer);
@@ -239,6 +241,16 @@ export function TopNavBar() {
           aria-label={t("layout.zenMode")}
         >
           <Maximize2 className="h-3.5 w-3.5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShortcutsModalOpen(true)}
+          aria-label={t("shortcuts.buttonTitle")}
+          title={t("shortcuts.buttonTitle")}
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+        >
+          <HelpCircle className="h-3.5 w-3.5" />
         </button>
 
         <button

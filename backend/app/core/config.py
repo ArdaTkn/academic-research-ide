@@ -46,7 +46,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="RESEARCH_IDE_", extra="ignore")
 
-    app_version: str = "0.6.1"
+    app_version: str = "0.7.0"
     api_host: str = "127.0.0.1"
     api_port: int = 8765
 
@@ -57,11 +57,13 @@ class Settings(BaseSettings):
     llm_model: str = "qwen2.5:14b"
     llm_api_key: str = ""
 
-    embedding_provider: str = "openai_compatible"
+    embedding_provider: str = "local_hash"
     embedding_base_url: str | None = None
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dim: int = 384
     ui_locale: Literal["en", "tr"] = "en"
+    ai_mode: Literal["ai", "library_only"] = "ai"
+    onboarding_completed: bool = False
     watch_folder_path: str | None = None
     watch_folder_enabled: bool = False
 
@@ -106,6 +108,8 @@ class Settings(BaseSettings):
             "embedding_model",
             "embedding_dim",
             "ui_locale",
+            "ai_mode",
+            "onboarding_completed",
             "watch_folder_path",
             "watch_folder_enabled",
         }
@@ -128,6 +132,8 @@ class Settings(BaseSettings):
             "embedding_model",
             "embedding_dim",
             "ui_locale",
+            "ai_mode",
+            "onboarding_completed",
             "watch_folder_path",
             "watch_folder_enabled",
         }
@@ -167,6 +173,8 @@ class Settings(BaseSettings):
             "embedding_model": self.embedding_model,
             "embedding_dim": self.embedding_dim,
             "ui_locale": self.ui_locale,
+            "ai_mode": self.ai_mode,
+            "onboarding_completed": self.onboarding_completed,
             "watch_folder_path": self.watch_folder_path,
             "watch_folder_enabled": self.watch_folder_enabled,
             "has_api_key": bool(self.llm_api_key),

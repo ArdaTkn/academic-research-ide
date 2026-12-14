@@ -8,11 +8,11 @@ from pathlib import Path
 from app.core.errors import AppError, NotFoundError
 from app.core.i18n import Locale, t
 from app.db.sqlite import ResearchRepository, utc_now_iso
-from app.db.vector_store import EmbeddingProvider, VectorStore
+from app.db.vector_store import EmbeddingProvider, LocalHashEmbedder, VectorStore
 from app.models.schemas import IngestionJob, IngestionStatus, JobStatus
 from app.pipeline.grounding import ground_extraction_payload
 from app.pipeline.llm_extractor import LLMExtractor, validate_payload_against_document
-from app.pipeline.pdf_extractor import chunk_document, extract_pdf
+from app.pipeline.pdf_extractor import build_library_only_payload, chunk_document, extract_pdf
 
 
 class IngestionManager:
@@ -27,12 +27,14 @@ class IngestionManager:
         embedder: EmbeddingProvider,
         pdfs_dir: Path,
         max_concurrency: int = 2,
+        ai_mode: str = "ai",
     ) -> None:
         self.repo = repo
         self.vector_store = vector_store
         self.llm_extractor = llm_extractor
         self.embedder = embedder
         self.pdfs_dir = pdfs_dir
+        self.ai_mode = ai_mode
         self._semaphore = asyncio.Semaphore(max(1, max_concurrency))
         self._subscribers: dict[str, list[asyncio.Queue[IngestionJob | None]]] = {}
         self._tasks: set[asyncio.Task[None]] = set()
@@ -159,16 +161,20 @@ class IngestionManager:
                 except NotFoundError:
                     pass
 
-            job = self.repo.update_job(
-                job_id,
-                paper_id=paper_id,
-                status=JobStatus.PARSING_LLM,
-                progress_percent=45,
-                current_stage_message=t(locale, "job.parsing_llm"),
-            )
-            self._emit(job)
+            is_library_only = self.ai_mode == "library_only"
+            if is_library_only:
+                payload = build_library_only_payload(doc)
+            else:
+                job = self.repo.update_job(
+                    job_id,
+                    paper_id=paper_id,
+                    status=JobStatus.PARSING_LLM,
+                    progress_percent=45,
+                    current_stage_message=t(locale, "job.parsing_llm"),
+                )
+                self._emit(job)
+                payload = await self.llm_extractor.extract(doc)
 
-            payload = await self.llm_extractor.extract(doc)
             validate_payload_against_document(payload, doc.page_count)
             grounding = ground_extraction_payload(payload, doc)
 
@@ -181,6 +187,7 @@ class IngestionManager:
 
             job = self.repo.update_job(
                 job_id,
+                paper_id=paper_id,
                 status=JobStatus.INDEXING_VECTORS,
                 progress_percent=80,
                 current_stage_message=t(locale, "job.indexing_vectors"),
@@ -189,15 +196,25 @@ class IngestionManager:
 
             chunks = await asyncio.to_thread(chunk_document, paper_id, doc)
             if chunks:
-                vectors = await asyncio.to_thread(self.embedder.embed_texts, [c.text for c in chunks])
+                try:
+                    vectors = await asyncio.to_thread(self.embedder.embed_texts, [c.text for c in chunks])
+                except AppError:
+                    fallback = LocalHashEmbedder(dim=self.vector_store.embedding_dim)
+                    vectors = await asyncio.to_thread(fallback.embed_texts, [c.text for c in chunks])
                 await asyncio.to_thread(self.vector_store.upsert_paper_chunks, paper_id, chunks, vectors)
 
-            self.repo.mark_paper_completed(paper_id)
+            self.repo.mark_paper_completed(
+                paper_id,
+                status=IngestionStatus.PARTIAL if is_library_only else IngestionStatus.COMPLETED,
+            )
             job = self.repo.update_job(
                 job_id,
                 status=JobStatus.COMPLETED,
                 progress_percent=100,
-                current_stage_message=t(locale, "job.completed"),
+                current_stage_message=t(
+                    locale,
+                    "job.library_indexed" if is_library_only else "job.completed",
+                ),
                 completed_at=utc_now_iso(),
             )
             self._emit(job)

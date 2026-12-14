@@ -582,6 +582,9 @@ class HealthResponse(ContractModel):
 # --- Endpoint İstek / Yanıt Yardımcıları (Bölüm E) ---
 
 
+AiMode = Literal["ai", "library_only"]
+
+
 class ConfigResponse(ContractModel):
     llm_provider: str
     llm_model: str
@@ -591,6 +594,8 @@ class ConfigResponse(ContractModel):
     embedding_model: str
     embedding_dim: int
     ui_locale: Literal["en", "tr"] = "en"
+    ai_mode: AiMode = "ai"
+    onboarding_completed: bool = False
     watch_folder_path: str | None = None
     watch_folder_enabled: bool = False
     has_api_key: bool
@@ -607,6 +612,8 @@ class ConfigPatchRequest(ContractModel):
     embedding_model: str | None = None
     embedding_dim: int | None = Field(default=None, gt=0)
     ui_locale: Literal["en", "tr"] | None = None
+    ai_mode: AiMode | None = None
+    onboarding_completed: bool | None = None
     watch_folder_path: str | None = None
     watch_folder_enabled: bool | None = None
 
@@ -1163,3 +1170,27 @@ class WatchFolderScanResponse(ContractModel):
     enqueued_count: int
     skipped_existing_count: int
     jobs: list[IngestionJob] = Field(default_factory=list)
+
+
+# --- v0.7.0: Zero-Terminal First-Run Onboarding, Ollama Pull & Demo Seeding ---
+
+
+class OllamaStatusResponse(ContractModel):
+    running: bool
+    base_url: str
+    models: list[str] = Field(default_factory=list)
+    recommended_models: list[str] = Field(default_factory=list)
+    error: str | None = None
+
+
+class OllamaPullRequest(ContractModel):
+    model: str = Field(min_length=1)
+    base_url: str | None = None
+
+
+class DemoSeedResponse(ContractModel):
+    project_id: str
+    project_name: str
+    papers_created: int
+    draft_id: str | None = None
+    already_existed: bool = False

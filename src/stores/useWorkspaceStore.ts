@@ -14,6 +14,12 @@ export const ACTIVE_PROJECT_STORAGE_KEY = "academic_research_ide.active_project"
 export type EditorFont = "sans" | "serif";
 export type DraftViewMode = "edit" | "split" | "preview";
 
+export interface ToastItem {
+  id: string;
+  tone: "info" | "success" | "error";
+  message: string;
+}
+
 interface PersistedLayoutPrefs {
   sidebarWidth: number;
   pdfPanelWidth: number;
@@ -211,6 +217,9 @@ interface WorkspaceState {
   isPrismaModalOpen: boolean;
   isChatDrawerOpen: boolean;
   graphViewMode: GraphViewMode;
+  isOnboardingOpen: boolean;
+  isShortcutsModalOpen: boolean;
+  toasts: ToastItem[];
 
   setLocale: (locale: UiLocale) => void;
   setActiveTab: (tab: WorkspaceTabId) => void;
@@ -259,6 +268,10 @@ interface WorkspaceState {
   setChatDrawerOpen: (open: boolean) => void;
   toggleChatDrawer: () => void;
   setGraphViewMode: (mode: GraphViewMode) => void;
+  setOnboardingOpen: (open: boolean) => void;
+  setShortcutsModalOpen: (open: boolean) => void;
+  pushToast: (tone: ToastItem["tone"], message: string) => void;
+  dismissToast: (id: string) => void;
 }
 
 export const useWorkspaceStore = create<WorkspaceState>((set) => ({
@@ -294,6 +307,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   isPrismaModalOpen: false,
   isChatDrawerOpen: false,
   graphViewMode: "causal",
+  isOnboardingOpen: false,
+  isShortcutsModalOpen: false,
+  toasts: [],
 
   setLocale: (locale) => {
     persistLocale(locale);
@@ -495,4 +511,21 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   setChatDrawerOpen: (isChatDrawerOpen) => set({ isChatDrawerOpen }),
   toggleChatDrawer: () => set((state) => ({ isChatDrawerOpen: !state.isChatDrawerOpen })),
   setGraphViewMode: (graphViewMode) => set({ graphViewMode }),
+  setOnboardingOpen: (isOnboardingOpen) => set({ isOnboardingOpen }),
+  setShortcutsModalOpen: (isShortcutsModalOpen) => set({ isShortcutsModalOpen }),
+  pushToast: (tone, message) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    set((state) => ({
+      toasts: [...state.toasts.slice(-3), { id, tone, message }],
+    }));
+    setTimeout(() => {
+      set((state) => ({
+        toasts: state.toasts.filter((item) => item.id !== id),
+      }));
+    }, 4500);
+  },
+  dismissToast: (id) =>
+    set((state) => ({
+      toasts: state.toasts.filter((item) => item.id !== id),
+    })),
 }));

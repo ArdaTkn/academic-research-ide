@@ -525,16 +525,21 @@ class ResearchRepository:
                 (error_message, now, paper_id),
             )
 
-    def mark_paper_completed(self, paper_id: str) -> Paper:
+    def mark_paper_completed(
+        self,
+        paper_id: str,
+        *,
+        status: IngestionStatus = IngestionStatus.COMPLETED,
+    ) -> Paper:
         now = utc_now_iso()
         with self.db.connect() as conn:
             conn.execute(
                 """
                 UPDATE papers
-                SET ingestion_status = 'completed', ingestion_error = NULL, updated_at = ?
+                SET ingestion_status = ?, ingestion_error = NULL, updated_at = ?
                 WHERE id = ?
                 """,
-                (now, paper_id),
+                (status.value, now, paper_id),
             )
             row = conn.execute("SELECT * FROM papers WHERE id = ?", (paper_id,)).fetchone()
             if row is not None and not row["citation_key"]:

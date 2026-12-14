@@ -1,14 +1,19 @@
-import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { Minimize2 } from "lucide-react";
+import { apiClient } from "@/api/client";
 import { CommandPalette } from "@/components/CommandPalette";
 import { LiteratureChatDrawer } from "@/components/LiteratureChatDrawer";
+import { OnboardingWizardModal } from "@/components/OnboardingWizardModal";
 import { PaperDetailDrawer } from "@/components/PaperDetailDrawer";
 import { PdfReaderPanel } from "@/components/PdfReaderPanel";
 import { PrismaSummaryModal } from "@/components/PrismaSummaryModal";
 import { ProjectManagerModal } from "@/components/ProjectManagerModal";
 import { ResizeHandle } from "@/components/ResizeHandle";
 import { SettingsModal } from "@/components/SettingsModal";
+import { ShortcutsModal } from "@/components/ShortcutsModal";
 import { StartupReadinessGate } from "@/components/StartupReadinessGate";
+import { ToastContainer } from "@/components/ToastContainer";
 import { TopNavBar } from "@/components/TopNavBar";
 import { DashboardTab } from "@/features/dashboard/DashboardTab";
 import { DraftCriticTab } from "@/features/draft-critic/DraftCriticTab";
@@ -34,6 +39,28 @@ export default function App() {
   const isCommandPaletteOpen = useWorkspaceStore((s) => s.isCommandPaletteOpen);
   const setCommandPaletteOpen = useWorkspaceStore((s) => s.setCommandPaletteOpen);
   const isSettingsOpen = useWorkspaceStore((s) => s.isSettingsOpen);
+  const isOnboardingOpen = useWorkspaceStore((s) => s.isOnboardingOpen);
+  const setOnboardingOpen = useWorkspaceStore((s) => s.setOnboardingOpen);
+  const isShortcutsModalOpen = useWorkspaceStore((s) => s.isShortcutsModalOpen);
+  const setShortcutsModalOpen = useWorkspaceStore((s) => s.setShortcutsModalOpen);
+  const autoOpenedOnboardingRef = useRef(false);
+
+  const configQuery = useQuery({
+    queryKey: ["config"],
+    queryFn: () => apiClient.getConfig(),
+    staleTime: 60_000,
+  });
+
+  useEffect(() => {
+    if (
+      configQuery.data &&
+      configQuery.data.onboarding_completed === false &&
+      !autoOpenedOnboardingRef.current
+    ) {
+      autoOpenedOnboardingRef.current = true;
+      setOnboardingOpen(true);
+    }
+  }, [configQuery.data, setOnboardingOpen]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -70,13 +97,33 @@ export default function App() {
           return;
         }
       }
-      if (e.key === "Escape" && isZenMode && !isCommandPaletteOpen && !isSettingsOpen) {
+      if (!mod && !e.altKey && e.key === "?") {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName;
+        if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT" && !target?.isContentEditable) {
+          e.preventDefault();
+          setShortcutsModalOpen(!useWorkspaceStore.getState().isShortcutsModalOpen);
+        }
+        return;
+      }
+      if (e.key === "Escape" && isZenMode && !isCommandPaletteOpen && !isSettingsOpen && !isOnboardingOpen && !isShortcutsModalOpen) {
         setZenMode(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isCommandPaletteOpen, isSettingsOpen, isZenMode, setActiveTab, setCommandPaletteOpen, setZenMode, toggleZenMode]);
+  }, [
+    isCommandPaletteOpen,
+    isOnboardingOpen,
+    isSettingsOpen,
+    isShortcutsModalOpen,
+    isZenMode,
+    setActiveTab,
+    setCommandPaletteOpen,
+    setShortcutsModalOpen,
+    setZenMode,
+    toggleZenMode,
+  ]);
 
   const showSidebar = !isSidebarCollapsed && !isZenMode;
 
@@ -130,7 +177,10 @@ export default function App() {
         <SettingsModal />
         <ProjectManagerModal />
         <PrismaSummaryModal />
+        <OnboardingWizardModal />
+        <ShortcutsModal />
         <CommandPalette />
+        <ToastContainer />
       </div>
     </StartupReadinessGate>
   );

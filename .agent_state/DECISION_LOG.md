@@ -157,3 +157,11 @@
 ### [2026-12-08] [Faz 12B] [ADR-037] Tam Ekran Sığdırma & Duyarlı Masaüstü Yerleşim Revizyonu (`v0.6.1`)
 - **Karar:** Uygulama kabuğu `h-dvh w-full overflow-hidden`, varsayılan masaüstü penceresi `1280×820` (`minWidth: 960`, `minHeight: 640`), yan paneller `min-w` + `vw` üst sınırlarıyla yeniden dengelendi. `TopNavBar` `h-12` tek satır esnek hizalamaya indirildi; `DraftCriticTab` araçları tek şerit + `Export & Refs` menüsünde toplandı; `GraphMapTab` filtre şeridi açılır-kapanır (`showFilters=false` varsayılan) hale getirildi; `SettingsModal`, `PrismaSummaryModal`, `VariableMergeModal` ve `ProjectManagerModal` `max-h-[88vh]` kaydırılabilir gövdeye kavuştu.
 - **Gerekçe:** Küçük dizüstü (`1280×800` / `1366×768`) ve bölünmüş pencerelerde arayüzün ekrandan taşmasını, yatay kaydırma çıkmasını ve modal alt düğmelerinin kesilmesini kalıcı olarak ortadan kaldırmak.
+
+### [2026-12-14] [Faz 13] [ADR-038] Sıfır-Terminal İlk Açılış Sihirbazı, Uygulama İçi Ollama İndirme & 3 Makaleli Demo
+- **Karar:** `onboarding_completed=false` durumunda otomatik açılan `OnboardingWizardModal` eklendi; kullanıcı terminal komutu yazmadan Ollama kurulumunu denetleyip model indirebilir (`GET /system/ollama-status`, SSE `POST /system/ollama-pull`), `OpenAI / Gemini / Groq / OpenRouter` hazır ayarlarını seçebilir veya tek tıkla 3 sentetik makaleli demo çalışma alanını (`POST /system/seed-demo`) yükleyebilir.
+- **Gerekçe:** Terminal deneyimi olmayan son kullanıcıların kurulumdan ilk analize 2 dakika içinde sıfır engelle ulaşmasını sağlamak.
+
+### [2026-12-14] [Faz 13] [ADR-039] `library_only` Modu, `local_hash` Varsayılanı & `LocalHashEmbedder` Otomatik Yedeği
+- **Karar:** Varsayılan `embedding_provider` `"local_hash"` yapıldı ve vektör gömme çağrısı `AppError` üretirse `IngestionManager` otomatik `LocalHashEmbedder` yedeğine düşer. `ai_mode="library_only"` modunda LLM çağrısı atlanarak `build_library_only_payload()` ile PDF metni, kaynakça anahtarı (`citation_key`) ve LanceDB parçaları indekslenip makale `partial` durumunda tamamlanır.
+- **Gerekçe:** Yerel veya bulut gömme uç noktası olmayan sistemlerde makale alımının %80 aşamasında çökmesini tamamen önlemek ve AI kurmayan kullanıcılara tam PDF kütüphanesi, not alma ve Word/LaTeX dışa aktarım işlevini anında açmak.

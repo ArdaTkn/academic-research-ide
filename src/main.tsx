@@ -15,10 +15,14 @@ const queryClient = new QueryClient({
   },
 });
 
+import { AppErrorBoundary } from "@/components/AppErrorBoundary";
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </AppErrorBoundary>
   </StrictMode>
 );

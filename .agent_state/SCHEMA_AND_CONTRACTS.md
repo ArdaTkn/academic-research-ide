@@ -1,7 +1,7 @@
 # SCHEMA_AND_CONTRACTS.md — Tek Hakikat Kaynağı (Single Source of Truth)
 
 > **Proje:** Academic Research IDE (Tauri v2 + React/TypeScript + Python FastAPI + SQLite/LanceDB)  
-> **Son Güncelleme:** 2026-12-08 | **Faz:** Faz 12 (Çoklu Atıf Stilleri, Word/LaTeX Dışa Aktarım, APA Tablo, PDF Arama & Notlar, Parçalı Çıkarım & İzleme Klasörü) | **Sorumlu:** `[Agent-Architect]`  
+> **Son Güncelleme:** 2026-12-14 | **Faz:** Faz 13 / v0.7.0 (Sıfır-Terminal Kurulum Sihirbazı, Ollama Model İndirme, AI'sız Kütüphane Modu, Demo Alanı & Dayanıklılık) | **Sorumlu:** `[Agent-Architect]`  
 > **Kural:** Tüm ajanlar ve LLM oturumları veritabanı, Pydantic v2, FastAPI HTTP/SSE ve TypeScript tiplerini yalnızca bu dosyadaki tanımlara birebir sadık kalarak üretir. Şema değişikliği gerektiğinde önce bu dosya güncellenir, ardından `DECISION_LOG.md` içine kayıt düşülür.
 
 ---
@@ -1674,3 +1674,15 @@ export interface PdfPageRenderResponse {
   - `POST /papers/scan-watch-folder` (`WatchFolderScanRequest` → `WatchFolderScanResponse`): Belirtilen veya ayarlardaki yerel klasördeki PDF dosyalarını tarar, SHA-256 ile mevcut olanları atlar ve yenileri kuyruğa alır.
 - **Uzun PDF Parçalı Çıkarım (`backend/app/pipeline/llm_extractor.py`):**
   - `split_document_into_windows()` ve `merge_extraction_payloads()` karakter/sayfa eşiğini aşan uzun PDF'leri örtüşen pencere gruplarına bölüp sonuçları tekilleştirerek birleştirir.
+
+---
+
+## 14. Bölüm M — Sıfır-Terminal Kurulum Sihirbazı, Ollama İndirme, AI'sız Kütüphane Modu & Demo Çalışma Alanı (Faz 13 / `v0.7.0`)
+
+- **Yapılandırma & Güvenli Varsayılanlar (`backend/app/core/config.py`, `models/schemas.py`, `pipeline/worker.py`):**
+  - `Settings.embedding_provider` varsayılanı `"local_hash"` olarak ayarlandı; harici gömme uç noktası başarısız olursa `LocalHashEmbedder` yedeğine otomatik düşülerek PDF alımının %80 aşamasında çökmesi engellendi.
+  - `ConfigResponse` / `ConfigPatchRequest` şemalarına `ai_mode: "ai" | "library_only"` ve `onboarding_completed: bool` eklendi. `ai_mode="library_only"` iken `IngestionManager` LLM çağırmadan `build_library_only_payload()` ile PDF'i `partial` durumuna ve geçerli `citation_key` ile LanceDB'ye kaydeder.
+- **Ollama Yardımcı & Tek Tık Demo Uçları (`backend/app/api/system.py`, `services/demo_service.py`):**
+  - `GET /system/ollama-status`: Yerel Ollama erişilebilirliğini ve kurulu modelleri döner (`running=False` güvenli hatasız yanıt).
+  - `POST /system/ollama-pull`: Ollama model indirme ilerlemesini SSE (`OllamaPullProgress`) olarak yayınlar.
+  - `POST /system/seed-demo`: 3 çok sayfalı sentetik akademik PDF + proje + çelişki + boşluk + ölçek + başlangıç taslağını idempotent olarak oluşturur (`DemoSeedResponse`).

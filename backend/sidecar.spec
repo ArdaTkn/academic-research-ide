@@ -40,6 +40,7 @@ hiddenimports = [
     "app.services.chat_client",
     "app.services.citation_service",
     "app.services.critic_service",
+    "app.services.demo_service",
     "app.services.export_service",
     "app.services.graph_service",
     "app.services.hypothesis_service",

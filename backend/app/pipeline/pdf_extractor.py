@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,6 +10,11 @@ import pymupdf
 import pdfplumber
 
 from app.core.errors import NotFoundError, PDFExtractionError
+from app.models.schemas import (
+    ExtractedMetadata,
+    ExtractedSampleProfile,
+    PaperExtractionPayload,
+)
 
 
 @dataclass(slots=True)
@@ -246,3 +252,45 @@ def chunk_document(
             start += step
 
     return chunks
+
+
+_DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s\"<>\]\),;]+)", re.IGNORECASE)
+_YEAR_RE = re.compile(r"\b(19[6-9]\d|20[0-3]\d)\b")
+
+
+def build_library_only_payload(doc: ExtractedDocument) -> PaperExtractionPayload:
+    """Extract honest heuristic bibliographic metadata without calling an LLM (Library-Only Mode)."""
+    first_page_text = doc.pages[0].text if doc.pages else ""
+    fallback_title = doc.file_path.stem.replace("_", " ").replace("-", " ").strip() or "Untitled Paper"
+
+    title = fallback_title
+    for line in first_page_text.splitlines():
+        cand = " ".join(line.split())
+        if 10 <= len(cand) <= 180 and not cand.lower().startswith("[table]"):
+            title = cand
+            break
+
+    doi_match = _DOI_RE.search(first_page_text)
+    doi = doi_match.group(1).rstrip(".") if doi_match else None
+
+    year_match = _YEAR_RE.search(first_page_text[:1500])
+    year = int(year_match.group(1)) if year_match else None
+
+    abstract_snippet = " ".join(first_page_text.split())[:420].strip() or None
+
+    return PaperExtractionPayload(
+        metadata=ExtractedMetadata(
+            title=title,
+            authors=[],
+            year=year,
+            journal=None,
+            doi=doi,
+            abstract=abstract_snippet,
+            language="en",
+        ),
+        sample_profile=ExtractedSampleProfile(),
+        variables=[],
+        relationships=[],
+        scales=[],
+        claims=[],
+    )
