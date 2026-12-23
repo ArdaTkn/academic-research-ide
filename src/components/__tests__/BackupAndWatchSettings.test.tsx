@@ -132,7 +132,7 @@ describe("Backup, Restore & Background Watch Settings (v0.8.0)", () => {
     expect(await screen.findByText("Auto-watching every 15s")).toBeInTheDocument();
 
     const intervalInput = screen.getByLabelText("Scan Interval (sec)") as HTMLInputElement;
-    expect(intervalInput.value).toBe("15");
+    await waitFor(() => expect(intervalInput.value).toBe("15"));
 
     fireEvent.click(screen.getByRole("button", { name: "Backup & Data" }));
     expect(
