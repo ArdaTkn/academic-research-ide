@@ -22,8 +22,9 @@ RUN uv sync --no-dev --no-install-project || uv pip install --system .
 
 COPY app ./app
 
-ENV PATH="/app/.venv/bin:$PATH" \
-    PORT=8000
+RUN mkdir -p /tmp/pdfs
+
+ENV PATH="/app/.venv/bin:$PATH"
 
 EXPOSE 8000
 
