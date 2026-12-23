@@ -1,0 +1,220 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Warm Academic Parchment Theme System (Unified, Eye-Friendly)
+   Single coherent warm parchment palette replacing dark/light toggles.
+   ========================================================================== */
+@theme {
+  /* Soft Warm Ivory instead of harsh #FFFFFF glare */
+  --color-white: #faf6ee;
+
+  /* Warm Parchment & Linen Neutrals (replaces cold slate) */
+  --color-slate-50: #f3ece0;
+  --color-slate-100: #ece3d2;
+  --color-slate-200: #dfd5c3;
+  --color-slate-300: #cfc2ac;
+  --color-slate-400: #968772;
+  --color-slate-500: #746653;
+  --color-slate-600: #5f5242;
+  --color-slate-700: #4c4134;
+  --color-slate-800: #382f25;
+  --color-slate-900: #2b241b;
+  --color-slate-950: #1e1912;
+
+  /* Burnished Amber-Bronze Primary Accent (replaces cold indigo/purple) */
+  --color-indigo-50: #f7ebd4;
+  --color-indigo-100: #efdcb7;
+  --color-indigo-200: #dfc088;
+  --color-indigo-300: #cca059;
+  --color-indigo-400: #b88132;
+  --color-indigo-500: #a66a1d;
+  --color-indigo-600: #935711;
+  --color-indigo-700: #7b460c;
+  --color-indigo-800: #65380a;
+  --color-indigo-900: #4f2c08;
+
+  /* Warm Sage-Forest (Verified / Positive) */
+  --color-emerald-50: #ebf2ea;
+  --color-emerald-100: #d9e7d6;
+  --color-emerald-200: #bad2b5;
+  --color-emerald-300: #91b58b;
+  --color-emerald-400: #669460;
+  --color-emerald-500: #3d7a4f;
+  --color-emerald-600: #2f6842;
+  --color-emerald-700: #245233;
+  --color-emerald-800: #1d4229;
+
+  /* Warm Ochre-Gold (Warnings / Contradictions) */
+  --color-amber-50: #faf0d7;
+  --color-amber-100: #f4e1b3;
+  --color-amber-200: #e7c87e;
+  --color-amber-300: #d7ab4b;
+  --color-amber-400: #c49027;
+  --color-amber-500: #b07817;
+  --color-amber-600: #935f10;
+  --color-amber-700: #774b0d;
+  --color-amber-800: #613d0b;
+  --color-amber-900: #4c2f09;
+  --color-amber-950: #372105;
+
+  /* Warm Terracotta-Burgundy (Errors / Negative) */
+  --color-rose-50: #f7e9e6;
+  --color-rose-100: #efd5cf;
+  --color-rose-200: #dfb3aa;
+  --color-rose-300: #ca8b7f;
+  --color-rose-400: #b66253;
+  --color-rose-500: #b34234;
+  --color-rose-600: #a13428;
+  --color-rose-700: #87281e;
+  --color-rose-800: #6e2018;
+  --color-rose-900: #571812;
+
+  /* Warm Slate-Teal (Research Gaps / Discovery) */
+  --color-sky-50: #e6eff0;
+  --color-sky-100: #d2e2e4;
+  --color-sky-200: #b1cdd1;
+  --color-sky-300: #87b1b7;
+  --color-sky-400: #5a919a;
+  --color-sky-500: #3b7783;
+  --color-sky-600: #2f6773;
+  --color-sky-700: #26545e;
+  --color-sky-800: #20454e;
+
+  /* Warm Russet (Unsupported) */
+  --color-orange-50: #f7ece2;
+  --color-orange-100: #efd9c4;
+  --color-orange-200: #dfb792;
+  --color-orange-300: #cb915e;
+  --color-orange-400: #b77035;
+  --color-orange-500: #a4591f;
+  --color-orange-600: #8d4816;
+  --color-orange-700: #743a12;
+  --color-orange-800: #5c2e0f;
+
+  /* Muted Plum (Curvilinear) */
+  --color-violet-50: #efeaf2;
+  --color-violet-100: #dfd6e6;
+  --color-violet-200: #c4b5d1;
+  --color-violet-300: #a58fb8;
+  --color-violet-400: #876c9d;
+  --color-violet-500: #6d4c7d;
+  --color-violet-600: #5b3e69;
+  --color-violet-700: #4a3256;
+  --color-violet-800: #3b2745;
+}
+
+:root {
+  color-scheme: light;
+  --surface-canvas: #f3ece0;
+  --surface-panel: #faf6ee;
+  --surface-elevated: #fcf9f3;
+  --surface-subtle: #ece3d2;
+  --border-subtle: #dfd5c3;
+  --border-strong: #cfc2ac;
+  --text-primary: #2b241b;
+  --text-secondary: #4c4134;
+  --text-muted: #746653;
+  --accent-primary: #935711;
+  --accent-soft: rgb(147 87 17 / 0.12);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid rgb(147 87 17 / 0.45);
+    outline-offset: 2px;
+  }
+}
+
+.text-white {
+  color: #fffdf8;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-academic {
+  font-family: "Source Serif 4", "Iowan Old Style", "Charter", Georgia, "Times New Roman", serif;
+}
+
+/* Warm Tinted Editorial Shadows */
+.shadow-xs,
+.shadow-2xs,
+.shadow-sm {
+  --tw-shadow-color: rgb(56 47 37 / 0.08);
+}
+
+.shadow-md,
+.shadow-lg,
+.shadow-xl,
+.shadow-2xl {
+  --tw-shadow-color: rgb(43 36 27 / 0.14);
+}
+
+/* React Flow Warm Academic Surface Polish */
+.react-flow__controls {
+  border: 1px solid #cfc2ac;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgb(56 47 37 / 0.08);
+}
+
+.react-flow__controls-button {
+  background-color: #faf6ee;
+  border-bottom-color: #dfd5c3;
+  fill: #4c4134;
+  color: #4c4134;
+}
+
+.react-flow__controls-button:hover {
+  background-color: #ece3d2;
+}
+
+.react-flow__minimap {
+  background-color: #faf6ee;
+  border: 1px solid #cfc2ac;
+  border-radius: 10px;
+}
+
+.react-flow__attribution {
+  background-color: rgb(243 236 224 / 0.8);
+  color: #746653;
+}
+
+/* Calm Warm Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f3ece0;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cfc2ac;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #b0a089;
+}

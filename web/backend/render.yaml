@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: academic-research-ide-api
+    runtime: docker
+    plan: free
+    rootDir: web/backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: WEB_APP_ENV
+        value: production
+      - key: WEB_AUTH_MODE
+        value: supabase
+      - key: WEB_DATABASE_URL
+        sync: false
+      - key: WEB_SUPABASE_URL
+        sync: false
+      - key: WEB_SUPABASE_JWT_SECRET
+        sync: false
+      - key: WEB_SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: WEB_SUPABASE_STORAGE_BUCKET
+        value: papers
+      - key: WEB_CORS_ORIGINS
+        sync: false
+      - key: WEB_MAX_PDF_UPLOAD_MB
+        value: "20"
+      - key: WEB_MAX_PAPERS_PER_USER
+        value: "100"
+      - key: WEB_MAX_USER_STORAGE_MB
+        value: "150"
