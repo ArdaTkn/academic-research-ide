@@ -1,138 +1,232 @@
 <div align="center">
 
-# Academic Research IDE
+<a href="https://academic-research-ide-web.vercel.app">
+  <img src="docs/assets/hero-banner-tr.svg" alt="Academic Research IDE — Canlı Web Uygulaması ve Çevrimdışı Masaüstü" width="100%" />
+</a>
 
-**Özel, çevrimdışı çalışabilen akademik masaüstü araştırma masanız — ham PDF'lerden kanıtlı Word & LaTeX taslaklarına.**
+<br />
 
-[![Latest Release](https://img.shields.io/github/v/release/ArdaTkn/academic-research-ide?style=for-the-badge&color=935711&label=S%C3%BCr%C3%BCm)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)
-[![CI](https://img.shields.io/github/actions/workflow/status/ArdaTkn/academic-research-ide/ci.yml?branch=main&style=for-the-badge&label=Kontroller)](https://github.com/ArdaTkn/academic-research-ide/actions/workflows/ci.yml)
-[![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-Masa%C3%BCst%C3%BC-2b241b?style=for-the-badge)](#1-ad%C4%B1m--i%CC%87ndirme-ve-kurulum-terminal-gerekmez)
-[![Languages](https://img.shields.io/badge/Aray%C3%BCz-T%C3%BCrk%C3%A7e%20%7C%20English-6b5d4d?style=for-the-badge)](README.md)
+[![Canlı Web Uygulaması](https://img.shields.io/badge/Web%20Uygulamas%C4%B1-Hemen%20Dene-0f766e?style=for-the-badge&logo=vercel&logoColor=white)](https://academic-research-ide-web.vercel.app)
+[![Son Sürüm](https://img.shields.io/github/v/release/ArdaTkn/academic-research-ide?style=for-the-badge&color=935711&label=Masa%C3%BCst%C3%BC)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)
+[![Kontroller](https://img.shields.io/github/actions/workflow/status/ArdaTkn/academic-research-ide/ci.yml?branch=main&style=for-the-badge&label=Kontroller)](https://github.com/ArdaTkn/academic-research-ide/actions/workflows/ci.yml)
+[![Platformlar](https://img.shields.io/badge/Web%20%7C%20Win%20%7C%20macOS%20%7C%20Linux-%C3%9Ccretsiz%20%26%20A%C3%A7%C4%B1k-2b241b?style=for-the-badge)](#nas%C4%B1l-ba%C5%9Flamak-istersiniz)
+[![Dil](https://img.shields.io/badge/Aray%C3%BCz-T%C3%BCrk%C3%A7e%20%7C%20English-6b5d4d?style=for-the-badge)](README.md)
 
-**[Son Sürümü İndir (v1.2.1)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** &nbsp;·&nbsp; **[English Guide (README.md)](README.md)**
+<br />
+
+**[Web Uygulamasını Aç](https://academic-research-ide-web.vercel.app)** &nbsp;·&nbsp; **[Masaüstü Uygulamasını İndir (v1.2.1)](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** &nbsp;·&nbsp; **[English Guide (README.md)](README.md)**
 
 </div>
 
 ---
 
-## Academic Research IDE Nedir?
+## Neden Academic Research IDE?
 
-Tez veya akademik makale yazarken onlarca sekme, PDF okuyucular, Zotero, ölçek tabloları için Excel ve uydurma kaynak üreten sohbet botları arasında boğulmak çok yaygındır.
+Tez, sistematik literatür taraması veya akademik makale yazarken onlarca tarayıcı sekmesi, Zotero, ölçek tabloları için Excel, farklı PDF okuyucular ve uydurma kaynak üreten sohbet botları arasında boğulmak çok yaygındır.
 
-**Academic Research IDE tüm literatür tarama ve yazım sürecini tek, sakin ve yerel bir masaüstü uygulamasında toplar.** PDF'leriniz, notlarınız, projeleriniz ve taslaklarınız yalnızca kendi bilgisayarınızda saklanır — siz kendi API anahtarınızı bağlamadıkça hiçbir veriniz dışarı gönderilmez.
+**Academic Research IDE tüm araştırma sürecinizi tek, sakin ve düzenli bir çalışma alanında toplar** — ister **hiçbir şey kurmadan doğrudan tarayıcınızdan** (otomatik araştırma otopilotu ve yayın merkeziyle), ister Windows, macOS ve Linux'ta **%100 çevrimdışı masaüstü uygulaması** olarak kullanın.
 
-> **Sıfır Halüsinasyon Kuralı:** Çıkarılan tüm ilişkiler, ölçekler, iddialar ve taslak denetim uyarıları **kendi PDF kütüphanenizdeki gerçek sayfa pasajlarına** bağlanır. Eksik istatistikler asla uydurulmaz.
-
-```mermaid
-flowchart LR
-    A["1. PDF veya Zotero Kütüphanesi Ekle"] --> B["2. Kavram, Boşluk & Ölçek Haritası Çıkar"]
-    B --> C["3. Taslak Yaz & PDF'lere Göre Denetle"]
-    C --> D["4. Word (.docx) veya LaTeX Dışa Aktar"]
-```
+> [!IMPORTANT]
+> **Sıfır Halüsinasyon Kuralı:** Çıkarılan tüm ilişkiler, psikometrik ölçekler, iddialar ve taslak denetim uyarıları **kendi PDF kütüphanenizdeki gerçek sayfa pasajlarına** bağlanır. Eksik istatistikler asla uydurulmaz; boş bırakılır.
 
 ---
 
-## 1. Adım — İndirme ve Kurulum (Terminal Gerekmez)
+## Nasıl Başlamak İstersiniz?
 
-**[GitHub Releases](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** sayfasını açın ve bilgisayarınıza uygun kurulum dosyasını indirin:
+Kurulumla uğraşmadan hemen başlamak ve yayın otomasyonlarını kullanmak için **Web Sürümünü**; tamamen çevrimdışı yerel yapay zeka ve dosyaların yalnızca kendi diskinizde durması için **Masaüstü Sürümünü** seçebilirsiniz.
 
-| Bilgisayar | İndirilecek Dosya | Nasıl Kurulur? |
+| | Web Sürümü *(Canlı)* | Masaüstü Sürümü *(v1.2.1)* |
+|---|---|---|
+| **Kime uygun?** | Her cihazdan anında erişim, otomatik literatür tarama & yayın otomasyonu | Maksimum çevrimdışı gizlilik, büyük yerel PDF arşivleri & internetsiz çalışma |
+| **Kurulum süresi** | **10 saniye** — indirme gerektirmez | **1 dakika** — tek tık kurulum dosyası (Win / Mac / Linux) |
+| **Ücret** | **%100 Ücretsiz** (kalıcı özel bulut veritabanı + PDF kasası) | **%100 Ücretsiz** (yerel SQLite + LanceDB + oto-güncelleme) |
+| **Yapay zeka** | **BYOK Bulut AI** (ücretsiz Gemini/Groq anahtarı, OpenAI, OpenRouter — sunucuda saklanmaz) | **Ücretsiz Yerel AI (Ollama)**, Bulut API Anahtarı veya AI'sız Kütüphane Modu |
+| **Öne çıkanlar** | **5 Adımlı Araştırma Otopilotu** + **Yayın Merkezi** (ORCID, OpenAlex, Zenodo, OSF, arXiv `.zip`) | **Çevrimdışı Ollama AI**, Zotero İzleme Klasörü, yerel OCR & `.zip` yedekleme |
+| **Hemen başla** | **[Web Uygulamasını Aç →](https://academic-research-ide-web.vercel.app)** | **[Kurulum Dosyasını İndir →](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** |
+
+> [!TIP]
+> **Web Uygulamasını 10 saniyede denemek ister misiniz?**  
+> **[academic-research-ide-web.vercel.app](https://academic-research-ide-web.vercel.app)** adresini açıp herkese açık demo hesabıyla giriş yapabilirsiniz:
+> - **E-posta:** `demo@academic-ide.app`
+> - **Şifre:** `ResearchDemo2026!`
+>
+> *Sıfır-Depolama BYOK:* İsteğe bağlı girdiğiniz AI API anahtarı yalnızca kendi tarayıcınızda tutulur; **sunucuda, veritabanında veya loglarda asla saklanmaz**.
+
+---
+
+## 5 Adımlı Akademik Araştırma & Yayın Otopilotu
+
+**Web Sürümünde** yer alan Otopilot, araştırma konunuzu girdiğiniz andan hakem öncesi kontrole ve gönderime hazır pakete kadar tüm süreci adım adım yönetir:
+
+<div align="center">
+  <img src="docs/assets/autopilot-flow-tr.svg" alt="5 Adımlı Akademik Araştırma ve Yayın Otopilotu Akışı" width="100%" />
+</div>
+
+1. **Tara & PRISMA Ele** — **OpenAlex, arXiv, Semantic Scholar ve Europe PMC** kaynaklarını eşzamanlı tarar, tekrar eden kayıtları otomatik birleştirir, uygunluk puanı çıkarır ve PRISMA eleme kararı sunar.
+2. **Açık Erişim PDF'leri İçeri Al** — Uygun açık erişim PDF'lerini tek tıkla özel ve kalıcı kütüphanenize indirir; metni, tabloları ve anlamsal vektörleri otomatik dizinler.
+3. **Sentezle & IMRaD Taslağı Üret** — Literatürdeki ana temaları, çelişkileri ve araştırma boşluklarını çıkarır; gerçek `@atıf`larla desteklenen kanıtlı IMRaD taslak bölümleri hazırlar.
+4. **Ön-Hakem Denetimi ("2. Hakem")** — Dergiye göndermeden önce 0–100 arası hazırlık puanı, önem derecesine göre eleştiriler (yöntem, eksik kanıt, kurgu) ve somut düzeltme listesi verir.
+5. **Paketle & Yayınla** — **arXiv**, **bioRxiv** veya dergi gönderimi için hazır `.zip` paketleri üretir; **Zenodo** / **OSF** yüklemesi ve **ORCID** profiline doğrudan eser aktarımı yapmanızı sağlar.
+
+---
+
+## Tek Bakışta 6 Çalışma Alanı
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🧭 Araştırma Otopilotu <sub><sup>WEB</sup></sub></h3>
+      Sadece konunuzu yazarak taranmış literatür havuzu, açık erişim PDF kütüphanesi, kanıtlı IMRaD taslağı ve 2. Hakem ön-denetim raporu oluşturun.
+    </td>
+    <td width="50%" valign="top">
+      <h3>📊 Genel Bakış Paneli &amp; PRISMA</h3>
+      Proje istatistikleri, kanıt dayanak oranı, yıllara göre yayın grafiği, istatistiksel yöntem dağılımı, araştırma boşlukları ve PRISMA eleme özetini takip edin.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🕸️ Kavram, Çelişki &amp; Nöron Haritası</h3>
+      Modernize edilen <strong>Nedensel Harita</strong> ve etkileşimli <strong>Nöronal Literatür Haritası</strong> arasında geçiş yapın (zoom, ego-ağ, arama) ve her bağlantıda <strong>Forest Plot mini meta-analizini</strong> görün. <code>.svg</code> / <code>.mmd</code> indirin.
+    </td>
+    <td width="50%" valign="top">
+      <h3>📐 Ölçek &amp; Yöntem Matrisi (APA 7)</h3>
+      Ölçekleri Cronbach &alpha;, örneklem büyüklüğü, yıl veya yönteme göre filtreleyin; tek tıkla yayına hazır <strong>APA 7 tablosu</strong> (Word HTML, Markdown, LaTeX) veya <code>.csv</code> kopyalayın.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>✍️ Taslak Editörü, Denetçi &amp; Çıktı</h3>
+      Yazarken <code>@</code> ile kanıtlı atıf ekleyin, tıklanabilir PDF sayfa bağlantılarıyla <strong>Hızlı veya Derin Kanıt Denetimi</strong> çalıştırın ve <strong>APA 7, IEEE, Chicago, MLA veya Vancouver</strong> biçiminde <strong>Word (<code>.docx</code>)</strong> / <strong>LaTeX (<code>.tex</code> / <code>.zip</code>)</strong> indirin.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🚀 Yayın Merkezi <sub><sup>WEB</sup></sub></h3>
+      ORCID / OpenAlex / Semantic Scholar kimliğinizi girerek makalelerinizin 8 akademik API'deki durumunu kontrol edin, atıf ve açık erişim takibi yapın, Zenodo, OSF, arXiv ve bioRxiv gönderimlerinizi hazırlayın.
+    </td>
+  </tr>
+</table>
+
+---
+
+## Hızlı Başlangıç Rehberi
+
+### Seçenek A — Web'den Anında Kullanın *(İndirme Yok)*
+1. **[academic-research-ide-web.vercel.app](https://academic-research-ide-web.vercel.app)** adresini açın.
+2. Ücretsiz hesabınızı oluşturun *(veya yukarıdaki demo hesabıyla giriş yapın)*.
+3. **İsteğe bağlı:** Yapay zeka sentezi ve taslak denetimi için **Ayarlar**'dan kendi ücretsiz **Gemini** veya **Groq** API anahtarınızı (ya da **OpenAI** / **OpenRouter**) ekleyin. Anahtar girmeden de PDF okuma, not alma, arama ve yayın takibi hemen çalışır.
+
+---
+
+### Seçenek B — Çevrimdışı Masaüstü Uygulamasını Kurun *(Terminal Yok)*
+
+**[GitHub Releases](https://github.com/ArdaTkn/academic-research-ide/releases/latest)** sayfasından bilgisayarınıza uygun kurulum dosyasını indirin:
+
+| Bilgisayar | İndirilecek Dosya | Kurulum Adımı |
 |---|---|---|
 | **Windows (64-bit)** | `Academic.Research.IDE_1.2.1_x64-setup.exe` *(veya `.msi`)* | Çift tıklayın ve kurulum sihirbazıyla kurun. |
 | **macOS (Apple Silicon M1–M4)** | `Academic.Research.IDE_1.2.1_aarch64.dmg` | `.dmg` dosyasını açıp uygulamayı **Uygulamalar**'a sürükleyin. |
 | **Linux (Ubuntu / Fedora / Arch)** | `.AppImage`, `.deb` veya `.rpm` | `.AppImage` için *Çalıştırılabilir* izni verin *(veya `.deb`/`.rpm` kurun)*. |
 
-> **Tek Tıkla Uygulama İçi Otomatik Güncelleme (`v1.2.0+`):** `v1.2.0` sürümünü bir kez kurduktan sonra sonraki tüm güncellemeler **uygulama içinde otomatik indirilir, imzası doğrulanır, kurulur ve uygulama yeniden başlar** — macOS'ta sonraki oto-güncellemelerde bir daha `xattr -cr` çalıştırmanız gerekmez.
-
-> **Intel Mac mi kullanıyorsunuz?** Üst akış Python paketleri (`lancedb`, `pymupdf`) macOS `x86_64` için hazır tekerlek (wheel) yayınlamayı bıraktığından hazır Intel `.dmg` üretilmez; en alttaki geliştirici adımlarıyla kaynak koddan çalıştırabilirsiniz.
+> **Tek Tıkla Uygulama İçi Otomatik Güncelleme (`v1.2.0+`):** Yeni sürümler uygulama içinde **otomatik indirilir, imzası doğrulanır, kurulur ve uygulama yeniden başlar** — macOS'ta sonraki güncellemelerde bir daha `xattr -cr` çalıştırmanız gerekmez.
 
 <details>
 <summary><strong>İlk açılış uyarısı mı çıktı? macOS "hasar görmüş ve açılamıyor" / Windows SmartScreen çözümü</strong></summary>
 
-Ücretsiz topluluk sürümleri henüz ücretli Apple/Microsoft sertifikasıyla imzalanmadığı için işletim sistemi indirilen uygulamada ilk çalıştırmada bir kez güvenlik uyarısı gösterebilir:
-- **macOS (`"damaged and can't be opened"` / `"hasar görmüş ve açılamıyor"` uyarısı):**  
-  macOS Sonoma / Sequoia sürümlerinde tarayıcıdan indirilen imzasız Apple Silicon uygulamalara otomatik karantina etiketi (`com.apple.quarantine`) eklendiği için bu uyarı çıkar (**dosya bozuk değildir**). Uygulamayı **Uygulamalar (`Applications`)** klasörüne sürükledikten sonra Terminal'de tek seferlik şu komutu çalıştırın:
+Ücretsiz topluluk sürümleri ücretli Apple/Microsoft sertifikasıyla imzalanmadığı için işletim sistemi ilk açılışta tek seferlik bir güvenlik uyarısı gösterebilir:
+- **macOS (`"hasar görmüş ve açılamıyor"` / `"damaged and can't be opened"`):**  
+  Tarayıcıdan indirilen imzasız Apple Silicon uygulamalara otomatik karantina etiketi (`com.apple.quarantine`) eklendiği için çıkar (**dosya bozuk değildir**). Uygulamayı **Uygulamalar (`Applications`)** klasörüne sürükledikten sonra Terminal'de tek seferlik şu komutu çalıştırın:
   ```bash
   xattr -cr "/Applications/Academic Research IDE.app"
   ```
   Ardından **Academic Research IDE**'yi normal şekilde açabilirsiniz.
-- **Windows (`"Windows bilgisayarınızı korudu"`):** **Ek bilgi** -> **Yine de çalıştır** bağlantısına tıklayın.
+- **Windows (`"Windows bilgisayarınızı korudu"`):** **Ek bilgi** → **Yine de çalıştır** bağlantısına tıklayın.
 
 </details>
 
----
+<details>
+<summary><strong>Masaüstü İlk Açılış Kurulum Sihirbazı (3 Mod)</strong></summary>
 
-## 2. Adım — İlk Açılışta Modunuzu Seçin
-
-Uygulama ilk açıldığında sizi terminal kullanmadan çalışan **3 seçenekli Kurulum Sihirbazı** karşılar (istediğiniz zaman **Ayarlar**'dan değiştirebilirsiniz):
+Uygulamayı ilk kez açtığınızda ihtiyacınıza uygun modu seçebilirsiniz (istediğiniz zaman **Ayarlar**'dan değiştirilebilir):
 
 | Mod | Kime Uygun? | İnternet / Ücret Gerekir mi? |
 |---|---|---|
-| **1. Ücretsiz Yerel AI (Ollama)** | PDF'lerden değişken, ölçek ve bulguları bilgisayarınızda tamamen gizli çıkarmak için. | **Ücretsiz & Çevrimdışı.** Ollama'yı otomatik tanır ve modeli (ör. `qwen2.5:7b-instruct`) uygulama içinden tek tıkla indirir. |
-| **2. Bulut AI (API Anahtarı)** | Daha hafif bilgisayarlarda kendi API anahtarınızla hızlı analiz için. | **Yalnızca API anahtarı.** **OpenAI**, **Gemini**, **Groq** ve **OpenRouter** hazır şablonlarıyla tek tıkla ayarlanır. |
-| **3. Hızlı Kütüphane Modu (AI Yok)** | Yapay zeka kurmadan PDF okuma, not alma, arama, Zotero aktarımı, `@atıf` ve Word/LaTeX çıktısı için. | **Sıfır kurulum, %100 çevrimdışı.** İsterseniz sonradan tek tıkla AI analizine geçebilirsiniz. |
+| **1. Ücretsiz Yerel AI (Ollama)** | PDF'lerden değişken, ölçek ve bulguları bilgisayarınızda %100 gizli çıkarmak için. | **Ücretsiz & Çevrimdışı.** Ollama'yı otomatik tanır, modeli uygulama içinden indirir. |
+| **2. Bulut AI (API Anahtarı)** | Daha hafif bilgisayarlarda OpenAI, Gemini, Groq veya OpenRouter ile hızlı analiz için. | **Yalnızca API anahtarı.** Tek tıkla hazır şablonlar. |
+| **3. Hızlı Kütüphane Modu (AI Yok)** | Yapay zeka kurmadan PDF okuma, not alma, Zotero aktarımı, `@atıf` ve Word/LaTeX çıktısı için. | **Sıfır kurulum, %100 çevrimdışı.** İstediğiniz zaman AI'a geçebilirsiniz. |
 
-> **Kendi makalelerinizi yüklemeden önce denemek ister misiniz?** Kurulum Sihirbazındaki **"3 Makaleli Demo Alanını Yükle"** düğmesine basın; 3 makaleli, çelişki, araştırma boşluğu, ölçekler ve örnek taslak içeren hazır bir proje 1 saniyede açılsın.
+*İpucu:* Kurulum Sihirbazındaki **"3 Makaleli Demo Alanını Yükle"** düğmesiyle çelişkiler, araştırma boşluğu, ölçekler ve örnek taslak içeren hazır bir projeyi 1 saniyede açabilirsiniz.
+
+</details>
+
+> **Intel Mac mi kullanıyorsunuz?** Üst akış Python paketleri (`lancedb`, `pymupdf`) macOS `x86_64` için hazır tekerlek (wheel) yayınlamayı bıraktığından hazır Intel `.dmg` üretilmez. **[Web Sürümünü](https://academic-research-ide-web.vercel.app)** anında kullanabilir veya aşağıdaki geliştirici adımlarıyla kaynak koddan derleyebilirsiniz.
 
 ---
 
-## 3. Adım — 4 Ana Çalışma Alanını Keşfedin
+## Gizlilik, Veri Güvenliği & Günlük Konfor
 
-- **Genel Bakış Paneli (`Ctrl/Cmd + 4`):** Proje istatistikleri, kanıt dayanak oranı, yıllara göre yayın grafiği, kullanılan yöntemler, öncelikli araştırma boşlukları ve yeni kullanıcılar için 3 adımlı başlangıç rehberi.
-- **Kavram, Çelişki & Nöron Haritası (`Ctrl/Cmd + 1`):** Modernize edilen **Nedensel Harita** ile etkileşimli **Nöronal Literatür Haritası** arasında geçiş yapın (tekerlek zoom, hover önizleme, 1/2 adımlı ego-ağ, satır içi arama ve çakışmasız yüzer kontroller); seçili ilişkide duyarlı **Forest Plot meta-analizini** görün, boşluklar için hipotez taslağı üretin veya `.svg` / `.mmd` indirin.
-- **Ölçek & Yöntem Matrisi (`Ctrl/Cmd + 2`):** Ölçekleri Cronbach $\alpha$, örneklem büyüklüğü, yıl veya istatistiksel yönteme göre filtreleyin; tek tıkla **APA 7 tablosu** (Word/HTML, Markdown, LaTeX) veya `.csv` kopyalayın.
-- **Taslak Editörü, Denetçi & Yayın Çıktısı (`Ctrl/Cmd + 3`):** Yazarken `@` tuşuyla kanıtlı atıf ekleyin, paragrafınızı **Hızlı veya Derin Kanıt Denetçisi** ile kontrol edin, stilinize uygun yeniden yazım alın ve **APA 7, IEEE, Chicago, MLA veya Vancouver** formatında **`.docx` (Word)**, **`.tex`** ya da **LaTeX `.zip`** indirin.
-
-### Günlük Konfor & Veri Güvenliği
-- **Uygulama İçi Oto-Güncelleme (`v1.2.0+`):** Üst çubuktan veya 3 sekmeli **Ayarlar** penceresinden imzalı güncellemeleri tek tıkla indirip kurun.
-- **Zotero Geçişi:** `.bib` / `.ris` dosyalarını bağlı yerel PDF'leriyle birlikte tek adımda aktarın.
-- **Taranmış PDF Desteği:** Bilgisayarda `tesseract` varsa otomatik OCR dener; yoksa tek tık **"Taranmış PDF'i Kütüphaneye Kaydet"** ile okuma ve not alma için saklar.
-- **Otomatik İzleme Klasörü:** Belirlediğiniz klasöre attığınız PDF'leri uygulama açıkken arka planda otomatik işler.
-- **Tek Tık `.zip` Yedekleme & Geri Yükleme:** Veritabanınızı, PDF'lerinizi ve dizininizi API anahtarı sızdırmadan tek dosyada yedekleyin ve başka bilgisayara taşıyın.
-- **Sürükle-Bırak Proje Atama & 5.5 Sn Geri Al:** Makaleleri sürükleyip proje etiketine bırakın; silinen not ve taslakları 5.5 saniye içinde **Geri Al** ile kurtarın (`?` ile tüm kısayolları açabilirsiniz).
+- **Araştırmanız Size Ait Kalır:** **Masaüstü Sürümünde** her şey kendi diskinizdedir (`SQLite` + `LanceDB` + `pdfs/`). **Web Sürümünde** her kullanıcı hesabı PostgreSQL RLS ve özel şifreli PDF deposuyla izole edilir; **AI API anahtarlarınız sunucuda asla tutulmaz**.
+- **Zotero Geçişi & İzleme Klasörü *(Masaüstü)*:** `.bib` / `.ris` kütüphanelerini bağlı yerel PDF'leriyle birlikte tek adımda aktarın; seçtiğiniz klasöre attığınız PDF'leri arka planda otomatik işlesin.
+- **Taranmış PDF Desteği *(Masaüstü)*:** Bilgisayarda `tesseract` varsa otomatik OCR dener; yoksa tek tık **"Taranmış PDF'i Kütüphaneye Kaydet"** ile okuma ve not alma için saklar.
+- **Tek Tık `.zip` Yedekleme & Geri Yükleme *(Masaüstü)*:** Tüm kütüphanenizi, PDF'lerinizi, notlarınızı ve dizininizi API anahtarı sızdırmadan yeni bilgisayara taşıyın.
+- **Canlı Çift Dil (`TR ↔ EN`):** Arayüzü ve denetim mesajlarını programı kapatmadan Türkçe ve İngilizce arasında anında değiştirin.
+- **Konforlu Günlük Akış:** Makaleleri sürükleyip proje etiketine bırakın, Komut Paleti'ni (`Ctrl/Cmd + K`) kullanın, `?` ile kısayolları açın ve silinen öğeleri 5.5 saniye içinde **Geri Al** ile kurtarın.
 
 ---
 
 ## Sık Sorulan Sorular (SSS)
 
-- **Yayınlanmamış makale veya tezlerim bir sunucuya gönderiliyor mu?**  
-  Hayır. Tüm verileriniz kendi diskinizdeki SQLite + LanceDB veritabanında saklanır. Dış bağlantı yalnızca siz Bulut AI anahtarı girerseniz, DOI aratırsanız veya **Güncellemeleri Denetle** düğmesine basarsanız kurulur.
+- **Academic Research IDE gerçekten ücretsiz mi?**  
+  Evet — hem **Web** hem **Masaüstü** sürümü tamamen ücretsizdir. Yapay zeka özellikleri için Masaüstünde ücretsiz yerel Ollama modellerini, Web veya Masaüstünde ise ücretsiz Gemini/Groq API anahtarlarını kullanabilirsiniz.
+- **Yayınlanmamış makale veya tezlerim gizli mi?**  
+  Evet. Masaüstünde siz Bulut AI anahtarı veya DOI araması seçmedikçe hiçbir veri dışarı çıkmaz. Web'de her kullanıcının verileri ve PDF'leri hesaba özel izole edilir; AI API anahtarları yalnızca tarayıcınızda kalır.
+- **Web mi yoksa Masaüstü sürümünü mü seçmeliyim?**  
+  Kurulumsuzluk, her cihazdan erişim, **5 Adımlı Araştırma Otopilotu** ve **Yayın Merkezi** (ORCID / Zenodo / arXiv) için **Web**'i; %100 çevrimdışı yerel yapay zeka ve yerel disk depolaması için **Masaüstü**'nü seçebilirsiniz.
 - **Dili İngilizce ↔ Türkçe değiştirebilir miyim?**  
-  Evet — sağ üstteki **EN / TR** seçicisinden programı kapatmadan anında değiştirebilirsiniz.
-- **Çalışmalarımı yeni bilgisayara nasıl taşırım?**  
-  Eski bilgisayarda **Ayarlar -> Yedeği İndir (.zip)**, yeni bilgisayarda **Yedekten Geri Yükle...** seçeneğini kullanın; tüm PDF yolları otomatik güncellenir.
-- **Açılışta bir sorun olursa ne yapmalıyım?**  
-  Hata ekranındaki **Tanı Raporunu Kopyala** düğmesine basıp raporu [Hata Bildirimi şablonumuzla](.github/ISSUE_TEMPLATE/bug_report.md) paylaşabilirsiniz.
+  Evet — üst bardaki **TR / EN** seçicisiyle istediğiniz an değiştirebilirsiniz.
+- **Bir sorun yaşarsam nasıl destek alırım?**  
+  Masaüstünde başlangıç ekranındaki **Tanı Raporunu Kopyala** düğmesine basabilir veya her iki sürüm için [Hata Bildirimi şablonumuzla](.github/ISSUE_TEMPLATE/bug_report.md) bildirim açabilirsiniz.
 
 ---
 
 <details>
-<summary>Geliştiriciler İçin — Kaynak Koddan Derleme & Testler</summary>
+<summary><strong>Geliştiriciler İçin — Mimari, Yerel Kurulum ve Testler</strong></summary>
 
-### Gereksinimler
-- Python **3.12+** (`venv` / `uv`)
-- Node.js **20+** & `npm`
-- Rust araç zinciri ve [Tauri v2 sistem paketleri](https://v2.tauri.app/start/prerequisites/)
+Depo, **Masaüstü** ve **Web** sürümlerinin birbirini asla etkilememesi için temiz şekilde ayrılmıştır:
+- **Masaüstü Sürümü:** `src/`, `src-tauri/`, `backend/` (Tauri v2 + React + FastAPI + SQLite + LanceDB)
+- **Web Sürümü:** `web/frontend/`, `web/backend/` (Vercel Services + React/Vite + FastAPI + Supabase PostgreSQL/`pgvector` + private Vercel Blob PDF deposu)
 
-### Yerel Doğrulama Komutları
+### Masaüstü Yerel Doğrulama
 ```bash
-# Arka uç testleri (56 test, %100 çevrimdışı)
+# Arka uç testleri (çevrimdışı)
 cd backend
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e . && pip install pytest pytest-asyncio pyinstaller
-pytest -q
+uv run --frozen pytest
 
 # Ön yüz test ve derleme kontrolleri
 cd ..
 npm ci
 npm run typecheck && npm run test && npm run build
 
-# Sidecar + masaüstü derleme
+# Sidecar + masaüstü paketleme
 npm run build:sidecar
 npm run smoke:sidecar
 cd src-tauri && cargo check
 ```
 
-Otomatik sürüm derleme ve kod imzalama ayrıntıları için [docs/RELEASE_AND_SIGNING.md](docs/RELEASE_AND_SIGNING.md) dosyasına bakın.
+### Web Sürümü Yerel Doğrulama
+```bash
+# Web arka uç testleri
+cd web/backend
+uv run pytest -v
+
+# Web ön yüz kontrolleri
+cd ../frontend
+npm install
+npm run typecheck && npm test && npm run build
+```
+
+Ek belgeler: [docs/RELEASE_AND_SIGNING.md](docs/RELEASE_AND_SIGNING.md) · [web/AUTOPILOT_ROADMAP.md](web/AUTOPILOT_ROADMAP.md)
 
 </details>
+
+<div align="center">
+  <sub>Araştırmacılar, tez yazarları ve meraklı zihinler için özenle geliştirildi. <a href="LICENSE">MIT</a> lisansı altında açık kaynaklıdır.</sub>
+</div>
