@@ -50,12 +50,20 @@ def health(
     db_ok = db.health_check()
     vector_ok = WebVectorStore(db, "_health", embedding_dim=settings.embedding_dim).health_check()
     status = "ok" if (db_ok and vector_ok) else "degraded"
+    database_backend = "postgres" if settings.uses_postgres else "sqlite"
+    storage_backend = (
+        "supabase"
+        if settings.uses_supabase_storage
+        else ("vercel_blob" if settings.uses_vercel_blob_storage else "local")
+    )
     return WebHealthResponse(
         status=status,
         version=settings.app_version,
         db_ok=db_ok,
         vector_ok=vector_ok,
         runtime_mode="web",
+        database_backend=database_backend,
+        storage_backend=storage_backend,
     )
 
 

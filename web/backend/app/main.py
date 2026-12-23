@@ -28,7 +28,7 @@ from app.core.auth import SupabaseJWTVerifier
 from app.core.config import WebSettings
 from app.core.errors import RequestIDMiddleware, register_exception_handlers
 from app.db.database import DatabaseAdapter, PostgresDatabase, SQLiteDatabase
-from app.db.storage import LocalPdfStorage, PdfStorage, SupabasePdfStorage
+from app.db.storage import LocalPdfStorage, PdfStorage, SupabasePdfStorage, VercelBlobPdfStorage
 from app.db.vector_store import EmbeddingProvider
 from app.pipeline.llm_extractor import LLMExtractor
 from app.pipeline.worker import WebIngestionManager
@@ -48,6 +48,8 @@ def _build_storage(settings: WebSettings) -> PdfStorage:
             service_role_key=settings.supabase_service_role_key,
             bucket=settings.supabase_storage_bucket,
         )
+    if settings.uses_vercel_blob_storage:
+        return VercelBlobPdfStorage(token=settings.blob_read_write_token)
     return LocalPdfStorage(settings.local_storage_dir)
 
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Protocol
 
@@ -143,5 +144,66 @@ class SupabasePdfStorage:
                     headers=self._headers("application/json"),
                     json={"prefixes": [clean_key]},
                 )
+        except Exception:
+            pass
+
+
+class VercelBlobPdfStorage:
+    """Vercel Blob private storage adapter using the official vercel-blob SDK."""
+
+    def __init__(self, *, token: str, key_prefix: str = "papers") -> None:
+        self.token = token.strip()
+        self.key_prefix = _sanitize_key_segment(key_prefix.strip("/")) or "papers"
+        if self.token and not os.environ.get("BLOB_READ_WRITE_TOKEN"):
+            os.environ["BLOB_READ_WRITE_TOKEN"] = self.token
+
+    def save_pdf(self, user_id: str, paper_id: str, data: bytes) -> str:
+        from vercel.blob import sync as blob
+
+        safe_user = _sanitize_key_segment(user_id)
+        safe_paper = _sanitize_key_segment(paper_id)
+        key = f"{self.key_prefix}/{safe_user}/{safe_paper}.pdf"
+        try:
+            uploaded = blob.put_blob(
+                key,
+                data,
+                access="private",
+                content_type="application/pdf",
+                add_random_suffix=False,
+                allow_overwrite=True,
+            )
+        except Exception as exc:
+            raise ServiceUnavailableError(
+                error_code="SERVICE_UNAVAILABLE",
+                message="Failed to store PDF in Vercel Blob storage.",
+                details={"error": str(exc)},
+            ) from exc
+        return uploaded.url or key
+
+    def read_pdf(self, storage_key: str) -> bytes:
+        from vercel.blob import BlobNotFoundError
+        from vercel.blob import sync as blob
+
+        try:
+            result = blob.get_blob(storage_key, access="private")
+        except BlobNotFoundError as exc:
+            raise NotFoundError(
+                error_code="PDF_FILE_MISSING",
+                message="The PDF file could not be found in cloud storage.",
+                details={"storage_key": storage_key},
+            ) from exc
+        except Exception as exc:
+            raise ServiceUnavailableError(
+                error_code="SERVICE_UNAVAILABLE",
+                message="Failed to read PDF from Vercel Blob storage.",
+                details={"error": str(exc)},
+            ) from exc
+        return bytes(result.body)
+
+    def delete_pdf(self, storage_key: str) -> None:
+        from vercel.blob import sync as blob
+
+        try:
+            blob.delete_blob(storage_key)
         except Exception:
             pass

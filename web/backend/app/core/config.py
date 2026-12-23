@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,6 +31,15 @@ class WebSettings(BaseSettings):
     supabase_service_role_key: str = ""
     supabase_storage_bucket: str = "papers"
 
+    blob_read_write_token: str = Field(
+        default="",
+        validation_alias=AliasChoices(
+            "blob_read_write_token",
+            "WEB_BLOB_READ_WRITE_TOKEN",
+            "BLOB_READ_WRITE_TOKEN",
+        ),
+    )
+
     static_dir: str = ""
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
@@ -48,6 +58,10 @@ class WebSettings(BaseSettings):
     @property
     def uses_supabase_storage(self) -> bool:
         return bool(self.supabase_url.strip() and self.supabase_service_role_key.strip())
+
+    @property
+    def uses_vercel_blob_storage(self) -> bool:
+        return bool(self.blob_read_write_token.strip())
 
     @property
     def cors_origin_list(self) -> list[str]:

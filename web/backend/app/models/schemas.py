@@ -606,6 +606,8 @@ class WebHealthResponse(ContractModel):
     db_ok: bool
     vector_ok: bool
     runtime_mode: Literal["web"] = "web"
+    database_backend: Literal["postgres", "sqlite"] = "sqlite"
+    storage_backend: Literal["supabase", "vercel_blob", "local"] = "local"
 
 
 class WebConfigResponse(ContractModel):
