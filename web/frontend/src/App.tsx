@@ -26,6 +26,9 @@ const ScaleMatrixTab = lazy(() =>
 const PublishingHubTab = lazy(() =>
   import("@/features/publishing/PublishingHubTab").then((m) => ({ default: m.PublishingHubTab })),
 );
+const AutopilotTab = lazy(() =>
+  import("@/features/autopilot/AutopilotTab").then((m) => ({ default: m.AutopilotTab })),
+);
 const CommandPalette = lazy(() =>
   import("@/components/CommandPalette").then((m) => ({ default: m.CommandPalette })),
 );
@@ -132,6 +135,11 @@ export default function App() {
           setActiveTab("publishing");
           return;
         }
+        if (e.key === "6") {
+          e.preventDefault();
+          setActiveTab("autopilot");
+          return;
+        }
       }
       if (!mod && !e.altKey && e.key === "?") {
         const target = e.target as HTMLElement | null;
@@ -200,6 +208,7 @@ export default function App() {
               }
             >
               {activeTab === "overview" && <DashboardTab />}
+              {activeTab === "autopilot" && <AutopilotTab />}
               {activeTab === "matrix" && <ScaleMatrixTab />}
               {activeTab === "graph" && <GraphMapTab />}
               {activeTab === "draft" && <DraftCriticTab />}

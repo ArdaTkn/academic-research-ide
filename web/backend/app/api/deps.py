@@ -19,6 +19,7 @@ from app.db.vector_store import EmbeddingProvider, WebVectorStore
 from app.pipeline.llm_extractor import LLMExtractor
 from app.pipeline.worker import WebIngestionManager
 from app.services.analytics_service import AnalyticsService
+from app.services.autopilot_service import AutopilotService
 from app.services.chat_client import ChatLLMClient
 from app.services.citation_service import CitationService
 from app.services.critic_service import CriticService
@@ -195,3 +196,12 @@ def get_publishing_service(
 ) -> PublishingService:
     injected_client = getattr(request.app.state, "test_publishing_client", None)
     return PublishingService(repo=repo, storage=get_storage(request), http_client=injected_client)
+
+
+def get_autopilot_service(
+    request: Request,
+    repo: WebResearchRepository = Depends(get_repo),
+    chat_client: ChatLLMClient | None = Depends(get_chat_client),
+) -> AutopilotService:
+    injected_client = getattr(request.app.state, "test_autopilot_client", None)
+    return AutopilotService(repo=repo, chat_client=chat_client, http_client=injected_client)

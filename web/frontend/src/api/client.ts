@@ -11,6 +11,14 @@ import type {
   AuditFinding,
   AuditParagraphRequest,
   AuditResult,
+  AutopilotDraftRequest,
+  AutopilotDraftResponse,
+  AutopilotHarvestRequest,
+  AutopilotHarvestResponse,
+  AutopilotImportRequest,
+  AutopilotImportResponse,
+  AutopilotSynthesisResponse,
+  AutopilotSynthesizeRequest,
   BibliographyResponse,
   CitationImportResult,
   CitationStyle,
@@ -38,6 +46,8 @@ import type {
   HealthResponse,
   IngestionJob,
   IngestionStatus,
+  JournalMatchRequest,
+  JournalMatchResponse,
   MetadataEnrichResponse,
   MethodCountItem,
   NeuralMapResponse,
@@ -52,6 +62,8 @@ import type {
   PaperNoteUpdateRequest,
   PaperUpdateRequest,
   PdfPageRenderResponse,
+  PreReviewRequest,
+  PreReviewResponse,
   PdfSearchResponse,
   Project,
   ProjectCreateRequest,
@@ -1056,5 +1068,58 @@ export const apiClient = {
     } finally {
       URL.revokeObjectURL(objectUrl);
     }
+  },
+
+  // --- Academic Research Autopilot (Phases 1–4) ---
+
+  harvestLiterature(payload: AutopilotHarvestRequest): Promise<AutopilotHarvestResponse> {
+    return requestJson<AutopilotHarvestResponse>("/autopilot/harvest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  importHarvestedPapers(payload: AutopilotImportRequest): Promise<AutopilotImportResponse> {
+    return requestJson<AutopilotImportResponse>("/autopilot/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  synthesizeProject(payload: AutopilotSynthesizeRequest): Promise<AutopilotSynthesisResponse> {
+    const locale = payload.locale ?? useWorkspaceStore.getState().locale;
+    return requestJson<AutopilotSynthesisResponse>("/autopilot/synthesize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, locale }),
+    });
+  },
+
+  generateImradDraft(payload: AutopilotDraftRequest): Promise<AutopilotDraftResponse> {
+    const locale = payload.locale ?? useWorkspaceStore.getState().locale;
+    return requestJson<AutopilotDraftResponse>("/autopilot/generate-draft", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, locale }),
+    });
+  },
+
+  matchJournals(payload: JournalMatchRequest): Promise<JournalMatchResponse> {
+    return requestJson<JournalMatchResponse>("/autopilot/match-journals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  runPreSubmissionReview(payload: PreReviewRequest): Promise<PreReviewResponse> {
+    const locale = payload.locale ?? useWorkspaceStore.getState().locale;
+    return requestJson<PreReviewResponse>("/autopilot/pre-review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, locale }),
+    });
   },
 };

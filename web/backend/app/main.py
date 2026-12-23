@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api import (
     analytics,
     assistant,
+    autopilot,
     citations,
     drafts,
     graph,
@@ -73,6 +74,7 @@ def create_app(
     embedder: EmbeddingProvider | None = None,
     chat_client: ChatLLMClient | None = None,
     publishing_http_client: httpx.Client | None = None,
+    autopilot_http_client: httpx.Client | None = None,
 ) -> FastAPI:
     active_settings = settings or WebSettings()
     active_db = db or _build_database(active_settings)
@@ -111,6 +113,7 @@ def create_app(
     application.state.test_embedder = embedder
     application.state.test_chat_client = chat_client
     application.state.test_publishing_client = publishing_http_client
+    application.state.test_autopilot_client = autopilot_http_client
 
     application.add_middleware(RequestIDMiddleware)
     application.add_middleware(
@@ -133,6 +136,7 @@ def create_app(
     application.include_router(assistant.router, prefix=api_prefix)
     application.include_router(analytics.router, prefix=api_prefix)
     application.include_router(publishing.router, prefix=api_prefix)
+    application.include_router(autopilot.router, prefix=api_prefix)
 
     # Single-container SPA serving (used on Railway / Docker)
     static_dir_raw = active_settings.static_dir.strip()

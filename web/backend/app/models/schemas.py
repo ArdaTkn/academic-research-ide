@@ -1301,3 +1301,189 @@ class SubmissionPackageRequest(ContractModel):
 class DeleteTrackedPublicationResponse(ContractModel):
     deleted: bool
     id: str
+
+
+# --- Academic Research & Publication Autopilot (Phases 1–4) ---
+
+HarvestSource = Literal["openalex", "arxiv", "semantic_scholar", "europe_pmc"]
+
+
+class AutopilotHarvestRequest(ContractModel):
+    topic: str = Field(min_length=2)
+    keywords: list[str] = Field(default_factory=list)
+    year_from: int | None = Field(default=None, ge=1800, le=2100)
+    year_to: int | None = Field(default=None, ge=1800, le=2100)
+    sources: list[HarvestSource] = Field(
+        default_factory=lambda: ["openalex", "arxiv", "semantic_scholar", "europe_pmc"]
+    )
+    max_results_per_source: int = Field(default=6, ge=1, le=20)
+    open_access_only: bool = False
+
+
+class HarvestCandidate(ContractModel):
+    candidate_id: str
+    title: str
+    authors: list[str] = Field(default_factory=list)
+    year: int | None = None
+    venue: str | None = None
+    doi: str | None = None
+    abstract: str = ""
+    citation_count: int = 0
+    source: HarvestSource
+    url: str | None = None
+    oa_pdf_url: str | None = None
+    is_open_access: bool = False
+    relevance_score: int = Field(default=0, ge=0, le=100)
+    prisma_decision: ScreeningStatus = ScreeningStatus.MAYBE
+    prisma_rationale: str = ""
+    citation_key: str = ""
+
+
+class AutopilotHarvestResponse(ContractModel):
+    topic: str
+    total_found: int
+    deduplicated_count: int
+    candidates: list[HarvestCandidate] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class AutopilotImportRequest(ContractModel):
+    candidates: list[HarvestCandidate] = Field(min_length=1)
+    project_id: str | None = None
+    new_project_name: str | None = None
+    download_oa_pdfs: bool = True
+    max_pdf_downloads: int = Field(default=5, ge=0, le=10)
+
+
+class AutopilotImportResponse(ContractModel):
+    project_id: str | None = None
+    project_name: str | None = None
+    references_saved: int = 0
+    pdfs_enqueued: int = 0
+    pdf_job_ids: list[str] = Field(default_factory=list)
+    skipped_pdfs: list[str] = Field(default_factory=list)
+
+
+class AutopilotSynthesizeRequest(ContractModel):
+    project_id: str | None = None
+    topic: str | None = None
+    use_llm: bool = True
+    locale: Literal["en", "tr"] | None = None
+
+
+class SynthesisHypothesisItem(ContractModel):
+    id: str
+    statement: str
+    rationale: str
+    independent_variable: str | None = None
+    dependent_variable: str | None = None
+    recommended_method: str | None = None
+
+
+class SynthesisScaleItem(ContractModel):
+    name: str
+    variable_label: str | None = None
+    cronbach_alpha: float | None = None
+    item_count: int | None = None
+    paper_title: str = ""
+    citation_key: str | None = None
+
+
+class AutopilotSynthesisResponse(ContractModel):
+    project_id: str | None = None
+    paper_count: int = 0
+    reference_count: int = 0
+    claim_count: int = 0
+    scale_count: int = 0
+    gap_count: int = 0
+    contradiction_count: int = 0
+    executive_summary: str
+    top_gaps: list[ResearchGap] = Field(default_factory=list)
+    top_contradictions: list[ContradictionCluster] = Field(default_factory=list)
+    hypotheses: list[SynthesisHypothesisItem] = Field(default_factory=list)
+    recommended_scales: list[SynthesisScaleItem] = Field(default_factory=list)
+    mode_used: Literal["llm", "deterministic"] = "deterministic"
+
+
+class AutopilotDraftRequest(ContractModel):
+    title: str = Field(min_length=2)
+    project_id: str | None = None
+    research_question: str = ""
+    study_design: str = ""
+    empirical_findings_notes: str = ""
+    citation_style: CitationStyle = "apa7"
+    save_as_draft: bool = True
+    use_llm: bool = True
+    locale: Literal["en", "tr"] | None = None
+
+
+class AutopilotDraftResponse(ContractModel):
+    draft_id: str | None = None
+    title: str
+    content_markdown: str
+    word_count: int = 0
+    verified_citations: list[str] = Field(default_factory=list)
+    stripped_hallucinated_citations: list[str] = Field(default_factory=list)
+    mode_used: Literal["llm", "deterministic"] = "deterministic"
+
+
+class JournalMatchRequest(ContractModel):
+    topic: str = ""
+    abstract: str = ""
+    prefer_open_access: bool = False
+    max_apc_usd: int | None = Field(default=None, ge=0)
+    limit: int = Field(default=8, ge=1, le=15)
+
+
+class JournalRecommendation(ContractModel):
+    source_id: str
+    name: str
+    issn: str | None = None
+    publisher: str | None = None
+    is_open_access: bool = False
+    is_diamond_oa: bool = False
+    apc_usd: int | None = None
+    two_yr_mean_citedness: float | None = None
+    works_count: int = 0
+    homepage_url: str | None = None
+    match_score: int = Field(default=0, ge=0, le=100)
+    rationale: str = ""
+
+
+class JournalMatchResponse(ContractModel):
+    query: str
+    journals: list[JournalRecommendation] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class PreReviewRequest(ContractModel):
+    draft_id: str | None = None
+    title: str = ""
+    content_markdown: str = ""
+    target_journal: str = ""
+    authors: list[str] = Field(default_factory=list)
+    use_llm: bool = True
+    locale: Literal["en", "tr"] | None = None
+
+
+class PreReviewIssue(ContractModel):
+    category: str
+    severity: Literal["major", "minor"]
+    message: str
+    recommendation: str
+
+
+class PreReviewResponse(ContractModel):
+    readiness_score: int = Field(default=0, ge=0, le=100)
+    word_count: int = 0
+    sections_present: list[str] = Field(default_factory=list)
+    sections_missing: list[str] = Field(default_factory=list)
+    valid_citations: list[str] = Field(default_factory=list)
+    unknown_citations: list[str] = Field(default_factory=list)
+    strengths: list[str] = Field(default_factory=list)
+    major_issues: list[PreReviewIssue] = Field(default_factory=list)
+    minor_issues: list[PreReviewIssue] = Field(default_factory=list)
+    ethics_checklist: list[str] = Field(default_factory=list)
+    cover_letter: str = ""
+    highlights: list[str] = Field(default_factory=list)
+    mode_used: Literal["llm", "deterministic"] = "deterministic"

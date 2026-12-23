@@ -143,7 +143,7 @@ function persistActiveProjectId(projectId: string | null): void {
   }
 }
 
-export type WorkspaceTabId = "overview" | "graph" | "matrix" | "draft" | "publishing";
+export type WorkspaceTabId = "overview" | "autopilot" | "graph" | "matrix" | "draft" | "publishing";
 export type GraphViewMode = "causal" | "neural";
 export type GraphInspectorTab = "contradictions" | "gaps" | "node";
 

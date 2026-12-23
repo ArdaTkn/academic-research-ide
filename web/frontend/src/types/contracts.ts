@@ -1117,3 +1117,186 @@ export interface SubmissionPackageRequest {
   draft_id?: string | null;
   paper_id?: string | null;
 }
+
+// --- Academic Research & Publication Autopilot (Phases 1–4) ---
+
+export type HarvestSource = "openalex" | "arxiv" | "semantic_scholar" | "europe_pmc";
+
+export interface AutopilotHarvestRequest {
+  topic: string;
+  keywords?: string[];
+  year_from?: number | null;
+  year_to?: number | null;
+  sources?: HarvestSource[];
+  max_results_per_source?: number;
+  open_access_only?: boolean;
+}
+
+export interface HarvestCandidate {
+  candidate_id: string;
+  title: string;
+  authors: string[];
+  year: number | null;
+  venue: string | null;
+  doi: string | null;
+  abstract: string;
+  citation_count: number;
+  source: HarvestSource;
+  url: string | null;
+  oa_pdf_url: string | null;
+  is_open_access: boolean;
+  relevance_score: number;
+  prisma_decision: ScreeningStatus;
+  prisma_rationale: string;
+  citation_key: string;
+}
+
+export interface AutopilotHarvestResponse {
+  topic: string;
+  total_found: number;
+  deduplicated_count: number;
+  candidates: HarvestCandidate[];
+  warnings: string[];
+}
+
+export interface AutopilotImportRequest {
+  candidates: HarvestCandidate[];
+  project_id?: string | null;
+  new_project_name?: string | null;
+  download_oa_pdfs?: boolean;
+  max_pdf_downloads?: number;
+}
+
+export interface AutopilotImportResponse {
+  project_id: string | null;
+  project_name: string | null;
+  references_saved: number;
+  pdfs_enqueued: number;
+  pdf_job_ids: string[];
+  skipped_pdfs: string[];
+}
+
+export interface AutopilotSynthesizeRequest {
+  project_id?: string | null;
+  topic?: string | null;
+  use_llm?: boolean;
+  locale?: UiLocale | null;
+}
+
+export interface SynthesisHypothesisItem {
+  id: string;
+  statement: string;
+  rationale: string;
+  independent_variable: string | null;
+  dependent_variable: string | null;
+  recommended_method: string | null;
+}
+
+export interface SynthesisScaleItem {
+  name: string;
+  variable_label: string | null;
+  cronbach_alpha: number | null;
+  item_count: number | null;
+  paper_title: string;
+  citation_key: string | null;
+}
+
+export interface AutopilotSynthesisResponse {
+  project_id: string | null;
+  paper_count: number;
+  reference_count: number;
+  claim_count: number;
+  scale_count: number;
+  gap_count: number;
+  contradiction_count: number;
+  executive_summary: string;
+  top_gaps: ResearchGap[];
+  top_contradictions: ContradictionCluster[];
+  hypotheses: SynthesisHypothesisItem[];
+  recommended_scales: SynthesisScaleItem[];
+  mode_used: "llm" | "deterministic";
+}
+
+export interface AutopilotDraftRequest {
+  title: string;
+  project_id?: string | null;
+  research_question?: string;
+  study_design?: string;
+  empirical_findings_notes?: string;
+  citation_style?: CitationStyle;
+  save_as_draft?: boolean;
+  use_llm?: boolean;
+  locale?: UiLocale | null;
+}
+
+export interface AutopilotDraftResponse {
+  draft_id: string | null;
+  title: string;
+  content_markdown: string;
+  word_count: number;
+  verified_citations: string[];
+  stripped_hallucinated_citations: string[];
+  mode_used: "llm" | "deterministic";
+}
+
+export interface JournalMatchRequest {
+  topic?: string;
+  abstract?: string;
+  prefer_open_access?: boolean;
+  max_apc_usd?: number | null;
+  limit?: number;
+}
+
+export interface JournalRecommendation {
+  source_id: string;
+  name: string;
+  issn: string | null;
+  publisher: string | null;
+  is_open_access: boolean;
+  is_diamond_oa: boolean;
+  apc_usd: number | null;
+  two_yr_mean_citedness: number | null;
+  works_count: number;
+  homepage_url: string | null;
+  match_score: number;
+  rationale: string;
+}
+
+export interface JournalMatchResponse {
+  query: string;
+  journals: JournalRecommendation[];
+  warnings: string[];
+}
+
+export interface PreReviewRequest {
+  draft_id?: string | null;
+  title?: string;
+  content_markdown?: string;
+  target_journal?: string;
+  authors?: string[];
+  use_llm?: boolean;
+  locale?: UiLocale | null;
+}
+
+export interface PreReviewIssue {
+  category: string;
+  severity: "major" | "minor";
+  message: string;
+  recommendation: string;
+}
+
+export interface PreReviewResponse {
+  readiness_score: number;
+  word_count: number;
+  sections_present: string[];
+  sections_missing: string[];
+  valid_citations: string[];
+  unknown_citations: string[];
+  strengths: string[];
+  major_issues: PreReviewIssue[];
+  minor_issues: PreReviewIssue[];
+  ethics_checklist: string[];
+  cover_letter: string;
+  highlights: string[];
+  mode_used: "llm" | "deterministic";
+}

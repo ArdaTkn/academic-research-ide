@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Sparkles,
   Table2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -29,6 +30,7 @@ import { APP_VERSION } from "@/version";
 
 const TABS: Array<{ id: WorkspaceTabId; labelKey: TranslationKey; icon: typeof Table2 }> = [
   { id: "overview", labelKey: "nav.tab.overview", icon: LayoutDashboard },
+  { id: "autopilot", labelKey: "nav.tab.autopilot", icon: Sparkles },
   { id: "graph", labelKey: "nav.tab.graph", icon: GitFork },
   { id: "matrix", labelKey: "nav.tab.matrix", icon: Table2 },
   { id: "draft", labelKey: "nav.tab.draft", icon: FileText },
