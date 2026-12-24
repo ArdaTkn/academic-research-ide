@@ -35,6 +35,7 @@ export const CLOUD_PROVIDERS: Record<CloudProviderId, CloudProviderMeta> = {
 };
 
 export const BYOK_STORAGE_KEY = "academic_research_ide_web.byok";
+export const BYOK_CHANGED_EVENT = "academic-ide:byok-changed";
 
 export interface ByokConfig {
   aiMode: AiMode;
@@ -106,6 +107,11 @@ export function saveByokConfig(patch: Partial<ByokConfig>): ByokConfig {
       window.localStorage?.setItem(BYOK_STORAGE_KEY, JSON.stringify(next));
     } catch {
       // Ignore storage quota / private mode failures
+    }
+    try {
+      window.dispatchEvent(new Event(BYOK_CHANGED_EVENT));
+    } catch {
+      // Ignore environments without Event constructor
     }
   }
   return next;

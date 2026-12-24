@@ -1,15 +1,24 @@
-import { useQuery } from "@tanstack/react-query";
 import { Suspense, lazy, useEffect, useRef } from "react";
 import { Minimize2 } from "lucide-react";
-import { apiClient } from "@/api/client";
 import { AuthGate } from "@/components/AuthGate";
 import { ResizeHandle } from "@/components/ResizeHandle";
 import { StartupReadinessGate } from "@/components/StartupReadinessGate";
 import { ToastContainer } from "@/components/ToastContainer";
 import { TopNavBar } from "@/components/TopNavBar";
+import { hasSeenTutorial } from "@/components/TutorialModal";
 import { IngestionSidebar } from "@/features/ingestion/IngestionSidebar";
-import { useI18n } from "@/i18n";
-import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
+import { useI18n, type TranslationKey } from "@/i18n";
+import { getCurrentUserEmail } from "@/lib/supabase";
+import { useWorkspaceStore, type WorkspaceTabId } from "@/stores/useWorkspaceStore";
+
+const TAB_LABEL_KEYS: Record<WorkspaceTabId, TranslationKey> = {
+  overview: "nav.tab.overview",
+  autopilot: "nav.tab.autopilot",
+  graph: "nav.tab.graph",
+  matrix: "nav.tab.matrix",
+  draft: "nav.tab.draft",
+  publishing: "nav.tab.publishing",
+};
 
 const DashboardTab = lazy(() =>
   import("@/features/dashboard/DashboardTab").then((m) => ({ default: m.DashboardTab })),
@@ -38,6 +47,9 @@ const LiteratureChatDrawer = lazy(() =>
 const OnboardingWizardModal = lazy(() =>
   import("@/components/OnboardingWizardModal").then((m) => ({ default: m.OnboardingWizardModal })),
 );
+const TutorialModal = lazy(() =>
+  import("@/components/TutorialModal").then((m) => ({ default: m.TutorialModal })),
+);
 const PaperDetailDrawer = lazy(() =>
   import("@/components/PaperDetailDrawer").then((m) => ({ default: m.PaperDetailDrawer })),
 );
@@ -57,7 +69,7 @@ const ShortcutsModal = lazy(() =>
   import("@/components/ShortcutsModal").then((m) => ({ default: m.ShortcutsModal })),
 );
 
-export default function App() {
+function AuthenticatedWorkspace() {
   const { t } = useI18n();
   const activeTab = useWorkspaceStore((s) => s.activeTab);
   const setActiveTab = useWorkspaceStore((s) => s.setActiveTab);
@@ -74,27 +86,33 @@ export default function App() {
   const setCommandPaletteOpen = useWorkspaceStore((s) => s.setCommandPaletteOpen);
   const isSettingsOpen = useWorkspaceStore((s) => s.isSettingsOpen);
   const isOnboardingOpen = useWorkspaceStore((s) => s.isOnboardingOpen);
-  const setOnboardingOpen = useWorkspaceStore((s) => s.setOnboardingOpen);
+  const isTutorialOpen = useWorkspaceStore((s) => s.isTutorialOpen);
+  const setTutorialOpen = useWorkspaceStore((s) => s.setTutorialOpen);
   const isShortcutsModalOpen = useWorkspaceStore((s) => s.isShortcutsModalOpen);
   const setShortcutsModalOpen = useWorkspaceStore((s) => s.setShortcutsModalOpen);
-  const autoOpenedOnboardingRef = useRef(false);
-
-  const configQuery = useQuery({
-    queryKey: ["config"],
-    queryFn: () => apiClient.getConfig(),
-    staleTime: 60_000,
-  });
+  const autoOpenedTutorialRef = useRef(false);
 
   useEffect(() => {
-    if (
-      configQuery.data &&
-      configQuery.data.onboarding_completed === false &&
-      !autoOpenedOnboardingRef.current
-    ) {
-      autoOpenedOnboardingRef.current = true;
-      setOnboardingOpen(true);
-    }
-  }, [configQuery.data, setOnboardingOpen]);
+    if (autoOpenedTutorialRef.current) return;
+    autoOpenedTutorialRef.current = true;
+    let cancelled = false;
+    void getCurrentUserEmail()
+      .then((email) => {
+        if (cancelled) return;
+        const userKey = email || "dev";
+        if (!hasSeenTutorial(userKey)) {
+          setTutorialOpen(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled && !hasSeenTutorial("dev")) {
+          setTutorialOpen(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [setTutorialOpen]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -150,7 +168,15 @@ export default function App() {
         }
         return;
       }
-      if (e.key === "Escape" && isZenMode && !isCommandPaletteOpen && !isSettingsOpen && !isOnboardingOpen && !isShortcutsModalOpen) {
+      if (
+        e.key === "Escape" &&
+        isZenMode &&
+        !isCommandPaletteOpen &&
+        !isSettingsOpen &&
+        !isOnboardingOpen &&
+        !isTutorialOpen &&
+        !isShortcutsModalOpen
+      ) {
         setZenMode(false);
       }
     };
@@ -161,6 +187,7 @@ export default function App() {
     isOnboardingOpen,
     isSettingsOpen,
     isShortcutsModalOpen,
+    isTutorialOpen,
     isZenMode,
     setActiveTab,
     setCommandPaletteOpen,
@@ -172,76 +199,94 @@ export default function App() {
   const showSidebar = !isSidebarCollapsed && !isZenMode;
 
   return (
-    <AuthGate>
-      <StartupReadinessGate>
-      <div className="relative flex h-dvh w-full max-w-full flex-col overflow-hidden bg-slate-50 text-slate-900">
-        {!isZenMode && <TopNavBar />}
-
-        {isZenMode && (
+    <div className="relative flex h-dvh w-full max-w-full flex-col overflow-hidden bg-slate-50 text-slate-900">
+      {isZenMode ? (
+        <div
+          data-testid="zen-mode-bar"
+          className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-[#e2d7c5] bg-[#f8f3ea] px-4 text-xs text-[#4a3e31]"
+        >
+          <div className="flex min-w-0 items-center gap-2 font-medium">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#935711]" />
+            <span className="whitespace-nowrap">{t("layout.zenMode")}</span>
+            <span className="text-[#9b8a75]">·</span>
+            <span className="truncate text-[#6b5d4d]">{t(TAB_LABEL_KEYS[activeTab])}</span>
+          </div>
           <button
             type="button"
             onClick={() => setZenMode(false)}
-            className="fixed right-4 top-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-md transition hover:bg-slate-50"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#d6c9b4] bg-white px-2.5 py-1 text-xs font-medium text-[#2b241b] shadow-2xs transition hover:bg-[#f1eadf]"
           >
-            <Minimize2 className="h-3.5 w-3.5 text-indigo-600" />
+            <Minimize2 className="h-3.5 w-3.5 text-[#935711]" />
             <span>{t("layout.exitZenMode")}</span>
           </button>
+        </div>
+      ) : (
+        <TopNavBar />
+      )}
+
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <IngestionSidebar />
+        {showSidebar && (
+          <ResizeHandle
+            side="left"
+            ariaLabel={t("layout.resizeSidebar")}
+            onResize={(dx) => setSidebarWidth(sidebarWidth + dx)}
+            onReset={() => setSidebarWidth(260)}
+          />
         )}
 
-        <div className="flex min-h-0 flex-1 overflow-hidden">
-          <IngestionSidebar />
-          {showSidebar && (
-            <ResizeHandle
-              side="left"
-              ariaLabel={t("layout.resizeSidebar")}
-              onResize={(dx) => setSidebarWidth(sidebarWidth + dx)}
-              onReset={() => setSidebarWidth(260)}
-            />
-          )}
-
-          <main className="min-w-0 flex-1 overflow-hidden">
-            <Suspense
-              fallback={
-                <div className="flex h-full items-center justify-center text-xs text-slate-500">
-                  {t("startup.waiting")}
-                </div>
-              }
-            >
-              {activeTab === "overview" && <DashboardTab />}
-              {activeTab === "autopilot" && <AutopilotTab />}
-              {activeTab === "matrix" && <ScaleMatrixTab />}
-              {activeTab === "graph" && <GraphMapTab />}
-              {activeTab === "draft" && <DraftCriticTab />}
-              {activeTab === "publishing" && <PublishingHubTab />}
-            </Suspense>
-          </main>
-
-          {pdfViewer && (
-            <ResizeHandle
-              side="right"
-              ariaLabel={t("layout.resizePdf")}
-              onResize={(dx) => setPdfPanelWidth(pdfPanelWidth + dx)}
-              onReset={() => setPdfPanelWidth(380)}
-            />
-          )}
-          <Suspense fallback={null}>
-            <PdfReaderPanel />
+        <main className="min-w-0 flex-1 overflow-hidden">
+          <Suspense
+            fallback={
+              <div className="flex h-full items-center justify-center text-xs text-slate-500">
+                {t("common.loading")}
+              </div>
+            }
+          >
+            {activeTab === "overview" && <DashboardTab />}
+            {activeTab === "autopilot" && <AutopilotTab />}
+            {activeTab === "matrix" && <ScaleMatrixTab />}
+            {activeTab === "graph" && <GraphMapTab />}
+            {activeTab === "draft" && <DraftCriticTab />}
+            {activeTab === "publishing" && <PublishingHubTab />}
           </Suspense>
-        </div>
+        </main>
 
+        {pdfViewer && (
+          <ResizeHandle
+            side="right"
+            ariaLabel={t("layout.resizePdf")}
+            onResize={(dx) => setPdfPanelWidth(pdfPanelWidth + dx)}
+            onReset={() => setPdfPanelWidth(380)}
+          />
+        )}
         <Suspense fallback={null}>
-          <PaperDetailDrawer />
-          <LiteratureChatDrawer />
-          <SettingsModal />
-          <ProjectManagerModal />
-          <PrismaSummaryModal />
-          <OnboardingWizardModal />
-          <ShortcutsModal />
-          <CommandPalette />
+          <PdfReaderPanel />
         </Suspense>
-        <ToastContainer />
       </div>
-    </StartupReadinessGate>
+
+      <Suspense fallback={null}>
+        <PaperDetailDrawer />
+        <LiteratureChatDrawer />
+        <SettingsModal />
+        <ProjectManagerModal />
+        <PrismaSummaryModal />
+        <OnboardingWizardModal />
+        <TutorialModal />
+        <ShortcutsModal />
+        <CommandPalette />
+      </Suspense>
+      <ToastContainer />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthGate>
+      <StartupReadinessGate>
+        <AuthenticatedWorkspace />
+      </StartupReadinessGate>
     </AuthGate>
   );
 }

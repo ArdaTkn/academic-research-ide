@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  BookOpen,
   CheckCircle2,
   Cpu,
   Database,
@@ -46,6 +47,7 @@ export function SettingsModal() {
   const isOpen = useWorkspaceStore((s) => s.isSettingsOpen);
   const setSettingsOpen = useWorkspaceStore((s) => s.setSettingsOpen);
   const setOnboardingOpen = useWorkspaceStore((s) => s.setOnboardingOpen);
+  const setTutorialOpen = useWorkspaceStore((s) => s.setTutorialOpen);
 
   const [activeTab, setActiveTab] = useState<SettingsTab>("ai");
   const [aiMode, setAiMode] = useState<AiMode>("ai");
@@ -497,6 +499,18 @@ export function SettingsModal() {
                   type="button"
                   onClick={() => {
                     onClose();
+                    setTutorialOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#c99b63] bg-[#fdf4e7] px-3 py-1.5 text-xs font-semibold text-[#7a460c] hover:bg-[#f7e7cf]"
+                >
+                  <BookOpen className="h-3.5 w-3.5 text-[#935711]" />
+                  {t("settings.openTutorial")}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
                     setOnboardingOpen(true);
                   }}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#d6c9b4] bg-white px-3 py-1.5 text-xs font-medium text-[#3b3024] hover:bg-[#f2ebe0]"
@@ -593,6 +607,29 @@ export function SettingsModal() {
                 ) : (
                   <p className="text-xs text-[#6b5d4d]">{t("common.loading")}</p>
                 )}
+              </div>
+
+              {/* Tutorial & Help Card */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dfd4c1] bg-white/80 p-4">
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[#4f4234]">
+                    {t("settings.tutorialHelpTitle")}
+                  </h3>
+                  <p className="mt-1 text-xs text-[#6b5d4d]">
+                    {t("settings.tutorialHelpDesc")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    setTutorialOpen(true);
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#c99b63] bg-[#fdf4e7] px-3 py-1.5 text-xs font-semibold text-[#7a460c] hover:bg-[#f7e7cf]"
+                >
+                  <BookOpen className="h-3.5 w-3.5 text-[#935711]" />
+                  {t("settings.openTutorial")}
+                </button>
               </div>
             </div>
           )}

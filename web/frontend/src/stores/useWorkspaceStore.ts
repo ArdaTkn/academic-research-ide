@@ -224,6 +224,7 @@ interface WorkspaceState {
   isChatDrawerOpen: boolean;
   graphViewMode: GraphViewMode;
   isOnboardingOpen: boolean;
+  isTutorialOpen: boolean;
   isShortcutsModalOpen: boolean;
   toasts: ToastItem[];
 
@@ -275,6 +276,7 @@ interface WorkspaceState {
   toggleChatDrawer: () => void;
   setGraphViewMode: (mode: GraphViewMode) => void;
   setOnboardingOpen: (open: boolean) => void;
+  setTutorialOpen: (open: boolean) => void;
   setShortcutsModalOpen: (open: boolean) => void;
   pushToast: (tone: ToastItem["tone"], message: string, action?: ToastAction) => void;
   dismissToast: (id: string) => void;
@@ -314,6 +316,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   isChatDrawerOpen: false,
   graphViewMode: "causal",
   isOnboardingOpen: false,
+  isTutorialOpen: false,
   isShortcutsModalOpen: false,
   toasts: [],
 
@@ -527,6 +530,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     })),
   setGraphViewMode: (graphViewMode) => set({ graphViewMode }),
   setOnboardingOpen: (isOnboardingOpen) => set({ isOnboardingOpen }),
+  setTutorialOpen: (isTutorialOpen) => set({ isTutorialOpen }),
   setShortcutsModalOpen: (isShortcutsModalOpen) => set({ isShortcutsModalOpen }),
   pushToast: (tone, message, action) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;

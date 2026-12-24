@@ -1,11 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
+  BookOpen,
   BookOpenCheck,
   FileText,
   GitFork,
   Globe,
   HelpCircle,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Maximize2,
@@ -22,7 +24,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
 import { useI18n, type TranslationKey } from "@/i18n";
-import { CLOUD_PROVIDERS, loadByokConfig } from "@/lib/byok";
+import { BYOK_CHANGED_EVENT, CLOUD_PROVIDERS, loadByokConfig } from "@/lib/byok";
 import { isDevAuthMode, signOutUser, supabase } from "@/lib/supabase";
 import { useWorkspaceStore, type WorkspaceTabId } from "@/stores/useWorkspaceStore";
 import type { UiLocale } from "@/types/contracts";
@@ -45,14 +47,26 @@ export function TopNavBar() {
   const isSidebarCollapsed = useWorkspaceStore((s) => s.isSidebarCollapsed);
   const setSidebarCollapsed = useWorkspaceStore((s) => s.setSidebarCollapsed);
   const setSettingsOpen = useWorkspaceStore((s) => s.setSettingsOpen);
+  const setTutorialOpen = useWorkspaceStore((s) => s.setTutorialOpen);
   const setShortcutsModalOpen = useWorkspaceStore((s) => s.setShortcutsModalOpen);
   const setCommandPaletteOpen = useWorkspaceStore((s) => s.setCommandPaletteOpen);
   const toggleZenMode = useWorkspaceStore((s) => s.toggleZenMode);
   const toggleChatDrawer = useWorkspaceStore((s) => s.toggleChatDrawer);
 
   const [moreOpen, setMoreOpen] = useState(false);
+  const [, setByokTick] = useState(0);
   const moreRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const refreshByok = () => setByokTick((tick) => tick + 1);
+    window.addEventListener(BYOK_CHANGED_EVENT, refreshByok);
+    window.addEventListener("storage", refreshByok);
+    return () => {
+      window.removeEventListener(BYOK_CHANGED_EVENT, refreshByok);
+      window.removeEventListener("storage", refreshByok);
+    };
+  }, []);
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -126,23 +140,51 @@ export function TopNavBar() {
         : null;
 
   const byok = loadByokConfig();
+  const hasApiKey = Boolean(byok.apiKey.trim());
   const effectiveAiMode = configQuery.data?.ai_mode ?? byok.aiMode;
   const providerLabel = CLOUD_PROVIDERS[byok.provider].label;
   const modelLabel =
     byok.model || configQuery.data?.llm_model || CLOUD_PROVIDERS[byok.provider].defaultModel;
   const showSignOut = Boolean(supabase && !isDevAuthMode());
 
+  const isServerDown = !isHealthy && !healthQuery.isLoading;
+  const isLibraryMode = effectiveAiMode === "library_only";
+
   const statusDotClass = healthQuery.isLoading
     ? "bg-amber-400 animate-pulse"
-    : isHealthy
-      ? "bg-emerald-500"
-      : "bg-rose-500";
+    : isServerDown
+      ? "bg-rose-500"
+      : isLibraryMode
+        ? "bg-slate-400"
+        : hasApiKey
+          ? "bg-emerald-500"
+          : "bg-amber-500";
+
+  const statusButtonClass = isServerDown
+    ? "border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
+    : !healthQuery.isLoading && !isLibraryMode && !hasApiKey
+      ? "border-amber-300 bg-amber-50/75 text-amber-900 hover:bg-amber-100/80"
+      : "border-[#dfd4c1] bg-white text-[#3b3024] hover:bg-[#f4eee4]";
+
+  const statusLabel = healthQuery.isLoading
+    ? "AI"
+    : isServerDown
+      ? t("nav.statusOffline")
+      : isLibraryMode
+        ? t("nav.modeLibrary")
+        : hasApiKey
+          ? t("nav.aiReady")
+          : t("nav.aiNotConnected");
 
   const statusTooltip = healthQuery.isLoading
     ? t("nav.connecting")
-    : isHealthy
-      ? `${t("nav.backendHealthyTooltip", { provider: providerLabel })} · ${modelLabel}`
-      : errorMsg ?? t("nav.statusOffline");
+    : isServerDown
+      ? errorMsg ?? t("nav.statusOffline")
+      : isLibraryMode
+        ? t("nav.modeLibraryTooltip")
+        : hasApiKey
+          ? t("nav.aiReadyTooltip", { provider: providerLabel, model: modelLabel })
+          : t("nav.aiNotConnectedTooltip");
 
   return (
     <>
@@ -235,13 +277,11 @@ export function TopNavBar() {
             onClick={() => setSettingsOpen(true)}
             aria-label={t("nav.modelSettings")}
             title={statusTooltip}
-            className="inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-[#dfd4c1] bg-white px-2.5 text-xs font-medium text-[#3b3024] transition hover:bg-[#f4eee4]"
+            className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-2.5 text-xs font-medium transition ${statusButtonClass}`}
           >
             <span className={`h-2 w-2 shrink-0 rounded-full ${statusDotClass}`} />
-            <Settings className="h-4 w-4 shrink-0 text-[#6e5e4b]" />
-            <span className="hidden xl:inline">
-              {effectiveAiMode === "library_only" ? t("nav.modeLibrary") : "AI"}
-            </span>
+            <Settings className="h-4 w-4 shrink-0 opacity-80" />
+            <span className="hidden lg:inline">{statusLabel}</span>
           </button>
 
           <div
@@ -295,23 +335,51 @@ export function TopNavBar() {
           role="menu"
           className="fixed right-4 top-[58px] z-50 w-64 rounded-xl border border-[#dfd4c1] bg-[#fdfbf7] p-1.5 text-xs text-[#2a2219] shadow-xl"
         >
-          <div className="mb-1 rounded-lg border border-[#eae0cf] bg-[#f6f0e6] px-2.5 py-2">
+          <div className="mb-1 space-y-1.5 rounded-lg border border-[#eae0cf] bg-[#f6f0e6] px-2.5 py-2">
+            {/* AI Status Row */}
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 font-medium">
-                {isHealthy ? (
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                ) : (
-                  <AlertTriangle className="h-3.5 w-3.5 text-rose-600" />
-                )}
+                <span className={`h-2 w-2 rounded-full ${statusDotClass}`} />
                 <span>
+                  {isLibraryMode
+                    ? t("nav.modeLibrary")
+                    : hasApiKey
+                      ? `${t("nav.aiReady")} · ${providerLabel}`
+                      : t("nav.aiNotConnected")}
+                </span>
+              </span>
+              {!isLibraryMode && !hasApiKey && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    setSettingsOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-100"
+                >
+                  <KeyRound className="h-2.5 w-2.5" />
+                  {t("nav.aiConnectAction")}
+                </button>
+              )}
+            </div>
+
+            {hasApiKey && !isLibraryMode && (
+              <p className="truncate font-mono text-[10px] text-[#6b5d4d]">{modelLabel}</p>
+            )}
+
+            {/* Separate Workspace Server Sub-Row */}
+            <div className="flex items-center justify-between gap-2 border-t border-[#e5d9c5] pt-1.5 text-[10px] text-[#6b5d4d]">
+              <span className="inline-flex items-center gap-1">
+                {isServerDown && <AlertTriangle className="h-3 w-3 text-rose-600" />}
+                <span className={isServerDown ? "font-medium text-rose-700" : ""}>
                   {healthQuery.isLoading
                     ? t("nav.connecting")
                     : isHealthy
-                      ? t("nav.statusOnline")
-                      : t("nav.statusOffline")}
+                      ? t("nav.appServerRunning")
+                      : t("nav.appServerOffline")}
                 </span>
               </span>
-              {!isHealthy && !healthQuery.isLoading && (
+              {isServerDown && (
                 <button
                   type="button"
                   onClick={() => void healthQuery.refetch()}
@@ -322,12 +390,20 @@ export function TopNavBar() {
                 </button>
               )}
             </div>
-            <p className="mt-1 truncate font-mono text-[10px] text-[#6b5d4d]">
-              {effectiveAiMode === "library_only"
-                ? t("nav.modeLibrary")
-                : `${providerLabel} · ${modelLabel}`}
-            </p>
           </div>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMoreOpen(false);
+              setTutorialOpen(true);
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left font-medium hover:bg-[#f1eadf]"
+          >
+            <BookOpen className="h-3.5 w-3.5 text-[#935711]" />
+            <span>{t("nav.openTutorial")}</span>
+          </button>
 
           <button
             type="button"

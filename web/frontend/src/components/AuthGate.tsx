@@ -1,5 +1,5 @@
 import type { Session } from "@supabase/supabase-js";
-import { BookOpenCheck, Loader2, Lock, Mail } from "lucide-react";
+import { BookOpenCheck, Loader2, Lock, Mail, Sparkles } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useI18n } from "@/i18n";
 import { isDevAuthMode, supabase } from "@/lib/supabase";
@@ -97,15 +97,21 @@ export function AuthGate({ children }: AuthGateProps) {
     }
   };
 
-  const handleGoogleSignIn = async () => {
+  const handleDemoSignIn = async () => {
     if (!supabase) return;
     setErrorMsg(null);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: window.location.origin },
-    });
-    if (error) {
-      setErrorMsg(error.message);
+    setInfoMsg(null);
+    setSubmitting(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: "demo@academic-ide.app",
+        password: "ResearchDemo2026!",
+      });
+      if (error) {
+        setErrorMsg(error.message);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -233,10 +239,12 @@ export function AuthGate({ children }: AuthGateProps) {
 
         <button
           type="button"
-          onClick={() => void handleGoogleSignIn()}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+          disabled={submitting}
+          onClick={() => void handleDemoSignIn()}
+          className="flex w-full items-center justify-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-950 transition hover:bg-amber-100 disabled:opacity-60"
         >
-          <span>{t("auth.continueWithGoogle")}</span>
+          <Sparkles className="h-3.5 w-3.5 text-amber-700" />
+          <span>{t("auth.tryDemo")}</span>
         </button>
 
         <p className="mt-4 text-center text-[11px] leading-relaxed text-slate-500">
