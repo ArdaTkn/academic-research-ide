@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import difflib
 import io
 import json
 import re
 import urllib.parse
 import xml.etree.ElementTree as ET
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Literal
 
 import httpx
@@ -28,8 +30,59 @@ from app.models.schemas import (
 )
 
 ORCID_RE = re.compile(r"^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$", re.IGNORECASE)
-ARXIV_ATOM_NS = {"atom": "http://www.w3.org/2005/Atom"}
+_TITLE_CLEAN_RE = re.compile(r"[^a-z0-9\s]+")
+ARXIV_ATOM_NS = {
+    "atom": "http://www.w3.org/2005/Atom",
+    "arxiv": "http://arxiv.org/schemas/atom",
+}
 USER_AGENT = "AcademicResearchIDE/1.2 (mailto:research@academic-ide.app)"
+
+
+def _normalize_title_tokens(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    cleaned = _TITLE_CLEAN_RE.sub(" ", raw.lower())
+    return [tok for tok in cleaned.split() if tok]
+
+
+def _titles_match(expected: str | None, candidate: str | None) -> bool:
+    exp_tokens = _normalize_title_tokens(expected)
+    cand_tokens = _normalize_title_tokens(candidate)
+    if not exp_tokens or not cand_tokens:
+        return False
+    exp_str = " ".join(exp_tokens)
+    cand_str = " ".join(cand_tokens)
+    if exp_str == cand_str:
+        return True
+    # Short generic titles (e.g. "Deep learning") must match strictly
+    if len(exp_tokens) <= 2:
+        return False
+    exp_set = set(exp_tokens)
+    cand_set = set(cand_tokens)
+    jaccard = len(exp_set & cand_set) / max(1, len(exp_set | cand_set))
+    ratio = difflib.SequenceMatcher(None, exp_str, cand_str).ratio()
+    return jaccard >= 0.80 and ratio >= 0.85
+
+
+def _classify_http_non200(status_code: int) -> tuple[str | None, str | None]:
+    if status_code == 429:
+        return "rate_limited", "Rate limited (HTTP 429) — retry shortly"
+    if 500 <= status_code < 600:
+        return "unavailable", f"Upstream HTTP {status_code}"
+    return None, None
+
+
+def _not_found_item(label: str, *, status: str | None = None, error: str | None = None) -> dict[str, Any]:
+    item: dict[str, Any] = {"found": False, "label": label}
+    if status:
+        item["status"] = status
+    if error:
+        item["error"] = error
+    return item
+
+
+def _timeout_item(label: str) -> dict[str, Any]:
+    return _not_found_item(label, status="timeout", error="Request timed out")
 
 
 def normalize_doi(raw: str | None) -> str | None:
@@ -221,7 +274,7 @@ class PublishingService:
         repo: WebResearchRepository,
         storage: PdfStorage | None = None,
         http_client: httpx.Client | None = None,
-        timeout_seconds: float = 10.0,
+        timeout_seconds: float = 6.0,
     ) -> None:
         self.repo = repo
         self.storage = storage
@@ -597,239 +650,355 @@ class PublishingService:
                 message="Provide a DOI, title, or workspace paper to check.",
             )
 
-        platforms: dict[str, dict[str, Any]] = {}
-        resolved_title = clean_title or norm_doi or "Untitled"
-        resolved_year: int | None = None
-        resolved_venue: str | None = None
-        resolved_type: str | None = None
-        citation_count = 0
-        is_oa = False
-        oa_url: str | None = None
-        pub_status: PublicationStatus = "unknown"
+        def _run_tasks(tasks: dict[str, Any]) -> dict[str, Any]:
+            if self._injected_client is not None:
+                return {name: fn() for name, fn in tasks.items()}
+            with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
+                futures = {name: pool.submit(fn) for name, fn in tasks.items()}
+                return {name: fut.result() for name, fut in futures.items()}
 
-        client, should_close = self._client()
-        try:
-            # 1) CrossRef
+        def _check_crossref(q_doi: str | None, q_title: str) -> tuple[dict[str, Any], dict[str, Any]]:
+            meta: dict[str, Any] = {}
+            c, close_c = self._client()
             try:
-                if norm_doi:
-                    r = client.get(f"https://api.crossref.org/works/{urllib.parse.quote(norm_doi, safe='')}")
+                if q_doi:
+                    r = c.get(f"https://api.crossref.org/works/{urllib.parse.quote(q_doi, safe='')}")
                     if r.status_code == 200:
                         msg = r.json().get("message") or {}
                         titles = msg.get("title") or []
                         if titles:
-                            resolved_title = str(titles[0])
-                        resolved_type = msg.get("type")
+                            meta["title"] = str(titles[0])
+                        meta["type"] = msg.get("type")
                         containers = msg.get("container-title") or []
                         if containers:
-                            resolved_venue = str(containers[0])
+                            meta["venue"] = str(containers[0])
                         issued = (msg.get("issued") or {}).get("date-parts") or [[]]
                         if issued and issued[0]:
-                            resolved_year = _extract_year(issued[0][0])
+                            meta["year"] = _extract_year(issued[0][0])
                         c_count = int(msg.get("is-referenced-by-count") or 0)
-                        citation_count = max(citation_count, c_count)
-                        if resolved_type == "journal-article":
-                            pub_status = "published_journal"
-                        elif resolved_type == "posted-content" and pub_status == "unknown":
-                            pub_status = "preprint"
-                        platforms["crossref"] = {
-                            "found": True,
-                            "label": "CrossRef",
-                            "url": msg.get("URL") or f"https://doi.org/{norm_doi}",
-                            "record_id": norm_doi,
-                            "status": str(resolved_type or "registered"),
-                            "citations": c_count,
-                            "error": None,
-                        }
-                    else:
-                        platforms["crossref"] = {"found": False, "label": "CrossRef"}
-                else:
-                    r = client.get(
-                        "https://api.crossref.org/works",
-                        params={"query.title": clean_title, "rows": 1},
-                    )
-                    if r.status_code == 200:
-                        items = ((r.json().get("message") or {}).get("items")) or []
-                        if items:
-                            msg = items[0]
-                            found_doi = normalize_doi(msg.get("DOI"))
-                            norm_doi = norm_doi or found_doi
-                            c_count = int(msg.get("is-referenced-by-count") or 0)
-                            citation_count = max(citation_count, c_count)
-                            resolved_type = resolved_type or msg.get("type")
-                            if resolved_type == "journal-article":
-                                pub_status = "published_journal"
-                            platforms["crossref"] = {
+                        meta["citations"] = c_count
+                        if meta["type"] == "journal-article":
+                            meta["pub_status"] = "published_journal"
+                        elif meta["type"] == "posted-content":
+                            meta["pub_status"] = "preprint"
+                        return (
+                            {
+                                "found": True,
+                                "label": "CrossRef",
+                                "url": msg.get("URL") or f"https://doi.org/{q_doi}",
+                                "record_id": q_doi,
+                                "status": str(meta["type"] or "registered"),
+                                "citations": c_count,
+                                "error": None,
+                            },
+                            meta,
+                        )
+                    st, err = _classify_http_non200(r.status_code)
+                    return _not_found_item("CrossRef", status=st, error=err), meta
+
+                r = c.get(
+                    "https://api.crossref.org/works",
+                    params={"query.title": q_title, "rows": 5},
+                )
+                if r.status_code == 200:
+                    items = ((r.json().get("message") or {}).get("items")) or []
+                    for msg in items:
+                        cand_titles = msg.get("title") or []
+                        cand_title = str(cand_titles[0]) if cand_titles else ""
+                        if not _titles_match(q_title, cand_title):
+                            continue
+                        found_doi = normalize_doi(msg.get("DOI"))
+                        c_count = int(msg.get("is-referenced-by-count") or 0)
+                        m_type = msg.get("type")
+                        meta["doi"] = found_doi
+                        meta["title"] = cand_title
+                        meta["citations"] = c_count
+                        meta["type"] = m_type
+                        containers = msg.get("container-title") or []
+                        if containers:
+                            meta["venue"] = str(containers[0])
+                        issued = (msg.get("issued") or {}).get("date-parts") or [[]]
+                        if issued and issued[0]:
+                            meta["year"] = _extract_year(issued[0][0])
+                        if m_type == "journal-article":
+                            meta["pub_status"] = "published_journal"
+                        elif m_type == "posted-content":
+                            meta["pub_status"] = "preprint"
+                        return (
+                            {
                                 "found": True,
                                 "label": "CrossRef",
                                 "url": msg.get("URL") or (f"https://doi.org/{found_doi}" if found_doi else None),
                                 "record_id": found_doi,
-                                "status": str(msg.get("type") or "matched"),
+                                "status": str(m_type or "matched"),
                                 "citations": c_count,
                                 "error": None,
-                            }
-                        else:
-                            platforms["crossref"] = {"found": False, "label": "CrossRef"}
-                    else:
-                        platforms["crossref"] = {"found": False, "label": "CrossRef"}
+                            },
+                            meta,
+                        )
+                    return _not_found_item("CrossRef"), meta
+                st, err = _classify_http_non200(r.status_code)
+                return _not_found_item("CrossRef", status=st, error=err), meta
+            except httpx.TimeoutException:
+                return _timeout_item("CrossRef"), meta
             except Exception as exc:
-                platforms["crossref"] = {"found": False, "label": "CrossRef", "error": str(exc)}
+                return _not_found_item("CrossRef", error=str(exc)), meta
+            finally:
+                if close_c:
+                    c.close()
 
-            # 2) OpenAlex
+        def _check_openalex(q_doi: str | None, q_title: str) -> tuple[dict[str, Any], dict[str, Any]]:
+            meta: dict[str, Any] = {}
+            c, close_c = self._client()
             try:
                 oa_work: dict[str, Any] | None = None
-                if norm_doi:
-                    r = client.get(f"https://api.openalex.org/works/https://doi.org/{norm_doi}")
+                last_non200: tuple[str | None, str | None] = (None, None)
+                if q_doi:
+                    r = c.get(f"https://api.openalex.org/works/https://doi.org/{q_doi}")
                     if r.status_code == 200:
                         oa_work = r.json()
-                if not oa_work and resolved_title:
-                    r = client.get(
+                    else:
+                        last_non200 = _classify_http_non200(r.status_code)
+                if not oa_work and q_title and last_non200[0] != "rate_limited":
+                    r = c.get(
                         "https://api.openalex.org/works",
-                        params={"search": resolved_title, "per-page": 1},
+                        params={"search": q_title, "per-page": 5},
                     )
                     if r.status_code == 200:
-                        results = r.json().get("results") or []
-                        if results:
-                            oa_work = results[0]
+                        for cand in r.json().get("results") or []:
+                            if _titles_match(q_title, cand.get("title")):
+                                oa_work = cand
+                                break
+                    else:
+                        last_non200 = _classify_http_non200(r.status_code)
                 if oa_work:
                     c_count = int(oa_work.get("cited_by_count") or 0)
-                    citation_count = max(citation_count, c_count)
+                    meta["citations"] = c_count
                     oa_info = oa_work.get("open_access") or {}
                     if oa_info.get("is_oa"):
-                        is_oa = True
-                        oa_url = oa_url or oa_info.get("oa_url")
-                    resolved_year = resolved_year or _extract_year(oa_work.get("publication_year"))
-                    if oa_work.get("type") == "preprint" and pub_status == "unknown":
-                        pub_status = "preprint"
+                        meta["is_oa"] = True
+                        if oa_info.get("oa_url"):
+                            meta["oa_url"] = oa_info.get("oa_url")
+                    meta["year"] = _extract_year(oa_work.get("publication_year"))
+                    if oa_work.get("title"):
+                        meta["title"] = str(oa_work.get("title"))
+                    if oa_work.get("doi"):
+                        meta["doi"] = normalize_doi(oa_work.get("doi"))
+                    if oa_work.get("type") == "preprint":
+                        meta["pub_status"] = "preprint"
                     elif ((oa_work.get("primary_location") or {}).get("source") or {}).get("type") == "journal":
-                        pub_status = "published_journal"
-                    platforms["openalex"] = {
-                        "found": True,
-                        "label": "OpenAlex",
-                        "url": oa_work.get("id"),
-                        "record_id": str(oa_work.get("id") or "").split("/")[-1] or None,
-                        "status": str(oa_work.get("type") or "indexed"),
-                        "citations": c_count,
-                        "error": None,
-                    }
-                else:
-                    platforms["openalex"] = {"found": False, "label": "OpenAlex"}
+                        meta["pub_status"] = "published_journal"
+                    primary_src = ((oa_work.get("primary_location") or {}).get("source") or {}).get("display_name")
+                    if primary_src:
+                        meta["venue"] = str(primary_src)
+                    return (
+                        {
+                            "found": True,
+                            "label": "OpenAlex",
+                            "url": oa_work.get("id"),
+                            "record_id": str(oa_work.get("id") or "").split("/")[-1] or None,
+                            "status": str(oa_work.get("type") or "indexed"),
+                            "citations": c_count,
+                            "error": None,
+                        },
+                        meta,
+                    )
+                return _not_found_item("OpenAlex", status=last_non200[0], error=last_non200[1]), meta
+            except httpx.TimeoutException:
+                return _timeout_item("OpenAlex"), meta
             except Exception as exc:
-                platforms["openalex"] = {"found": False, "label": "OpenAlex", "error": str(exc)}
+                return _not_found_item("OpenAlex", error=str(exc)), meta
+            finally:
+                if close_c:
+                    c.close()
 
-            # 3) Semantic Scholar
+        # Phase 1: Parallel CrossRef + OpenAlex to resolve canonical DOI, title & metadata
+        phase1 = _run_tasks(
+            {
+                "crossref": lambda: _check_crossref(norm_doi, clean_title),
+                "openalex": lambda: _check_openalex(norm_doi, clean_title),
+            }
+        )
+        cr_item, cr_meta = phase1["crossref"]
+        oa_item, oa_meta = phase1["openalex"]
+
+        resolved_title = cr_meta.get("title") or oa_meta.get("title") or clean_title or norm_doi or "Untitled"
+        norm_doi = norm_doi or cr_meta.get("doi") or oa_meta.get("doi")
+        resolved_year = cr_meta.get("year") or oa_meta.get("year")
+        resolved_venue = cr_meta.get("venue") or oa_meta.get("venue")
+        resolved_type = cr_meta.get("type")
+        citation_count = max(int(cr_meta.get("citations") or 0), int(oa_meta.get("citations") or 0))
+        is_oa = bool(oa_meta.get("is_oa"))
+        oa_url: str | None = oa_meta.get("oa_url")
+        pub_status: PublicationStatus = "unknown"
+        for candidate_status in (cr_meta.get("pub_status"), oa_meta.get("pub_status")):
+            if candidate_status == "published_journal":
+                pub_status = "published_journal"
+                break
+            if candidate_status and pub_status == "unknown":
+                pub_status = candidate_status
+
+        def _check_semantic_scholar(q_doi: str | None, q_title: str) -> tuple[dict[str, Any], dict[str, Any]]:
+            meta: dict[str, Any] = {}
+            c, close_c = self._client()
             try:
                 s2_paper: dict[str, Any] | None = None
+                last_non200: tuple[str | None, str | None] = (None, None)
                 fields = "title,year,venue,citationCount,isOpenAccess,openAccessPdf,url,paperId"
-                if norm_doi:
-                    r = client.get(
-                        f"https://api.semanticscholar.org/graph/v1/paper/DOI:{norm_doi}",
+                if q_doi:
+                    r = c.get(
+                        f"https://api.semanticscholar.org/graph/v1/paper/DOI:{q_doi}",
                         params={"fields": fields},
                     )
                     if r.status_code == 200:
                         s2_paper = r.json()
-                if not s2_paper and resolved_title:
-                    r = client.get(
+                    else:
+                        last_non200 = _classify_http_non200(r.status_code)
+                        if last_non200[0] == "rate_limited":
+                            return _not_found_item("Semantic Scholar", status=last_non200[0], error=last_non200[1]), meta
+                if not s2_paper and q_title:
+                    r = c.get(
                         "https://api.semanticscholar.org/graph/v1/paper/search",
-                        params={"query": resolved_title, "limit": 1, "fields": fields},
+                        params={"query": q_title, "limit": 5, "fields": fields},
                     )
                     if r.status_code == 200:
-                        items = r.json().get("data") or []
-                        if items:
-                            s2_paper = items[0]
+                        for cand in r.json().get("data") or []:
+                            if _titles_match(q_title, cand.get("title")):
+                                s2_paper = cand
+                                break
+                    else:
+                        last_non200 = _classify_http_non200(r.status_code)
                 if s2_paper:
                     c_count = int(s2_paper.get("citationCount") or 0)
-                    citation_count = max(citation_count, c_count)
+                    meta["citations"] = c_count
                     if s2_paper.get("isOpenAccess"):
-                        is_oa = True
+                        meta["is_oa"] = True
                     pdf_url = (s2_paper.get("openAccessPdf") or {}).get("url")
-                    if pdf_url and not oa_url:
-                        oa_url = str(pdf_url)
-                    resolved_venue = resolved_venue or s2_paper.get("venue")
-                    platforms["semantic_scholar"] = {
-                        "found": True,
-                        "label": "Semantic Scholar",
-                        "url": s2_paper.get("url"),
-                        "record_id": s2_paper.get("paperId"),
-                        "status": "indexed",
-                        "citations": c_count,
-                        "error": None,
-                    }
-                else:
-                    platforms["semantic_scholar"] = {"found": False, "label": "Semantic Scholar"}
+                    if pdf_url:
+                        meta["oa_url"] = str(pdf_url)
+                    if s2_paper.get("venue"):
+                        meta["venue"] = str(s2_paper.get("venue"))
+                    return (
+                        {
+                            "found": True,
+                            "label": "Semantic Scholar",
+                            "url": s2_paper.get("url"),
+                            "record_id": s2_paper.get("paperId"),
+                            "status": "indexed",
+                            "citations": c_count,
+                            "error": None,
+                        },
+                        meta,
+                    )
+                return _not_found_item("Semantic Scholar", status=last_non200[0], error=last_non200[1]), meta
+            except httpx.TimeoutException:
+                return _timeout_item("Semantic Scholar"), meta
             except Exception as exc:
-                platforms["semantic_scholar"] = {"found": False, "label": "Semantic Scholar", "error": str(exc)}
+                return _not_found_item("Semantic Scholar", error=str(exc)), meta
+            finally:
+                if close_c:
+                    c.close()
 
-            # 4) arXiv (Atom XML)
+        def _check_arxiv(q_doi: str | None, q_title: str) -> tuple[dict[str, Any], dict[str, Any]]:
+            meta: dict[str, Any] = {}
+            c, close_c = self._client()
             try:
-                q_term = f'ti:"{resolved_title}"' if resolved_title else (norm_doi or "")
-                r = client.get(
+                q_term = f'ti:"{q_title}"' if q_title else (q_doi or "")
+                r = c.get(
                     "https://export.arxiv.org/api/query",
-                    params={"search_query": q_term, "max_results": 1},
+                    params={"search_query": q_term, "max_results": 5},
                 )
                 if r.status_code == 200 and "<entry>" in r.text:
                     root = ET.fromstring(r.text)
-                    entry = root.find("atom:entry", ARXIV_ATOM_NS)
-                    if entry is not None:
+                    for entry in root.findall("atom:entry", ARXIV_ATOM_NS):
+                        entry_title = " ".join(
+                            (entry.findtext("atom:title", default="", namespaces=ARXIV_ATOM_NS) or "").split()
+                        )
+                        entry_doi = normalize_doi(
+                            entry.findtext("arxiv:doi", default="", namespaces=ARXIV_ATOM_NS)
+                        )
+                        doi_matches = bool(q_doi and entry_doi and entry_doi == q_doi)
+                        if not doi_matches and not _titles_match(q_title, entry_title):
+                            continue
                         aid = (entry.findtext("atom:id", default="", namespaces=ARXIV_ATOM_NS) or "").strip()
-                        if pub_status == "unknown":
-                            pub_status = "preprint"
-                        is_oa = True
-                        oa_url = oa_url or aid
-                        platforms["arxiv"] = {
-                            "found": True,
-                            "label": "arXiv",
-                            "url": aid or None,
-                            "record_id": aid.split("/")[-1] if aid else None,
-                            "status": "preprint",
-                            "citations": None,
-                            "error": None,
-                        }
-                    else:
-                        platforms["arxiv"] = {"found": False, "label": "arXiv"}
-                else:
-                    platforms["arxiv"] = {"found": False, "label": "arXiv"}
+                        meta["is_oa"] = True
+                        if aid:
+                            meta["oa_url"] = aid
+                        meta["pub_status"] = "preprint"
+                        return (
+                            {
+                                "found": True,
+                                "label": "arXiv",
+                                "url": aid or None,
+                                "record_id": aid.split("/")[-1] if aid else None,
+                                "status": "preprint",
+                                "citations": None,
+                                "error": None,
+                            },
+                            meta,
+                        )
+                    return _not_found_item("arXiv"), meta
+                st, err = _classify_http_non200(r.status_code)
+                return _not_found_item("arXiv", status=st, error=err), meta
+            except httpx.TimeoutException:
+                return _timeout_item("arXiv"), meta
             except Exception as exc:
-                platforms["arxiv"] = {"found": False, "label": "arXiv", "error": str(exc)}
+                return _not_found_item("arXiv", error=str(exc)), meta
+            finally:
+                if close_c:
+                    c.close()
 
-            # 5) bioRxiv / medRxiv
+        def _check_biorxiv(q_doi: str | None) -> tuple[dict[str, Any], dict[str, Any]]:
+            meta: dict[str, Any] = {}
+            if not q_doi or not q_doi.startswith("10.1101/"):
+                return _not_found_item("bioRxiv / medRxiv"), meta
+            c, close_c = self._client()
             try:
-                found_rxiv = False
-                if norm_doi and norm_doi.startswith("10.1101/"):
-                    for srv in ("biorxiv", "medrxiv"):
-                        r = client.get(f"https://api.biorxiv.org/details/{srv}/{norm_doi}/na/json")
-                        if r.status_code == 200:
-                            col = r.json().get("collection") or []
-                            if col:
-                                found_rxiv = True
-                                is_oa = True
-                                if pub_status == "unknown":
-                                    pub_status = "preprint"
-                                platforms["biorxiv"] = {
+                last_non200: tuple[str | None, str | None] = (None, None)
+                for srv in ("biorxiv", "medrxiv"):
+                    r = c.get(f"https://api.biorxiv.org/details/{srv}/{q_doi}/na/json")
+                    if r.status_code == 200:
+                        col = r.json().get("collection") or []
+                        if col:
+                            meta["is_oa"] = True
+                            meta["pub_status"] = "preprint"
+                            return (
+                                {
                                     "found": True,
                                     "label": "bioRxiv / medRxiv",
-                                    "url": f"https://doi.org/{norm_doi}",
-                                    "record_id": norm_doi,
+                                    "url": f"https://doi.org/{q_doi}",
+                                    "record_id": q_doi,
                                     "status": srv,
                                     "citations": None,
                                     "error": None,
-                                }
-                                break
-                if not found_rxiv:
-                    platforms["biorxiv"] = {"found": False, "label": "bioRxiv / medRxiv"}
+                                },
+                                meta,
+                            )
+                    else:
+                        last_non200 = _classify_http_non200(r.status_code)
+                return _not_found_item("bioRxiv / medRxiv", status=last_non200[0], error=last_non200[1]), meta
+            except httpx.TimeoutException:
+                return _timeout_item("bioRxiv / medRxiv"), meta
             except Exception as exc:
-                platforms["biorxiv"] = {"found": False, "label": "bioRxiv / medRxiv", "error": str(exc)}
+                return _not_found_item("bioRxiv / medRxiv", error=str(exc)), meta
+            finally:
+                if close_c:
+                    c.close()
 
-            # 6) Europe PMC / PubMed
+        def _check_europe_pmc(q_doi: str | None, q_title: str) -> tuple[dict[str, Any], dict[str, Any]]:
+            meta: dict[str, Any] = {}
+            c, close_c = self._client()
             try:
-                q_str = f'DOI:"{norm_doi}"' if norm_doi else f'TITLE:"{resolved_title}"'
-                r = client.get(
+                q_str = f'DOI:"{q_doi}"' if q_doi else f'TITLE:"{q_title}"'
+                r = c.get(
                     "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
-                    params={"query": q_str, "format": "json", "pageSize": 1},
+                    params={"query": q_str, "format": "json", "pageSize": 1 if q_doi else 5},
                 )
                 if r.status_code == 200:
                     hits = ((r.json().get("resultList") or {}).get("result")) or []
-                    if hits:
-                        h = hits[0]
+                    for h in hits:
+                        if not q_doi and not _titles_match(q_title, h.get("title")):
+                            continue
                         pmid = h.get("pmid")
                         pmcid = h.get("pmcid")
                         epmc_url = (
@@ -837,88 +1006,148 @@ class PublishingService:
                             if pmcid
                             else (f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/" if pmid else None)
                         )
-                        if pub_status == "unknown":
-                            pub_status = "published_journal"
-                        platforms["europe_pmc"] = {
-                            "found": True,
-                            "label": "Europe PMC / PubMed",
-                            "url": epmc_url,
-                            "record_id": str(pmcid or pmid or h.get("id") or ""),
-                            "status": "indexed",
-                            "citations": int(h.get("citedByCount") or 0),
-                            "error": None,
-                        }
-                    else:
-                        platforms["europe_pmc"] = {"found": False, "label": "Europe PMC / PubMed"}
-                else:
-                    platforms["europe_pmc"] = {"found": False, "label": "Europe PMC / PubMed"}
+                        meta["pub_status"] = "published_journal"
+                        return (
+                            {
+                                "found": True,
+                                "label": "Europe PMC / PubMed",
+                                "url": epmc_url,
+                                "record_id": str(pmcid or pmid or h.get("id") or ""),
+                                "status": "indexed",
+                                "citations": int(h.get("citedByCount") or 0),
+                                "error": None,
+                            },
+                            meta,
+                        )
+                    return _not_found_item("Europe PMC / PubMed"), meta
+                st, err = _classify_http_non200(r.status_code)
+                return _not_found_item("Europe PMC / PubMed", status=st, error=err), meta
+            except httpx.TimeoutException:
+                return _timeout_item("Europe PMC / PubMed"), meta
             except Exception as exc:
-                platforms["europe_pmc"] = {"found": False, "label": "Europe PMC / PubMed", "error": str(exc)}
+                return _not_found_item("Europe PMC / PubMed", error=str(exc)), meta
+            finally:
+                if close_c:
+                    c.close()
 
-            # 7) Zenodo
+        def _check_zenodo(q_doi: str | None, q_title: str) -> tuple[dict[str, Any], dict[str, Any]]:
+            meta: dict[str, Any] = {}
+            c, close_c = self._client()
             try:
-                q_str = f'doi:"{norm_doi}"' if norm_doi else resolved_title
-                r = client.get(
+                q_str = f'doi:"{q_doi}"' if q_doi else q_title
+                r = c.get(
                     "https://zenodo.org/api/records",
-                    params={"q": q_str, "size": 1},
+                    params={"q": q_str, "size": 1 if q_doi else 5},
                 )
                 if r.status_code == 200:
                     hits = ((r.json().get("hits") or {}).get("hits")) or []
-                    if hits:
-                        z = hits[0]
+                    for z in hits:
+                        z_meta = z.get("metadata") or {}
+                        if not q_doi and not _titles_match(q_title, z_meta.get("title")):
+                            continue
                         z_links = z.get("links") or {}
-                        is_oa = True
-                        oa_url = oa_url or z_links.get("self_html") or z_links.get("html")
-                        if pub_status == "unknown":
-                            pub_status = "repository"
-                        platforms["zenodo"] = {
-                            "found": True,
-                            "label": "Zenodo",
-                            "url": z_links.get("self_html") or z_links.get("html"),
-                            "record_id": str(z.get("id") or ""),
-                            "status": "archived",
-                            "citations": None,
-                            "error": None,
-                        }
-                    else:
-                        platforms["zenodo"] = {"found": False, "label": "Zenodo"}
-                else:
-                    platforms["zenodo"] = {"found": False, "label": "Zenodo"}
+                        meta["is_oa"] = True
+                        if z_links.get("self_html") or z_links.get("html"):
+                            meta["oa_url"] = z_links.get("self_html") or z_links.get("html")
+                        meta["pub_status"] = "repository"
+                        return (
+                            {
+                                "found": True,
+                                "label": "Zenodo",
+                                "url": z_links.get("self_html") or z_links.get("html"),
+                                "record_id": str(z.get("id") or ""),
+                                "status": "archived",
+                                "citations": None,
+                                "error": None,
+                            },
+                            meta,
+                        )
+                    return _not_found_item("Zenodo"), meta
+                st, err = _classify_http_non200(r.status_code)
+                return _not_found_item("Zenodo", status=st, error=err), meta
+            except httpx.TimeoutException:
+                return _timeout_item("Zenodo"), meta
             except Exception as exc:
-                platforms["zenodo"] = {"found": False, "label": "Zenodo", "error": str(exc)}
+                return _not_found_item("Zenodo", error=str(exc)), meta
+            finally:
+                if close_c:
+                    c.close()
 
-            # 8) Unpaywall OA Check
+        def _check_unpaywall(q_doi: str | None) -> tuple[dict[str, Any], dict[str, Any]]:
+            meta: dict[str, Any] = {}
+            if not q_doi:
+                return _not_found_item("Unpaywall OA", status="doi_required"), meta
+            c, close_c = self._client()
             try:
-                if norm_doi:
-                    r = client.get(
-                        f"https://api.unpaywall.org/v2/{urllib.parse.quote(norm_doi, safe='')}",
-                        params={"email": "research@academic-ide.app"},
-                    )
-                    if r.status_code == 200:
-                        u = r.json()
-                        best_oa = u.get("best_oa_location") or {}
-                        u_is_oa = bool(u.get("is_oa"))
-                        if u_is_oa:
-                            is_oa = True
-                            oa_url = oa_url or best_oa.get("url_for_pdf") or best_oa.get("url")
-                        platforms["unpaywall"] = {
+                r = c.get(
+                    f"https://api.unpaywall.org/v2/{urllib.parse.quote(q_doi, safe='')}",
+                    params={"email": "research@academic-ide.app"},
+                )
+                if r.status_code == 200:
+                    u = r.json()
+                    best_oa = u.get("best_oa_location") or {}
+                    u_is_oa = bool(u.get("is_oa"))
+                    if u_is_oa:
+                        meta["is_oa"] = True
+                        if best_oa.get("url_for_pdf") or best_oa.get("url"):
+                            meta["oa_url"] = best_oa.get("url_for_pdf") or best_oa.get("url")
+                    return (
+                        {
                             "found": u_is_oa,
                             "label": "Unpaywall OA",
                             "url": best_oa.get("url_for_pdf") or best_oa.get("url"),
-                            "record_id": norm_doi,
+                            "record_id": q_doi,
                             "status": str(u.get("oa_status") or ("open" if u_is_oa else "closed")),
                             "citations": None,
                             "error": None,
-                        }
-                    else:
-                        platforms["unpaywall"] = {"found": False, "label": "Unpaywall OA"}
-                else:
-                    platforms["unpaywall"] = {"found": False, "label": "Unpaywall OA", "status": "doi_required"}
+                        },
+                        meta,
+                    )
+                st, err = _classify_http_non200(r.status_code)
+                return _not_found_item("Unpaywall OA", status=st, error=err), meta
+            except httpx.TimeoutException:
+                return _timeout_item("Unpaywall OA"), meta
             except Exception as exc:
-                platforms["unpaywall"] = {"found": False, "label": "Unpaywall OA", "error": str(exc)}
-        finally:
-            if should_close:
-                client.close()
+                return _not_found_item("Unpaywall OA", error=str(exc)), meta
+            finally:
+                if close_c:
+                    c.close()
+
+        # Phase 2: Query remaining 6 APIs in parallel using resolved DOI & title
+        phase2 = _run_tasks(
+            {
+                "semantic_scholar": lambda: _check_semantic_scholar(norm_doi, resolved_title),
+                "arxiv": lambda: _check_arxiv(norm_doi, resolved_title),
+                "biorxiv": lambda: _check_biorxiv(norm_doi),
+                "europe_pmc": lambda: _check_europe_pmc(norm_doi, resolved_title),
+                "zenodo": lambda: _check_zenodo(norm_doi, resolved_title),
+                "unpaywall": lambda: _check_unpaywall(norm_doi),
+            }
+        )
+
+        # Merge Phase 2 metadata
+        for key in ("semantic_scholar", "arxiv", "biorxiv", "europe_pmc", "zenodo", "unpaywall"):
+            _, p_meta = phase2[key]
+            citation_count = max(citation_count, int(p_meta.get("citations") or 0))
+            if p_meta.get("is_oa"):
+                is_oa = True
+            if not oa_url and p_meta.get("oa_url"):
+                oa_url = str(p_meta["oa_url"])
+            if not resolved_venue and p_meta.get("venue"):
+                resolved_venue = str(p_meta["venue"])
+            if pub_status == "unknown" and p_meta.get("pub_status"):
+                pub_status = p_meta["pub_status"]
+
+        platforms: dict[str, dict[str, Any]] = {
+            "crossref": cr_item,
+            "openalex": oa_item,
+            "semantic_scholar": phase2["semantic_scholar"][0],
+            "arxiv": phase2["arxiv"][0],
+            "biorxiv": phase2["biorxiv"][0],
+            "europe_pmc": phase2["europe_pmc"][0],
+            "zenodo": phase2["zenodo"][0],
+            "unpaywall": phase2["unpaywall"][0],
+        }
 
         external_links = build_manual_verification_links(resolved_title, norm_doi)
         now = utc_now_iso()

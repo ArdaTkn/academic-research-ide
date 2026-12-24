@@ -490,29 +490,51 @@ export function PublishingHubTab() {
 
                   {/* Platform Status Chips */}
                   <div className="flex flex-wrap gap-1.5">
-                    {Object.entries(pub.platforms).map(([key, item]) => (
-                      <a
-                        key={key}
-                        href={item.url ?? undefined}
-                        target={item.url ? "_blank" : undefined}
-                        rel="noreferrer"
-                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-                          item.found
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                            : "border-[#e1d6c3] bg-white text-[#7a6b59]"
-                        }`}
-                      >
-                        {item.found ? (
-                          <CheckCircle2 className="h-3 w-3" />
-                        ) : (
-                          <XCircle className="h-3 w-3 opacity-60" />
-                        )}
-                        <span>{item.label}</span>
-                        {item.citations !== null && item.citations !== undefined && (
-                          <span className="font-mono text-[10px]">({item.citations})</span>
-                        )}
-                      </a>
-                    ))}
+                    {Object.entries(pub.platforms).map(([key, item]) => {
+                      const isRateLimited = !item.found && item.status === "rate_limited";
+                      const isTimeout = !item.found && item.status === "timeout";
+                      const isUnavailable = !item.found && item.status === "unavailable";
+                      const isWarning =
+                        !item.found && (isRateLimited || isTimeout || isUnavailable || Boolean(item.error));
+                      const statusNote = isRateLimited
+                        ? t("publishing.status.rateLimited")
+                        : isTimeout
+                          ? t("publishing.status.timeout")
+                          : isUnavailable
+                            ? t("publishing.status.unavailable")
+                            : null;
+                      return (
+                        <a
+                          key={key}
+                          href={item.url ?? undefined}
+                          target={item.url ? "_blank" : undefined}
+                          rel="noreferrer"
+                          title={item.error ?? item.status ?? undefined}
+                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                            item.found
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                              : isWarning
+                                ? "border-amber-200 bg-amber-50 text-amber-800"
+                                : "border-[#e1d6c3] bg-white text-[#7a6b59]"
+                          }`}
+                        >
+                          {item.found ? (
+                            <CheckCircle2 className="h-3 w-3" />
+                          ) : isWarning ? (
+                            <AlertCircle className="h-3 w-3 text-amber-700" />
+                          ) : (
+                            <XCircle className="h-3 w-3 opacity-60" />
+                          )}
+                          <span>{item.label}</span>
+                          {item.citations !== null && item.citations !== undefined && (
+                            <span className="font-mono text-[10px]">({item.citations})</span>
+                          )}
+                          {statusNote && (
+                            <span className="text-[10px] opacity-90">· {statusNote}</span>
+                          )}
+                        </a>
+                      );
+                    })}
                   </div>
 
                   {/* Manual verification links (closed platforms) */}

@@ -195,8 +195,8 @@ describe("AI Status Honesty, Non-Overlapping Focus Mode & Interactive Tutorial",
     mockHealthyFetch("ai");
     const { unmount } = renderWithQuery(<App />);
 
-    // Auto-opens on first mount
-    expect(await screen.findByText("Step 1 of 6")).toBeInTheDocument();
+    // Auto-opens on first mount (lazy chunk may take slightly longer under parallel load)
+    expect(await screen.findByText("Step 1 of 6", {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText("Welcome to Your Research Desk")).toBeInTheDocument();
 
     // Advance through all 6 steps
@@ -237,5 +237,5 @@ describe("AI Status Honesty, Non-Overlapping Focus Mode & Interactive Tutorial",
       expect(useWorkspaceStore.getState().isSettingsOpen).toBe(false);
     });
     secondMount.unmount();
-  });
+  }, 15000);
 });

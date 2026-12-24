@@ -123,7 +123,7 @@ def _make_mock_publishing_client() -> httpx.Client:
             xml = (
                 '<?xml version="1.0" encoding="UTF-8"?>'
                 '<feed xmlns="http://www.w3.org/2005/Atom">'
-                "<entry><id>http://arxiv.org/abs/2401.12345v1</id><title>Autonomy</title></entry>"
+                "<entry><id>http://arxiv.org/abs/2401.12345v1</id><title>Autonomy in Remote Work</title></entry>"
                 "</feed>"
             )
             return httpx.Response(200, text=xml, headers={"content-type": "application/atom+xml"})
@@ -397,3 +397,131 @@ def test_spa_runtime_config_injection_excludes_secrets(tmp_path: Path) -> None:
 
         missing_api = client.get("/api/v1/does-not-exist")
         assert missing_api.status_code == 404
+
+
+def test_publishing_check_rejects_false_positives_and_reports_rate_limit_timeout(tmp_path: Path) -> None:
+    def strict_handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if "api.crossref.org/works/10.1038" in url:
+            return httpx.Response(
+                200,
+                json={
+                    "message": {
+                        "title": ["Deep learning"],
+                        "type": "journal-article",
+                        "container-title": ["Nature"],
+                        "issued": {"date-parts": [[2015, 5]]},
+                        "is-referenced-by-count": 90000,
+                    }
+                },
+            )
+        if "api.crossref.org/works?" in url:
+            return httpx.Response(
+                200,
+                json={
+                    "message": {
+                        "items": [
+                            {"DOI": "10.65215/bogus", "title": ["Unrelated Survey About Attention"]},
+                        ]
+                    }
+                },
+            )
+        if "api.openalex.org/works/https://doi.org/" in url:
+            return httpx.Response(
+                200,
+                json={
+                    "id": "https://openalex.org/W1",
+                    "title": "Deep learning",
+                    "publication_year": 2015,
+                    "cited_by_count": 100000,
+                    "type": "article",
+                    "open_access": {"is_oa": False},
+                    "primary_location": {"source": {"type": "journal", "display_name": "Nature"}},
+                },
+            )
+        if "api.openalex.org/works?" in url:
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": "https://openalex.org/W2",
+                            "title": "Attention Is All You Need",
+                            "publication_year": 2017,
+                            "cited_by_count": 130000,
+                            "type": "article",
+                            "open_access": {"is_oa": True, "oa_url": "https://arxiv.org/pdf/1706.03762"},
+                        }
+                    ]
+                },
+            )
+        if "api.semanticscholar.org" in url:
+            return httpx.Response(429, json={"message": "Too Many Requests"})
+        if "export.arxiv.org/api/query" in url:
+            if "Deep+learning" in url or "Deep%20learning" in url:
+                xml = (
+                    '<?xml version="1.0" encoding="UTF-8"?>'
+                    '<feed xmlns="http://www.w3.org/2005/Atom">'
+                    "<entry><id>http://arxiv.org/abs/1807.07987v2</id>"
+                    "<title>Deep learning for medical imaging 2018</title></entry>"
+                    "</feed>"
+                )
+            else:
+                xml = (
+                    '<?xml version="1.0" encoding="UTF-8"?>'
+                    '<feed xmlns="http://www.w3.org/2005/Atom">'
+                    "<entry><id>http://arxiv.org/abs/1706.03762v7</id>"
+                    "<title>Attention Is All You Need</title></entry>"
+                    "</feed>"
+                )
+            return httpx.Response(200, text=xml, headers={"content-type": "application/atom+xml"})
+        if "zenodo.org/api/records" in url:
+            raise httpx.ReadTimeout("timed out")
+        if "ebi.ac.uk/europepmc" in url:
+            return httpx.Response(200, json={"resultList": {"result": []}})
+        if "api.unpaywall.org/v2/" in url:
+            return httpx.Response(404)
+        return httpx.Response(404)
+
+    mock_http = httpx.Client(transport=httpx.MockTransport(strict_handler))
+    settings = WebSettings(
+        sqlite_path=tmp_path / "strict_pub.db",
+        local_storage_dir=tmp_path / "pdfs",
+        auth_mode="dev",
+    )
+    app = create_app(
+        settings=settings,
+        db=SQLiteDatabase(settings.sqlite_path),
+        storage=LocalPdfStorage(settings.local_storage_dir),
+        publishing_http_client=mock_http,
+    )
+    with TestClient(app) as client:
+        # Case 1: Short title "Deep learning" must reject unrelated arXiv paper; S2=rate_limited; Zenodo=timeout
+        r1 = client.post(
+            "/api/v1/publishing/check",
+            json={"doi": "10.1038/nature14539", "save_to_tracker": False},
+        )
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["platforms"]["crossref"]["found"] is True
+        assert d1["platforms"]["arxiv"]["found"] is False
+        assert d1["platforms"]["semantic_scholar"]["found"] is False
+        assert d1["platforms"]["semantic_scholar"]["status"] == "rate_limited"
+        assert d1["platforms"]["semantic_scholar"]["error"]
+        assert d1["platforms"]["zenodo"]["found"] is False
+        assert d1["platforms"]["zenodo"]["status"] == "timeout"
+        assert d1["platforms"]["zenodo"]["error"]
+
+        # Case 2: Title search rejects bogus CrossRef DOI while keeping exact OpenAlex & arXiv matches
+        r2 = client.post(
+            "/api/v1/publishing/check",
+            json={"title": "Attention Is All You Need", "save_to_tracker": False},
+        )
+        assert r2.status_code == 200
+        d2 = r2.json()
+        assert d2["doi"] is None
+        assert d2["platforms"]["crossref"]["found"] is False
+        assert d2["platforms"]["openalex"]["found"] is True
+        assert d2["platforms"]["arxiv"]["found"] is True
+
+    mock_http.close()
