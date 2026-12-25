@@ -538,7 +538,7 @@ class ScaleMatrixResponse(ContractModel):
 
 class AuditParagraphRequest(ContractModel):
     paragraph_index: int = Field(ge=0)
-    paragraph_text: str = Field(min_length=1)
+    paragraph_text: str = Field(min_length=1, max_length=50_000)
     style_profile_id: str | None = None
     force_refresh: bool = False
     mode: Literal["fast", "deep"] = "fast"
@@ -546,9 +546,9 @@ class AuditParagraphRequest(ContractModel):
 
 
 class StyleExtractRequest(ContractModel):
-    name: str = Field(min_length=1)
+    name: str = Field(min_length=1, max_length=120)
     file_paths: list[str] = Field(default_factory=list)
-    raw_texts: list[str] = Field(default_factory=list)
+    raw_texts: list[str] = Field(default_factory=list, max_length=10)
     set_active: bool = True
     locale: Literal["en", "tr"] | None = None
 
@@ -670,15 +670,15 @@ class MethodCountItem(ContractModel):
 
 
 class DraftCreateRequest(ContractModel):
-    title: str = Field(min_length=1)
-    content_markdown: str = ""
+    title: str = Field(min_length=1, max_length=300)
+    content_markdown: str = Field(default="", max_length=500_000)
     style_profile_id: str | None = None
     project_id: str | None = None
 
 
 class DraftUpdateRequest(ContractModel):
-    title: str | None = None
-    content_markdown: str | None = None
+    title: str | None = Field(default=None, max_length=300)
+    content_markdown: str | None = Field(default=None, max_length=500_000)
     style_profile_id: str | None = None
     project_id: str | None = None
 
@@ -743,7 +743,7 @@ class CitationImportResult(ContractModel):
 
 
 class CitationImportRequest(ContractModel):
-    content: str = Field(min_length=1)
+    content: str = Field(min_length=1, max_length=2_000_000)
     format: Literal["bibtex", "ris"] | None = None
     ingest_linked_pdfs: bool = False
     project_id: str | None = None
@@ -914,7 +914,7 @@ class DoiLookupResponse(ContractModel):
 
 class ChatHistoryTurn(ContractModel):
     role: Literal["user", "assistant"]
-    content: str
+    content: str = Field(max_length=8_000)
 
 
 class QAAskRequest(ContractModel):
@@ -922,7 +922,7 @@ class QAAskRequest(ContractModel):
     project_id: str | None = None
     use_llm: bool = True
     max_sources: int = Field(default=6, ge=1, le=15)
-    history: list[ChatHistoryTurn] = Field(default_factory=list)
+    history: list[ChatHistoryTurn] = Field(default_factory=list, max_length=20)
     locale: Literal["en", "tr"] | None = None
 
 
@@ -950,7 +950,7 @@ class QAAnswerResponse(ContractModel):
 
 
 class RewriteParagraphRequest(ContractModel):
-    paragraph_text: str = Field(min_length=1)
+    paragraph_text: str = Field(min_length=1, max_length=50_000)
     style_profile_id: str | None = None
     goal: Literal["style_match", "academic_tone", "hedging", "concise"] = "style_match"
     use_llm: bool = True
@@ -1138,14 +1138,14 @@ class PaperNote(ContractModel):
 
 class PaperNoteCreateRequest(ContractModel):
     page_number: int = Field(ge=1)
-    note_text: str = Field(min_length=1)
-    quote_text: str | None = None
+    note_text: str = Field(min_length=1, max_length=20_000)
+    quote_text: str | None = Field(default=None, max_length=10_000)
     color: NoteColor = "amber"
 
 
 class PaperNoteUpdateRequest(ContractModel):
-    note_text: str | None = None
-    quote_text: str | None = None
+    note_text: str | None = Field(default=None, max_length=20_000)
+    quote_text: str | None = Field(default=None, max_length=10_000)
     color: NoteColor | None = None
     page_number: int | None = Field(default=None, ge=1)
 
@@ -1291,10 +1291,10 @@ class OrcidPushRequest(ContractModel):
 
 class SubmissionPackageRequest(ContractModel):
     target: SubmissionPackageTarget = "arxiv"
-    title: str = Field(min_length=1)
-    authors: list[str] = Field(default_factory=list)
-    abstract: str = ""
-    keywords: list[str] = Field(default_factory=list)
+    title: str = Field(min_length=1, max_length=300)
+    authors: list[str] = Field(default_factory=list, max_length=50)
+    abstract: str = Field(default="", max_length=20_000)
+    keywords: list[str] = Field(default_factory=list, max_length=50)
     license_id: str = "cc-by-4.0"
     draft_id: str | None = None
     paper_id: str | None = None
@@ -1311,8 +1311,8 @@ HarvestSource = Literal["openalex", "arxiv", "semantic_scholar", "europe_pmc"]
 
 
 class AutopilotHarvestRequest(ContractModel):
-    topic: str = Field(min_length=2)
-    keywords: list[str] = Field(default_factory=list)
+    topic: str = Field(min_length=2, max_length=500)
+    keywords: list[str] = Field(default_factory=list, max_length=30)
     year_from: int | None = Field(default=None, ge=1800, le=2100)
     year_to: int | None = Field(default=None, ge=1800, le=2100)
     sources: list[HarvestSource] = Field(
@@ -1350,7 +1350,7 @@ class AutopilotHarvestResponse(ContractModel):
 
 
 class AutopilotImportRequest(ContractModel):
-    candidates: list[HarvestCandidate] = Field(min_length=1)
+    candidates: list[HarvestCandidate] = Field(min_length=1, max_length=50)
     project_id: str | None = None
     new_project_name: str | None = None
     download_oa_pdfs: bool = True
@@ -1408,11 +1408,11 @@ class AutopilotSynthesisResponse(ContractModel):
 
 
 class AutopilotDraftRequest(ContractModel):
-    title: str = Field(min_length=2)
+    title: str = Field(min_length=2, max_length=300)
     project_id: str | None = None
-    research_question: str = ""
-    study_design: str = ""
-    empirical_findings_notes: str = ""
+    research_question: str = Field(default="", max_length=4_000)
+    study_design: str = Field(default="", max_length=4_000)
+    empirical_findings_notes: str = Field(default="", max_length=50_000)
     citation_style: CitationStyle = "apa7"
     save_as_draft: bool = True
     use_llm: bool = True
@@ -1460,9 +1460,9 @@ class JournalMatchResponse(ContractModel):
 
 class PreReviewRequest(ContractModel):
     draft_id: str | None = None
-    title: str = ""
-    content_markdown: str = ""
-    target_journal: str = ""
+    title: str = Field(default="", max_length=300)
+    content_markdown: str = Field(default="", max_length=500_000)
+    target_journal: str = Field(default="", max_length=300)
     authors: list[str] = Field(default_factory=list)
     use_llm: bool = True
     locale: Literal["en", "tr"] | None = None

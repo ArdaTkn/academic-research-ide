@@ -55,6 +55,7 @@ export function SettingsModal() {
   const [provider, setProvider] = useState<CloudProviderId>("gemini");
   const [model, setModel] = useState<string>(CLOUD_PROVIDERS.gemini.defaultModel);
   const [apiKey, setApiKey] = useState<string>("");
+  const [sessionOnlyKey, setSessionOnlyKey] = useState<boolean>(false);
   const [embeddingProvider, setEmbeddingProvider] = useState<"local_hash" | "openai_compatible">(
     "local_hash",
   );
@@ -84,6 +85,7 @@ export function SettingsModal() {
     setProvider(byok.provider);
     setModel(byok.model);
     setApiKey(byok.apiKey);
+    setSessionOnlyKey(byok.sessionOnlyKey ?? false);
     setEmbeddingProvider(byok.embeddingProvider);
     setTestResult(null);
     setSaveNotice(null);
@@ -129,6 +131,7 @@ export function SettingsModal() {
         model: resolvedModel,
         apiKey: apiKey.trim(),
         embeddingProvider,
+        sessionOnlyKey,
       });
       return apiClient.patchConfig({
         ai_mode: aiMode,
@@ -156,6 +159,7 @@ export function SettingsModal() {
         model: resolvedModel,
         apiKey: apiKey.trim(),
         embeddingProvider,
+        sessionOnlyKey,
       });
       return apiClient.testConfigConnection({
         llm_provider: provider,
@@ -411,6 +415,18 @@ export function SettingsModal() {
                       {t("settings.clearKeyBtn")}
                     </button>
                   </div>
+                  <label className="flex items-start gap-2 pt-1 text-[11px] text-[#5c4f3f]">
+                    <input
+                      type="checkbox"
+                      checked={sessionOnlyKey}
+                      onChange={(e) => setSessionOnlyKey(e.target.checked)}
+                      className="mt-0.5 rounded border-[#cbbba1] text-[#935711] focus:ring-[#935711]"
+                    />
+                    <span>
+                      <span className="font-medium text-[#3b3024]">{t("byok.sessionOnlyLabel")}</span>
+                      <span className="block text-[#6b5d4d]">{t("byok.sessionOnlyHint")}</span>
+                    </span>
+                  </label>
                 </div>
 
                 {/* Test Connection */}

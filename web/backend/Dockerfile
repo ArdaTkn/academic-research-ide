@@ -22,9 +22,13 @@ RUN uv sync --no-dev --no-install-project || uv pip install --system .
 
 COPY app ./app
 
-RUN mkdir -p /tmp/pdfs
+RUN useradd --create-home --shell /bin/sh appuser \
+    && mkdir -p /tmp/pdfs \
+    && chown -R appuser:appuser /app /tmp/pdfs
 
 ENV PATH="/app/.venv/bin:$PATH"
+
+USER appuser
 
 EXPOSE 8000
 

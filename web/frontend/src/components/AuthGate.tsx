@@ -69,7 +69,7 @@ export function AuthGate({ children }: AuthGateProps) {
     setErrorMsg(null);
     setInfoMsg(null);
     const trimmedEmail = email.trim();
-    if (!trimmedEmail || password.length < 6) {
+    if (!trimmedEmail || password.length < 8) {
       setErrorMsg(t("auth.validationError"));
       return;
     }
@@ -201,7 +201,7 @@ export function AuthGate({ children }: AuthGateProps) {
               <input
                 type="password"
                 required
-                minLength={6}
+                minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"

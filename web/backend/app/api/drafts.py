@@ -17,6 +17,7 @@ from app.api.deps import (
 from app.core.byok import RequestBYOKContext, require_ai_key
 from app.core.errors import BadRequestError
 from app.core.i18n import Locale, t
+from app.core.security import sanitize_download_filename
 from app.db.repository import WebResearchRepository
 from app.models.schemas import (
     AuditFinding,
@@ -43,6 +44,7 @@ from app.services.style_service import StyleService
 router = APIRouter(tags=["drafts"])
 
 _MAX_STYLE_FILE_BYTES = 5 * 1024 * 1024
+_MAX_STYLE_FILES = 5
 
 
 @router.get("/style-profiles", response_model=list[StyleProfile])
@@ -69,7 +71,7 @@ async def extract_style_profile(
         set_active = str(form.get("set_active", "true")).strip().lower() not in ("0", "false", "no")
         req_locale = str(form.get("locale") or "").strip() or None
         uploaded_files: list[tuple[str, bytes]] = []
-        for item in form.getlist("files"):
+        for item in form.getlist("files")[:_MAX_STYLE_FILES]:
             if hasattr(item, "read"):
                 upload: UploadFile = item  # type: ignore[assignment]
                 data = await upload.read(_MAX_STYLE_FILE_BYTES + 1)
@@ -225,8 +227,9 @@ def export_draft_manuscript(
         media_type = "application/zip"
         content = bundle
 
+    safe_filename = sanitize_download_filename(filename, fallback="manuscript")
     return Response(
         content=content,
         media_type=media_type,
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": f'attachment; filename="{safe_filename}"'},
     )

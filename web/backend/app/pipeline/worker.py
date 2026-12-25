@@ -3,11 +3,13 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
+import logging
 from collections.abc import AsyncIterator
 from pathlib import Path
 
 from app.core.errors import AppError, NotFoundError
 from app.core.i18n import Locale, t
+from app.core.security import redact_secrets, sanitize_error_details
 from app.db.database import DatabaseAdapter
 from app.db.repository import WebResearchRepository, utc_now_iso
 from app.db.storage import PdfStorage
@@ -284,12 +286,19 @@ class WebIngestionManager:
 
         except Exception as exc:
             if isinstance(exc, AppError):
-                err_payload = {"error_code": exc.error_code, "message": exc.message, "details": exc.details}
+                err_payload = {
+                    "error_code": exc.error_code,
+                    "message": redact_secrets(exc.message),
+                    "details": sanitize_error_details(exc.details, is_prod=True),
+                }
             else:
+                logging.getLogger("app.worker").exception(
+                    "Unexpected ingestion failure (job_id=%s, paper_id=%s)", job_id, paper_id
+                )
                 err_payload = {
                     "error_code": "INGESTION_UNEXPECTED_ERROR",
-                    "message": str(exc),
-                    "details": {"exception_type": type(exc).__name__},
+                    "message": "Unexpected error while processing PDF.",
+                    "details": {},
                 }
             error_json = json.dumps(err_payload, ensure_ascii=False)
             if paper_id is not None:

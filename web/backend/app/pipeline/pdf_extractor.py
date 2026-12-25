@@ -18,6 +18,10 @@ from app.models.schemas import (
 )
 
 
+MAX_PDF_PAGES = 250
+MAX_CHARS_PER_PAGE = 50_000
+
+
 @dataclass(slots=True)
 class ExtractedPage:
     page_number: int
@@ -142,11 +146,17 @@ def extract_pdf_bytes(
                 message="PDF contains zero pages.",
                 details={"filename": safe_name},
             )
+        if page_count > MAX_PDF_PAGES:
+            raise PDFExtractionError(
+                error_code="PDF_TOO_MANY_PAGES",
+                message=f"PDF exceeds maximum supported page count ({MAX_PDF_PAGES}).",
+                details={"filename": safe_name, "page_count": page_count, "max_pages": MAX_PDF_PAGES},
+            )
 
         fitz_texts: list[str] = []
         for idx in range(page_count):
             page = fitz_doc.load_page(idx)
-            fitz_texts.append(page.get_text("text") or "")
+            fitz_texts.append((page.get_text("text") or "")[:MAX_CHARS_PER_PAGE])
     finally:
         fitz_doc.close()
 
@@ -173,6 +183,7 @@ def extract_pdf_bytes(
                 combined = primary_text
                 if table_block:
                     combined = f"{primary_text}\n\n{table_block}".strip()
+                combined = combined[:MAX_CHARS_PER_PAGE]
 
                 pages.append(
                     ExtractedPage(

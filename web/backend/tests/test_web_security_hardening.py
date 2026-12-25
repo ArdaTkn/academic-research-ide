@@ -200,3 +200,164 @@ def test_fail_stale_jobs_on_startup(tmp_path: Path) -> None:
     assert updated_count == 1
     assert repo.get_job(job.id).status.value == "failed"
     db.close()
+
+
+def test_prod_disables_openapi_and_redacts_secrets(tmp_path: Path) -> None:
+    from app.core.errors import AppError
+    from app.core.security import redact_secrets
+
+    secret = "test-super-secret-jwt-key-with-at-least-32-bytes"
+    settings = WebSettings(
+        app_env="production",
+        auth_mode="supabase",
+        supabase_jwt_secret=secret,
+        sqlite_path=tmp_path / "openapi.db",
+        local_storage_dir=tmp_path / "pdfs",
+    )
+    app = create_app(settings=settings, embedder=LocalHashEmbedder(dim=384))
+
+    @app.get("/api/v1/_leak")
+    def leak() -> dict[str, str]:
+        raise AppError(
+            status_code=503,
+            error_code="SERVICE_UNAVAILABLE",
+            message="Failed with Bearer eyJhbGciOi.abc.def and sk-1234567890abcdef",
+            details={
+                "error": "raw internal error",
+                "url": "https://internal.service.local/secret",
+                "base_url": "https://internal.base.local",
+                "storage_key": "papers/u1/p1.pdf",
+                "safe_hint": "contact admin",
+            },
+        )
+
+    with TestClient(app) as client:
+        for path in ("/docs", "/redoc", "/openapi.json"):
+            assert client.get(path).status_code == 404
+
+        r = client.get("/api/v1/_leak")
+        assert r.status_code == 503
+        body = r.json()
+        assert "raw internal error" not in r.text
+        assert "internal.service.local" not in r.text
+        assert "internal.base.local" not in r.text
+        assert "papers/u1/p1.pdf" not in r.text
+        assert body["details"] == {"safe_hint": "contact admin"}
+
+    masked = redact_secrets(
+        "Authorization: Bearer abc.def.ghi sk-1234567890abcdef "
+        "AIzaSyABCDEFGHIJKLMNOPQRSTUV vercel_blob_rw_secret123 "
+        "postgresql://user:superpass@db.example.com:5432/postgres?token=xyz"
+    )
+    assert "abc.def.ghi" not in masked
+    assert "sk-1234567890abcdef" not in masked
+    assert "AIzaSyABCDEFGHIJKLMNOPQRSTUV" not in masked
+    assert "vercel_blob_rw_secret123" not in masked
+    assert "superpass" not in masked
+    assert "token=xyz" not in masked
+
+
+def test_latex_injection_prevention_and_export_filename(tmp_path: Path) -> None:
+    from app.services.citation_service import CitationService
+    from app.services.export_service import ExportService
+
+    db = SQLiteDatabase(tmp_path / "latex.db")
+    db.initialize()
+    repo = WebResearchRepository(db, "u-latex")
+    draft = repo.create_draft(
+        title='Evil "../../title"\r\n^~',
+        content_markdown=r"Claim [@bad}\write18{id}\cite{x] with caret ^ and tilde ~.",
+    )
+    repo.upsert_external_reference(
+        citation_key="smith2024",
+        entry_type="article",
+        title="Line1\n\\write18{pwned}",
+        authors=["Smith, Alice"],
+        year=2024,
+        journal="J Test",
+        doi=None,
+        url=None,
+        source_format="manual",
+        raw_entry=None,
+        matched_paper_id=None,
+    )
+    draft_with_bib = repo.create_draft(
+        title="Bib Comment Test",
+        content_markdown="See [@smith2024].",
+    )
+    svc = ExportService(repo, CitationService(repo))
+    tex, _ = svc.export_latex(draft.id)
+    assert r"\write18" not in tex
+    assert r"\textasciicircum{}" in tex
+    assert r"\textasciitilde{}" in tex
+
+    tex_bib, _ = svc.export_latex(draft_with_bib.id)
+    for line in tex_bib.splitlines():
+        if "pwned" in line:
+            assert line.startswith("% ")
+    db.close()
+
+    settings = WebSettings(
+        app_env="development",
+        auth_mode="dev",
+        sqlite_path=tmp_path / "exp.db",
+        local_storage_dir=tmp_path / "pdfs",
+    )
+    app = create_app(settings=settings, embedder=LocalHashEmbedder(dim=384))
+    headers = {"X-Dev-User-Id": "u-exp"}
+    with TestClient(app) as client:
+        d = client.post(
+            "/api/v1/drafts",
+            headers=headers,
+            json={"title": '../../evil"name', "content_markdown": "hello"},
+        )
+        assert d.status_code == 201
+        exp = client.get(f"/api/v1/drafts/{d.json()['id']}/export?format=latex", headers=headers)
+        assert exp.status_code == 200
+        disp = exp.headers["content-disposition"]
+        assert ".." not in disp
+        assert "\n" not in disp and "\r" not in disp
+        assert disp.startswith('attachment; filename="')
+
+
+def test_pdf_page_limit_and_schema_bounds(tmp_path: Path) -> None:
+    import pymupdf
+    from app.core.errors import PDFExtractionError
+    from app.pipeline.pdf_extractor import MAX_PDF_PAGES, extract_pdf_bytes
+
+    pdf = pymupdf.open()
+    for _ in range(MAX_PDF_PAGES + 1):
+        pdf.new_page(width=100, height=100)
+    big_pdf_bytes = pdf.tobytes()
+    pdf.close()
+
+    with pytest.raises(PDFExtractionError) as exc_info:
+        extract_pdf_bytes(big_pdf_bytes, "bomb.pdf")
+    assert exc_info.value.error_code == "PDF_TOO_MANY_PAGES"
+
+    settings = WebSettings(
+        app_env="development",
+        auth_mode="dev",
+        sqlite_path=tmp_path / "bounds.db",
+        local_storage_dir=tmp_path / "pdfs",
+    )
+    app = create_app(settings=settings, embedder=LocalHashEmbedder(dim=384))
+    headers = {"X-Dev-User-Id": "u-bounds"}
+    with TestClient(app) as client:
+        big_draft = client.post(
+            "/api/v1/drafts",
+            headers=headers,
+            json={"title": "Too Big", "content_markdown": "a" * 500_001},
+        )
+        assert big_draft.status_code == 422
+
+        too_many_candidates = [
+            {"candidate_id": f"c{i}", "title": f"Paper {i}", "source": "openalex"}
+            for i in range(51)
+        ]
+        big_import = client.post(
+            "/api/v1/autopilot/import",
+            headers=headers,
+            json={"candidates": too_many_candidates},
+        )
+        assert big_import.status_code == 422

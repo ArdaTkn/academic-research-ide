@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.core.i18n import Locale, resolve_locale, t
+from app.core.security import redact_secrets, sanitize_error_details
 from app.models.schemas import ApiError
 
 
@@ -210,10 +211,12 @@ def register_exception_handlers(app: FastAPI) -> None:
         locale = _get_request_locale(request)
         i18n_key = _ERROR_CODE_I18N_KEYS.get(exc.error_code)
         message = t(locale, i18n_key) if i18n_key else exc.message
+        settings = getattr(request.app.state, "settings", None)
+        is_prod = getattr(settings, "app_env", "development") == "production"
         payload = ApiError(
             error_code=exc.error_code,
-            message=message,
-            details=exc.details,
+            message=redact_secrets(message),
+            details=sanitize_error_details(exc.details, is_prod=is_prod),
             request_id=_get_request_id(request),
         )
         return JSONResponse(status_code=exc.status_code, content=payload.model_dump())

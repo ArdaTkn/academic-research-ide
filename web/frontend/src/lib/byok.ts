@@ -35,6 +35,7 @@ export const CLOUD_PROVIDERS: Record<CloudProviderId, CloudProviderMeta> = {
 };
 
 export const BYOK_STORAGE_KEY = "academic_research_ide_web.byok";
+export const BYOK_SESSION_KEY = "academic_research_ide_web.byok.session_key";
 export const BYOK_CHANGED_EVENT = "academic-ide:byok-changed";
 
 export interface ByokConfig {
@@ -43,6 +44,7 @@ export interface ByokConfig {
   model: string;
   apiKey: string;
   embeddingProvider: "local_hash" | "openai_compatible";
+  sessionOnlyKey?: boolean;
 }
 
 export const DEFAULT_BYOK_CONFIG: ByokConfig = {
@@ -51,6 +53,7 @@ export const DEFAULT_BYOK_CONFIG: ByokConfig = {
   model: CLOUD_PROVIDERS.gemini.defaultModel,
   apiKey: "",
   embeddingProvider: "local_hash",
+  sessionOnlyKey: false,
 };
 
 export function normalizeCloudProvider(raw: string | null | undefined): CloudProviderId {
@@ -70,6 +73,12 @@ export function loadByokConfig(): ByokConfig {
     if (!raw) return { ...DEFAULT_BYOK_CONFIG };
     const parsed = JSON.parse(raw) as Partial<ByokConfig>;
     const provider = normalizeCloudProvider(parsed.provider);
+    const sessionOnlyKey = parsed.sessionOnlyKey === true;
+    const storedApiKey = sessionOnlyKey
+      ? (window.sessionStorage?.getItem(BYOK_SESSION_KEY) ?? "").trim()
+      : typeof parsed.apiKey === "string"
+        ? parsed.apiKey.trim()
+        : "";
     return {
       aiMode: parsed.aiMode === "library_only" ? "library_only" : "ai",
       provider,
@@ -77,9 +86,10 @@ export function loadByokConfig(): ByokConfig {
         typeof parsed.model === "string" && parsed.model.trim()
           ? parsed.model.trim()
           : CLOUD_PROVIDERS[provider].defaultModel,
-      apiKey: typeof parsed.apiKey === "string" ? parsed.apiKey.trim() : "",
+      apiKey: storedApiKey,
       embeddingProvider:
         parsed.embeddingProvider === "openai_compatible" ? "openai_compatible" : "local_hash",
+      sessionOnlyKey,
     };
   } catch {
     return { ...DEFAULT_BYOK_CONFIG };
@@ -101,10 +111,21 @@ export function saveByokConfig(patch: Partial<ByokConfig>): ByokConfig {
           : current.model,
     apiKey: patch.apiKey !== undefined ? patch.apiKey.trim() : current.apiKey,
     embeddingProvider: patch.embeddingProvider ?? current.embeddingProvider,
+    sessionOnlyKey: patch.sessionOnlyKey ?? current.sessionOnlyKey ?? false,
   };
   if (typeof window !== "undefined") {
     try {
-      window.localStorage?.setItem(BYOK_STORAGE_KEY, JSON.stringify(next));
+      if (next.sessionOnlyKey) {
+        if (next.apiKey) {
+          window.sessionStorage?.setItem(BYOK_SESSION_KEY, next.apiKey);
+        } else {
+          window.sessionStorage?.removeItem(BYOK_SESSION_KEY);
+        }
+        window.localStorage?.setItem(BYOK_STORAGE_KEY, JSON.stringify({ ...next, apiKey: "" }));
+      } else {
+        window.sessionStorage?.removeItem(BYOK_SESSION_KEY);
+        window.localStorage?.setItem(BYOK_STORAGE_KEY, JSON.stringify(next));
+      }
     } catch {
       // Ignore storage quota / private mode failures
     }
@@ -118,6 +139,13 @@ export function saveByokConfig(patch: Partial<ByokConfig>): ByokConfig {
 }
 
 export function clearByokApiKey(): ByokConfig {
+  if (typeof window !== "undefined") {
+    try {
+      window.sessionStorage?.removeItem(BYOK_SESSION_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
   return saveByokConfig({ apiKey: "" });
 }
 

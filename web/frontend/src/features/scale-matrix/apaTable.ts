@@ -14,7 +14,8 @@ function escapeHtml(raw: string): string {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function escapeLatex(raw: string): string {
@@ -24,7 +25,11 @@ function escapeLatex(raw: string): string {
     .replace(/%/g, "\\%")
     .replace(/_/g, "\\_")
     .replace(/#/g, "\\#")
-    .replace(/\$/g, "\\$");
+    .replace(/\$/g, "\\$")
+    .replace(/\{/g, "\\{")
+    .replace(/\}/g, "\\}")
+    .replace(/\^/g, "\\textasciicircum{}")
+    .replace(/~/g, "\\textasciitilde{}");
 }
 
 export function buildApaScaleTableHtml(

@@ -14,6 +14,7 @@ import httpx
 
 from app.core.errors import AppError, BadRequestError as ValidationError
 from app.core.i18n import Locale
+from app.core.security import redact_secrets
 from app.db.repository import WebResearchRepository, utc_now_iso
 from app.db.storage import PdfStorage
 from app.models.schemas import (
@@ -743,7 +744,7 @@ class PublishingService:
             except httpx.TimeoutException:
                 return _timeout_item("CrossRef"), meta
             except Exception as exc:
-                return _not_found_item("CrossRef", error=str(exc)), meta
+                return _not_found_item("CrossRef", error=redact_secrets(str(exc))[:120]), meta
             finally:
                 if close_c:
                     c.close()
@@ -808,7 +809,7 @@ class PublishingService:
             except httpx.TimeoutException:
                 return _timeout_item("OpenAlex"), meta
             except Exception as exc:
-                return _not_found_item("OpenAlex", error=str(exc)), meta
+                return _not_found_item("OpenAlex", error=redact_secrets(str(exc))[:120]), meta
             finally:
                 if close_c:
                     c.close()
@@ -895,7 +896,7 @@ class PublishingService:
             except httpx.TimeoutException:
                 return _timeout_item("Semantic Scholar"), meta
             except Exception as exc:
-                return _not_found_item("Semantic Scholar", error=str(exc)), meta
+                return _not_found_item("Semantic Scholar", error=redact_secrets(str(exc))[:120]), meta
             finally:
                 if close_c:
                     c.close()
@@ -944,7 +945,7 @@ class PublishingService:
             except httpx.TimeoutException:
                 return _timeout_item("arXiv"), meta
             except Exception as exc:
-                return _not_found_item("arXiv", error=str(exc)), meta
+                return _not_found_item("arXiv", error=redact_secrets(str(exc))[:120]), meta
             finally:
                 if close_c:
                     c.close()
@@ -981,7 +982,7 @@ class PublishingService:
             except httpx.TimeoutException:
                 return _timeout_item("bioRxiv / medRxiv"), meta
             except Exception as exc:
-                return _not_found_item("bioRxiv / medRxiv", error=str(exc)), meta
+                return _not_found_item("bioRxiv / medRxiv", error=redact_secrets(str(exc))[:120]), meta
             finally:
                 if close_c:
                     c.close()
@@ -1026,7 +1027,7 @@ class PublishingService:
             except httpx.TimeoutException:
                 return _timeout_item("Europe PMC / PubMed"), meta
             except Exception as exc:
-                return _not_found_item("Europe PMC / PubMed", error=str(exc)), meta
+                return _not_found_item("Europe PMC / PubMed", error=redact_secrets(str(exc))[:120]), meta
             finally:
                 if close_c:
                     c.close()
@@ -1069,7 +1070,7 @@ class PublishingService:
             except httpx.TimeoutException:
                 return _timeout_item("Zenodo"), meta
             except Exception as exc:
-                return _not_found_item("Zenodo", error=str(exc)), meta
+                return _not_found_item("Zenodo", error=redact_secrets(str(exc))[:120]), meta
             finally:
                 if close_c:
                     c.close()
@@ -1109,7 +1110,7 @@ class PublishingService:
             except httpx.TimeoutException:
                 return _timeout_item("Unpaywall OA"), meta
             except Exception as exc:
-                return _not_found_item("Unpaywall OA", error=str(exc)), meta
+                return _not_found_item("Unpaywall OA", error=redact_secrets(str(exc))[:120]), meta
             finally:
                 if close_c:
                     c.close()

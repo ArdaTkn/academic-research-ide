@@ -57,6 +57,7 @@ _DOCX_STYLES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 _INLINE_FORMAT_RE = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*)")
 _CITATION_TOKEN_RE = re.compile(r"\[@([^\]]+)\]")
+_SAFE_CITE_KEY_RE = re.compile(r"[^A-Za-z0-9_.:-]+")
 _BIB_STYLE_MAP = {
     "apa7": "apalike",
     "ieee": "IEEEtran",
@@ -104,9 +105,23 @@ def _docx_paragraph(text: str, *, style: str | None = None, bullet: bool = False
     return f"<w:p>{ppr}{_docx_runs(text)}</w:p>"
 
 
+def _sanitize_latex_cite_key(raw: str) -> str:
+    return _SAFE_CITE_KEY_RE.sub("", raw.strip())
+
+
 def _escape_latex_text(text: str) -> str:
     out = text.replace("\\", r"\textbackslash{}")
-    for ch, rep in (("&", r"\&"), ("%", r"\%"), ("$", r"\$"), ("#", r"\#"), ("_", r"\_"), ("{", r"\{"), ("}", r"\}")):
+    for ch, rep in (
+        ("&", r"\&"),
+        ("%", r"\%"),
+        ("$", r"\$"),
+        ("#", r"\#"),
+        ("_", r"\_"),
+        ("{", r"\{"),
+        ("}", r"\}"),
+        ("^", r"\textasciicircum{}"),
+        ("~", r"\textasciitilde{}"),
+    ):
         out = out.replace(ch, rep)
     return out
 
@@ -123,7 +138,7 @@ def _markdown_inline_to_latex(line: str) -> str:
         pages: list[str] = []
         for part in re.split(r"[;]", inner):
             sp = re.split(r",\s*(?:p{1,2}\.?|s\.)\s*", part.strip(), maxsplit=1)
-            k = sp[0].strip().lstrip("@").strip()
+            k = _sanitize_latex_cite_key(sp[0].strip().lstrip("@"))
             if k:
                 cite_keys.append(k)
             if len(sp) > 1 and sp[1].strip():
@@ -271,10 +286,13 @@ class ExportService:
             ]
         )
         if bib.entries:
+            safe_style = " ".join(str(bib.citation_style).splitlines())
             body_lines.append("")
-            body_lines.append(f"% Formatted {bib.citation_style} reference preview:")
+            body_lines.append(f"% Formatted {safe_style} reference preview:")
             for entry in bib.entries:
-                body_lines.append(f"% [{entry.citation_key}] {entry.formatted_reference}")
+                safe_key = " ".join(str(entry.citation_key).splitlines())
+                safe_ref = " ".join(str(entry.formatted_reference).splitlines())
+                body_lines.append(f"% [{safe_key}] {safe_ref}")
 
         body_lines.append(r"\end{document}")
         tex_content = "\n".join(body_lines) + "\n"

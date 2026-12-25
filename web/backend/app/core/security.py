@@ -17,6 +17,19 @@ from app.models.schemas import ApiError
 
 _FILENAME_SAFE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+_SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"Bearer\s+[A-Za-z0-9._\-+/=]+", re.IGNORECASE), "Bearer [REDACTED]"),
+    (re.compile(r"\bsk-[A-Za-z0-9_-]{10,}"), "sk-[REDACTED]"),
+    (re.compile(r"\bAIza[A-Za-z0-9_-]{20,}"), "AIza[REDACTED]"),
+    (re.compile(r"\bgsk_[A-Za-z0-9_-]{10,}"), "gsk_[REDACTED]"),
+    (re.compile(r"\bvercel_blob_rw_[A-Za-z0-9_-]+"), "vercel_blob_rw_[REDACTED]"),
+    (re.compile(r"\bsb_secret_[A-Za-z0-9_-]+"), "sb_secret_[REDACTED]"),
+    (re.compile(r"(postgres(?:ql)?://)[^@\s]+@", re.IGNORECASE), r"\1[REDACTED]@"),
+    (re.compile(r"((?:api[_-]?key|token|access_token)=)[^&\s]+", re.IGNORECASE), r"\1[REDACTED]"),
+)
+_INTERNAL_ERROR_DETAIL_KEYS = frozenset(
+    {"error", "url", "base_url", "storage_key", "exception_type", "raw_preview", "detail"}
+)
 _logger = logging.getLogger("app.security")
 
 _EXEMPT_RATE_LIMIT_PATHS = frozenset(
@@ -30,8 +43,40 @@ _HEAVY_PREFIXES = (
     "/api/v1/publishing/sync",
     "/api/v1/autopilot/harvest",
     "/api/v1/autopilot/import",
+    "/api/v1/autopilot/synthesize",
+    "/api/v1/autopilot/draft",
+    "/api/v1/autopilot/pre-review",
+    "/api/v1/system/seed-demo",
     "/api/v1/config/test",
 )
+
+
+def redact_secrets(value: str) -> str:
+    """Mask bearer tokens, provider API keys, blob/service secrets, and DB credentials."""
+    out = value
+    for pattern, replacement in _SECRET_PATTERNS:
+        out = pattern.sub(replacement, out)
+    return out
+
+
+def _sanitize_value(value: Any) -> Any:
+    if isinstance(value, str):
+        return redact_secrets(value)
+    if isinstance(value, list):
+        return [_sanitize_value(item) for item in value]
+    if isinstance(value, dict):
+        return {k: _sanitize_value(v) for k, v in value.items()}
+    return value
+
+
+def sanitize_error_details(details: dict[str, Any], *, is_prod: bool) -> dict[str, Any]:
+    """Strip internal error metadata in production and redact secrets in all environments."""
+    cleaned: dict[str, Any] = {}
+    for key, val in (details or {}).items():
+        if is_prod and key in _INTERNAL_ERROR_DETAIL_KEYS:
+            continue
+        cleaned[key] = _sanitize_value(val)
+    return cleaned
 
 
 def sanitize_download_filename(raw: str | None, fallback: str = "download") -> str:

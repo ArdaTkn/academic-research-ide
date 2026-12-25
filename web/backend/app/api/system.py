@@ -22,6 +22,7 @@ from app.core.byok import (
 )
 from app.core.config import WebSettings
 from app.core.i18n import Locale, t
+from app.core.security import redact_secrets
 from app.db.database import DatabaseAdapter
 from app.db.repository import WebResearchRepository
 from app.db.vector_store import WebVectorStore
@@ -181,7 +182,7 @@ async def test_config_connection(
             else:
                 last_error = f"HTTP {resp.status_code}"
         except Exception as exc:
-            last_error = str(exc) or type(exc).__name__
+            last_error = redact_secrets(str(exc) or type(exc).__name__)[:160]
 
     latency_ms = max(0, int(round((time.perf_counter() - started) * 1000)))
     unique_models = sorted(set(models))

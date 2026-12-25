@@ -98,10 +98,14 @@ def create_app(
         finally:
             active_db.close()
 
+    is_prod = active_settings.app_env == "production"
     application = FastAPI(
         title="Academic Research IDE Web Backend",
         version=active_settings.app_version,
         lifespan=lifespan,
+        docs_url=None if is_prod else "/docs",
+        redoc_url=None if is_prod else "/redoc",
+        openapi_url=None if is_prod else "/openapi.json",
     )
 
     application.state.settings = active_settings
@@ -126,8 +130,23 @@ def create_app(
         CORSMiddleware,
         allow_origins=active_settings.cors_origin_list,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "Accept",
+            "Accept-Language",
+            "X-Request-ID",
+            "X-AI-Mode",
+            "X-LLM-Provider",
+            "X-LLM-Model",
+            "X-LLM-Api-Key",
+            "X-Embedding-Provider",
+            "X-Dev-User-Id",
+            "X-Zenodo-Token",
+            "X-OSF-Token",
+            "X-ORCID-Token",
+        ],
     )
     register_exception_handlers(application)
 
