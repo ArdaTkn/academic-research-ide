@@ -105,7 +105,7 @@ class MetadataService:
                     return None
                 data = resp.json()
                 return data if isinstance(data, dict) else None
-            with httpx.Client(timeout=self._timeout, follow_redirects=True) as client:
+            with httpx.Client(timeout=self._timeout, follow_redirects=True, max_redirects=3) as client:
                 resp = client.get(url, params=params, headers=headers)
                 if resp.status_code != 200:
                     return None

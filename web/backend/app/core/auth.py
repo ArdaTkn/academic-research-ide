@@ -12,6 +12,9 @@ from app.core.config import WebSettings
 from app.core.errors import UnauthorizedError
 
 
+ALLOWED_ASYMMETRIC_ALGS = frozenset({"RS256", "ES256"})
+
+
 @dataclass(frozen=True, slots=True)
 class AuthenticatedUser:
     user_id: str
@@ -19,7 +22,7 @@ class AuthenticatedUser:
 
 
 class SupabaseJWTVerifier:
-    """Verifies Supabase Access JWTs using JWKS (RS*/ES*), HS256 secret, or /auth/v1/user."""
+    """Verifies Supabase Access JWTs using JWKS (RS256/ES256), HS256 secret, or /auth/v1/user."""
 
     def __init__(
         self,
@@ -27,7 +30,7 @@ class SupabaseJWTVerifier:
         supabase_url: str,
         jwt_secret: str,
         supabase_anon_key: str = "",
-        cache_ttl_seconds: float = 60.0,
+        cache_ttl_seconds: float = 15.0,
     ) -> None:
         self.supabase_url = supabase_url.strip().rstrip("/")
         self.jwt_secret = jwt_secret.strip()
@@ -66,7 +69,6 @@ class SupabaseJWTVerifier:
             raise UnauthorizedError(
                 error_code="AUTH_INVALID_TOKEN",
                 message="Could not reach Supabase Auth verification endpoint.",
-                details={"error": str(exc)},
             ) from exc
 
         if resp.status_code != 200:
@@ -103,19 +105,24 @@ class SupabaseJWTVerifier:
             raise UnauthorizedError(
                 error_code="AUTH_INVALID_TOKEN",
                 message="Malformed JWT header.",
-                details={"error": str(exc)},
             ) from exc
 
         alg = str(header.get("alg") or "").upper()
+        expected_issuer = f"{self.supabase_url}/auth/v1" if self.supabase_url else None
+        decode_kwargs: dict[str, object] = {
+            "audience": "authenticated",
+            "options": {"verify_aud": True, "require": ["sub", "exp"]},
+        }
+        if expected_issuer:
+            decode_kwargs["issuer"] = expected_issuer
         try:
-            if alg.startswith(("RS", "ES")):
+            if alg in ALLOWED_ASYMMETRIC_ALGS:
                 signing_key = self._get_jwk_client().get_signing_key_from_jwt(raw_token)
                 payload = jwt.decode(
                     raw_token,
                     signing_key.key,
                     algorithms=[alg],
-                    audience="authenticated",
-                    options={"verify_aud": True, "require": ["sub", "exp"]},
+                    **decode_kwargs,  # type: ignore[arg-type]
                 )
             elif alg == "HS256":
                 if self.jwt_secret:
@@ -123,8 +130,7 @@ class SupabaseJWTVerifier:
                         raw_token,
                         self.jwt_secret,
                         algorithms=["HS256"],
-                        audience="authenticated",
-                        options={"verify_aud": True, "require": ["sub", "exp"]},
+                        **decode_kwargs,  # type: ignore[arg-type]
                     )
                 elif self.supabase_url and self.supabase_anon_key:
                     return self._verify_via_supabase_auth_api(raw_token)
@@ -144,7 +150,6 @@ class SupabaseJWTVerifier:
             raise UnauthorizedError(
                 error_code="AUTH_INVALID_TOKEN",
                 message="Invalid or expired session token.",
-                details={"error": str(exc)},
             ) from exc
 
         user_id = str(payload.get("sub") or "").strip()

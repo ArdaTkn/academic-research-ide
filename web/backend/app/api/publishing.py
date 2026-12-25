@@ -3,8 +3,11 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import Response
 
-from app.api.deps import get_publishing_service, get_request_locale
-from app.core.i18n import Locale
+from app.api.deps import get_publishing_service, get_request_locale, get_settings
+from app.core.config import WebSettings
+from app.core.errors import PayloadTooLargeError
+from app.core.i18n import Locale, t
+from app.core.security import sanitize_download_filename
 from app.models.schemas import (
     AcademicProfilePayload,
     AcademicProfileResponse,
@@ -87,11 +90,23 @@ async def deposit_zenodo(
     paper_id: str | None = Form(None),
     draft_id: str | None = Form(None),
     file: UploadFile | None = File(None),
+    locale: Locale = Depends(get_request_locale),
+    settings: WebSettings = Depends(get_settings),
     svc: PublishingService = Depends(get_publishing_service),
 ) -> DepositRecordResponse:
     token = request.headers.get("X-Zenodo-Token") or ""
-    file_bytes = await file.read() if file is not None else None
-    filename = file.filename if file is not None else None
+    file_bytes: bytes | None = None
+    filename: str | None = None
+    if file is not None:
+        raw_bytes = await file.read(settings.max_pdf_upload_bytes + 1)
+        if len(raw_bytes) > settings.max_pdf_upload_bytes:
+            raise PayloadTooLargeError(
+                error_code="PDF_TOO_LARGE",
+                message=t(locale, "err.pdf_too_large"),
+                details={"max_bytes": settings.max_pdf_upload_bytes},
+            )
+        file_bytes = raw_bytes
+        filename = sanitize_download_filename(file.filename, "manuscript.pdf")
     return svc.deposit_to_zenodo(
         token=token,
         sandbox=sandbox,
@@ -119,11 +134,23 @@ async def deposit_osf(
     paper_id: str | None = Form(None),
     draft_id: str | None = Form(None),
     file: UploadFile | None = File(None),
+    locale: Locale = Depends(get_request_locale),
+    settings: WebSettings = Depends(get_settings),
     svc: PublishingService = Depends(get_publishing_service),
 ) -> DepositRecordResponse:
     token = request.headers.get("X-OSF-Token") or ""
-    file_bytes = await file.read() if file is not None else None
-    filename = file.filename if file is not None else None
+    file_bytes: bytes | None = None
+    filename: str | None = None
+    if file is not None:
+        raw_bytes = await file.read(settings.max_pdf_upload_bytes + 1)
+        if len(raw_bytes) > settings.max_pdf_upload_bytes:
+            raise PayloadTooLargeError(
+                error_code="PDF_TOO_LARGE",
+                message=t(locale, "err.pdf_too_large"),
+                details={"max_bytes": settings.max_pdf_upload_bytes},
+            )
+        file_bytes = raw_bytes
+        filename = sanitize_download_filename(file.filename, "manuscript.pdf")
     return svc.deposit_to_osf(
         token=token,
         title=title,
@@ -172,8 +199,9 @@ def download_submission_package(
         draft_id=req.draft_id,
         paper_id=req.paper_id,
     )
+    safe_filename = sanitize_download_filename(filename, "submission_package.zip")
     return Response(
         content=zip_bytes,
         media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": f'attachment; filename="{safe_filename}"'},
     )

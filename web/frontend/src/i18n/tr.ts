@@ -982,6 +982,7 @@ export const tr: Record<TranslationKey, string> = {
   "nav.appServerOffline": "Uygulama sunucusu: Çevrimdışı",
   "nav.openTutorial": "Kullanım Rehberi (Eğitim)",
   "auth.tryDemo": "Demo Hesapla Anında Dene",
+  "auth.demoWarning": "Ortak demo hesabı — kişisel veya yayınlanmamış gizli belgelerinizi yüklemeyin.",
   "settings.openTutorial": "Başlangıç Eğitimini Tekrar Aç",
   "settings.tutorialHelpTitle": "Adım Adım Kullanım Rehberi",
   "settings.tutorialHelpDesc": "Tüm çalışma alanlarını ve özellikleri sade bir dille anlatan 6 adımlı başlangıç eğitimini tekrar açın.",

@@ -27,6 +27,7 @@ from app.api import (
 from app.core.auth import SupabaseJWTVerifier
 from app.core.config import WebSettings
 from app.core.errors import RequestIDMiddleware, register_exception_handlers
+from app.core.security import RateLimitMiddleware, SecurityHeadersMiddleware, fail_stale_jobs
 from app.db.database import DatabaseAdapter, PostgresDatabase, SQLiteDatabase
 from app.db.storage import LocalPdfStorage, PdfStorage, SupabasePdfStorage, VercelBlobPdfStorage
 from app.db.vector_store import EmbeddingProvider
@@ -91,6 +92,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         active_db.initialize()
+        fail_stale_jobs(active_db)
         try:
             yield
         finally:
@@ -118,6 +120,8 @@ def create_app(
     application.state.test_autopilot_client = autopilot_http_client
 
     application.add_middleware(RequestIDMiddleware)
+    application.add_middleware(SecurityHeadersMiddleware)
+    application.add_middleware(RateLimitMiddleware)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=active_settings.cors_origin_list,

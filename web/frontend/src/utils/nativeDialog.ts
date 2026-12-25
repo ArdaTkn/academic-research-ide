@@ -1,11 +1,14 @@
+import { safeHttpUrl } from "@/lib/safeUrl";
+
 /**
  * Browser-safe external URL opener (desktop Tauri native dialogs are excluded from web).
  */
 export function openExternalUrl(url: string): void {
-  if (!url || !(url.startsWith("https://") || url.startsWith("http://"))) {
+  const safe = safeHttpUrl(url);
+  if (!safe) {
     return;
   }
   if (typeof window !== "undefined") {
-    window.open(url, "_blank", "noopener,noreferrer");
+    window.open(safe, "_blank", "noopener,noreferrer");
   }
 }

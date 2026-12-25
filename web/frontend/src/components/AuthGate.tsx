@@ -247,6 +247,10 @@ export function AuthGate({ children }: AuthGateProps) {
           <span>{t("auth.tryDemo")}</span>
         </button>
 
+        <p className="mt-2 rounded-lg border border-amber-200/80 bg-amber-50/60 px-2.5 py-1.5 text-center text-[11px] leading-snug text-amber-900">
+          {t("auth.demoWarning")}
+        </p>
+
         <p className="mt-4 text-center text-[11px] leading-relaxed text-slate-500">
           {t("auth.byokNote")}
         </p>

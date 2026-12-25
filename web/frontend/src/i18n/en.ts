@@ -980,6 +980,7 @@ export const en = {
   "nav.appServerOffline": "Workspace server: Offline",
   "nav.openTutorial": "Interactive Tutorial",
   "auth.tryDemo": "Try Instantly with Demo Account",
+  "auth.demoWarning": "Shared public demo account — do not upload private or unpublished documents.",
   "settings.openTutorial": "Replay Interactive Tutorial",
   "settings.tutorialHelpTitle": "Interactive Walkthrough",
   "settings.tutorialHelpDesc": "Reopen the beginner-friendly 6-step guide explaining every workspace and feature.",

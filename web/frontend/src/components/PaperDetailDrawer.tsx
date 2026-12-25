@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
 import { GroundingBadge } from "@/components/GroundingBadge";
 import { useI18n, type TranslationKey } from "@/i18n";
+import { safeHttpUrl } from "@/lib/safeUrl";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import type {
   MetadataEnrichResponse,
@@ -296,9 +297,9 @@ export function PaperDetailDrawer() {
                   )}
                   {enrichBanner.open_access_url && (
                     <a
-                      href={enrichBanner.open_access_url}
+                      href={safeHttpUrl(enrichBanner.open_access_url)}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-[11px] font-semibold underline"
                     >
                       <span>{t("edit.openAccessPdf")}</span>

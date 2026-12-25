@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Any
 
@@ -240,11 +241,17 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        logging.getLogger("app.errors").exception(
+            "Unhandled server exception (request_id=%s)", _get_request_id(request)
+        )
         locale = _get_request_locale(request)
+        settings = getattr(request.app.state, "settings", None)
+        is_prod = getattr(settings, "app_env", "development") == "production"
+        details = {} if is_prod else {"exception_type": type(exc).__name__}
         payload = ApiError(
             error_code="INTERNAL_SERVER_ERROR",
             message=t(locale, "err.internal"),
-            details={"exception_type": type(exc).__name__, "detail": str(exc)},
+            details=details,
             request_id=_get_request_id(request),
         )
         return JSONResponse(status_code=500, content=payload.model_dump())

@@ -631,14 +631,25 @@ class AutopilotService:
                         skipped_pdfs.append(f"{cand.title}: paper_quota_reached")
                         break
                     try:
-                        resp = client.get(cand.oa_pdf_url)
-                        if resp.status_code != 200:
-                            skipped_pdfs.append(f"{cand.title}: HTTP {resp.status_code}")
-                            continue
-                        content = resp.content
-                        if len(content) > settings.max_pdf_upload_bytes:
+                        buf = bytearray()
+                        too_large = False
+                        with client.stream("GET", cand.oa_pdf_url) as resp:
+                            if resp.status_code != 200:
+                                skipped_pdfs.append(f"{cand.title}: HTTP {resp.status_code}")
+                                continue
+                            cl_header = resp.headers.get("content-length")
+                            if cl_header and cl_header.isdigit() and int(cl_header) > settings.max_pdf_upload_bytes:
+                                skipped_pdfs.append(f"{cand.title}: exceeds_upload_limit")
+                                continue
+                            for chunk in resp.iter_bytes(chunk_size=65536):
+                                buf.extend(chunk)
+                                if len(buf) > settings.max_pdf_upload_bytes:
+                                    too_large = True
+                                    break
+                        if too_large:
                             skipped_pdfs.append(f"{cand.title}: exceeds_upload_limit")
                             continue
+                        content = bytes(buf)
                         if storage_used + len(content) > settings.max_user_storage_bytes:
                             skipped_pdfs.append(f"{cand.title}: storage_quota_reached")
                             break

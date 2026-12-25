@@ -289,6 +289,7 @@ class PublishingService:
                 timeout=self.timeout_seconds,
                 headers={"User-Agent": USER_AGENT},
                 follow_redirects=True,
+                max_redirects=3,
             ),
             True,
         )

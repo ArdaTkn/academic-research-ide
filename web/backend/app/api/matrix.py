@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse, Response
 
 from app.api.deps import get_repo, get_request_locale
 from app.core.i18n import CSV_HEADERS, Locale
+from app.core.security import sanitize_csv_cell
 from app.db.repository import WebResearchRepository
 from app.models.schemas import GroundingStatus, MethodCountItem, ScaleMatrixFilter, ScaleMatrixResponse
 
@@ -143,25 +144,28 @@ def export_scale_matrix(
     for row in result.items:
         writer.writerow(
             [
-                row.scale_id,
-                row.paper_id,
-                row.paper_title,
-                "; ".join(row.authors),
-                row.year if row.year is not None else "",
-                row.variable_label or "",
-                row.scale_name,
-                row.original_authors or "",
-                row.original_year if row.original_year is not None else "",
-                row.item_count if row.item_count is not None else "",
-                row.cronbach_alpha if row.cronbach_alpha is not None else "",
-                row.composite_reliability if row.composite_reliability is not None else "",
-                row.ave if row.ave is not None else "",
-                row.response_format or "",
-                row.sample_size if row.sample_size is not None else "",
-                row.sample_population or "",
-                "; ".join(row.statistical_methods),
-                row.research_design or "",
-                row.page_number,
+                sanitize_csv_cell(v)
+                for v in (
+                    row.scale_id,
+                    row.paper_id,
+                    row.paper_title,
+                    "; ".join(row.authors),
+                    row.year if row.year is not None else "",
+                    row.variable_label or "",
+                    row.scale_name,
+                    row.original_authors or "",
+                    row.original_year if row.original_year is not None else "",
+                    row.item_count if row.item_count is not None else "",
+                    row.cronbach_alpha if row.cronbach_alpha is not None else "",
+                    row.composite_reliability if row.composite_reliability is not None else "",
+                    row.ave if row.ave is not None else "",
+                    row.response_format or "",
+                    row.sample_size if row.sample_size is not None else "",
+                    row.sample_population or "",
+                    "; ".join(row.statistical_methods),
+                    row.research_design or "",
+                    row.page_number,
+                )
             ]
         )
 

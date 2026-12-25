@@ -78,7 +78,7 @@ async def import_citations(
                 error_code="CITATION_IMPORT_EMPTY",
                 message=t(locale, "err.citation_import_empty"),
             )
-        raw = await upload.read()
+        raw = await upload.read(_MAX_IMPORT_BYTES + 1)
         if len(raw) > _MAX_IMPORT_BYTES:
             raise BadRequestError(
                 error_code="CITATION_IMPORT_TOO_LARGE",

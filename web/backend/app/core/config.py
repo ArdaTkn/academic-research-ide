@@ -49,6 +49,7 @@ class WebSettings(BaseSettings):
     max_pdf_upload_mb: int = 20
     max_papers_per_user: int = 100
     max_user_storage_mb: int = 150
+    rate_limit_enabled: bool = True
 
     @property
     def uses_postgres(self) -> bool:

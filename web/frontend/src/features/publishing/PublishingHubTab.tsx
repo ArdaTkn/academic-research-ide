@@ -17,6 +17,7 @@ import {
 import { useEffect, useState } from "react";
 import { apiClient, ApiClientError } from "@/api/client";
 import { useI18n } from "@/i18n";
+import { safeHttpUrl } from "@/lib/safeUrl";
 import {
   clearPublishingToken,
   loadPublishingTokens,
@@ -506,9 +507,9 @@ export function PublishingHubTab() {
                       return (
                         <a
                           key={key}
-                          href={item.url ?? undefined}
-                          target={item.url ? "_blank" : undefined}
-                          rel="noreferrer"
+                          href={safeHttpUrl(item.url)}
+                          target={safeHttpUrl(item.url) ? "_blank" : undefined}
+                          rel="noopener noreferrer"
                           title={item.error ?? item.status ?? undefined}
                           className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
                             item.found
@@ -543,9 +544,9 @@ export function PublishingHubTab() {
                     {Object.entries(pub.external_links).map(([name, url]) => (
                       <a
                         key={name}
-                        href={url}
+                        href={safeHttpUrl(url)}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded border border-[#d6c9b4] bg-white px-2 py-0.5 font-medium text-[#935711] hover:bg-[#f2ebe0]"
                       >
                         <span>
@@ -935,9 +936,9 @@ export function PublishingHubTab() {
                         <td className="py-1.5">
                           {d.remote_url ? (
                             <a
-                              href={d.remote_url}
+                              href={safeHttpUrl(d.remote_url)}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 text-[#935711] underline"
                             >
                               Open <ExternalLink className="h-3 w-3" />

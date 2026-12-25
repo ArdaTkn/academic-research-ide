@@ -28,6 +28,7 @@ from app.core.errors import (
     QuotaExceededError,
 )
 from app.core.i18n import Locale, t
+from app.core.security import sanitize_download_filename
 from app.db.repository import WebResearchRepository
 from app.db.storage import PdfStorage
 from app.db.vector_store import EmbeddingProvider, WebVectorStore
@@ -128,6 +129,12 @@ async def ingest_papers(
                     "filename": raw_name,
                     "max_bytes": settings.max_pdf_upload_bytes,
                 },
+            )
+        if not content.startswith(b"%PDF-"):
+            raise PDFExtractionError(
+                error_code="PAPER_PARSE_FAILED",
+                message=t(locale, "err.pdf_parse_failed"),
+                details={"filename": raw_name},
             )
         batch_bytes += len(content)
         staged.append((raw_name, content))
@@ -283,11 +290,15 @@ def get_paper_pdf_file(
 ) -> Response:
     paper = repo.get_paper(paper_id)
     pdf_bytes = storage.read_pdf(paper.file_path)
-    filename = f"{paper.citation_key or paper.id}.pdf"
+    filename = sanitize_download_filename(f"{paper.citation_key or paper.id}.pdf", "paper.pdf")
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+        },
     )
 
 
