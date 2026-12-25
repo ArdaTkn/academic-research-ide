@@ -102,6 +102,17 @@ def test_deposit_upload_bounds_and_filename_sanitization(tmp_path: Path) -> None
 
 
 def test_rate_limiter_enforces_heavy_bucket(tmp_path: Path) -> None:
+    from app.core.security import _classify_rate_limit_bucket
+
+    for heavy_path in (
+        "/api/v1/autopilot/generate-draft",
+        "/api/v1/autopilot/match-journals",
+        "/api/v1/publishing/deposit/zenodo",
+        "/api/v1/publishing/package",
+        "/api/v1/system/seed-demo",
+    ):
+        assert _classify_rate_limit_bucket(heavy_path) == ("heavy", 20)
+
     settings = WebSettings(
         app_env="development",
         auth_mode="dev",
